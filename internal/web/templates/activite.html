@@ -84,7 +84,7 @@
 </table></div>
 
 {{else}}
-<div class="entete"><p class="muted">{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis).{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
+<div class="entete"><p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis).{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
 <form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "recherche"}}Rechercher les manquants</button></form></div>
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>
   <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th></tr></thead>

@@ -881,6 +881,19 @@
     equipe();
   })();
 
+  // --- manquants : le compteur de la recherche avance sans recharger la page --------------------------------------------
+  setInterval(function () {
+    var p = $("#activite [data-manquants]");
+    if (!p || document.hidden || $("dialog[open]")) return;
+    fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); return r.ok ? r.text() : ""; })
+      .then(function (h) {
+        var doc = new DOMParser().parseFromString(h, "text/html"), np = $("#activite [data-manquants]", doc);
+        if (np && p.isConnected && p.innerHTML !== np.innerHTML) p.innerHTML = np.innerHTML;
+      })
+      .catch(function () {});
+  }, 5000);
+
   // --- file d'attente d'Activité : avancement des téléchargements, actualisé toutes les 5 secondes -----------------------
   // Seul le tableau est remplacé (les graphiques ne bougent pas). On saute un tour si l'onglet est caché, si une fenêtre est
   // ouverte, si le focus est dans le tableau (une confirmation en cours) ou si l'on change d'onglet.
