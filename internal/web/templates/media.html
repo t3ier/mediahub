@@ -24,10 +24,10 @@
   {{if eq .M.Kind "movie"}}{{range .Files}}<dt>Qualité</dt><dd class="pastilles"><span class="badge">{{.Quality}}</span>{{range .Tech}}<span class="badge">{{.}}</span>{{end}}</dd>
   {{if .Voices}}<dt>Voix</dt><dd class="pastilles">{{range .Voices}}{{if .Drapeau}}<span class="drapeau" title="{{.Nom}}">{{drapeau .Drapeau .Nom}}</span>{{else}}<span class="badge">{{.Nom}}</span>{{end}}{{end}}</dd>{{end}}
   {{if .Subs}}<dt>Sous-titres</dt><dd class="pastilles">{{range .Subs}}{{if .Drapeau}}<span class="drapeau" title="{{.Nom}}">{{drapeau .Drapeau .Nom}}</span>{{else}}<span class="badge">{{.Nom}}</span>{{end}}{{end}}</dd>{{end}}{{else}}<dt>Fichier</dt><dd>Aucun fichier</dd>{{end}}{{end}}
-  {{if or .Tmdb.Valid .Tvdb.Valid .Imdb}}<dt>Identifiants</dt><dd class="pastilles">{{if .Tmdb.Valid}}<span class="badge">TMDB {{.Tmdb.Int64}}</span>{{end}}{{if .Tvdb.Valid}}<span class="badge">TVDB {{.Tvdb.Int64}}</span>{{end}}{{if .Imdb}}<span class="badge">IMDb {{.Imdb}}</span>{{end}}</dd>{{end}}
 </dl>
 <details class="details-fiche"><summary class="btn btn-discret btn-s">Détails</summary>
   <dl class="meta">
+    {{if or .Tmdb.Valid .Tvdb.Valid .Imdb}}<dt>Identifiants</dt><dd class="pastilles">{{if .Tmdb.Valid}}<span class="badge">TMDB {{.Tmdb.Int64}}</span>{{end}}{{if .Tvdb.Valid}}<span class="badge">TVDB {{.Tvdb.Int64}}</span>{{end}}{{if .Imdb}}<span class="badge">IMDb {{.Imdb}}</span>{{end}}</dd>{{end}}
     {{if eq .M.Kind "movie"}}{{range .Files}}<dt>Fichier</dt><dd class="pastilles"><span class="badge">{{.Name}}</span></dd>
     <dt>Score</dt><dd class="pastilles"><span class="badge">{{.Score}}</span></dd>
     <dt>Taille</dt><dd class="pastilles"><span class="badge">{{.Size}}</span></dd>
