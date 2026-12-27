@@ -128,7 +128,7 @@ func TestPastilles(t *testing.T) {
 		{Key: "quality", Value: "WEBDL-1080p"}, {Key: "indexer", Value: "INDEXEUR"},
 		{Key: "languages", Value: "Français"}, {Key: "subtitles", Value: "Français"}}}
 	got := Build(ev, m)["embeds"].([]any)[0].(map[string]any)["description"]
-	want := "WEBDL\u20111080p - INDEXEUR\nAudio\u00a0🇫🇷 - Sous\u2011titres\u00a0🇫🇷"
+	want := "WEBDL\u20111080p - INDEXEUR\nAudio\u00a0🇫🇷\nSous\u2011titres\u00a0🇫🇷"
 	if got != want {
 		t.Fatalf("description = %q", got)
 	}

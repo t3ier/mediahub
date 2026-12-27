@@ -135,7 +135,7 @@ func langues(v string) string {
 // Une raison d'échec ou un détail est une phrase : une seule ligne sous les informations, raccourcie au besoin.
 const phraseMax = 140
 
-// description : le type de la notification, une ligne d'informations séparées par « - », une ligne pour les langues, puis
+// description : le type de la notification, une ligne d'informations séparées par « - », une ligne pour l'audio, une pour les sous-titres, puis
 // la phrase d'explication s'il y en a une. Même présentation pour toutes les notifications, avec l'essentiel seulement,
 // et aucun caractère de mise en forme : l'aperçu du téléphone les montrerait tels quels.
 func description(m Message) string {
@@ -159,11 +159,10 @@ func description(m Message) string {
 	if m.Label != "" && !strings.EqualFold(m.Label, m.Title) { // pas deux fois le même texte
 		lines = append(lines, escMD(m.Label))
 	}
-	for _, row := range [][]string{infos, voix} {
-		if len(row) > 0 {
-			lines = append(lines, strings.Join(row, " - "))
-		}
+	if len(infos) > 0 {
+		lines = append(lines, strings.Join(infos, " - "))
 	}
+	lines = append(lines, voix...) // audio et sous-titres : chacun sa ligne
 	return clip(strings.Join(append(lines, phrases...), "\n"), 2000)
 }
 

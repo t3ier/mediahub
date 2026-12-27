@@ -168,3 +168,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Description d’une fiche** : au-delà de 250 caractères, extrait coupé entre deux mots, puis « Afficher la suite » / « Masquer ».
 - **Téléchargements parallèles** : une release meilleure que celle en cours se télécharge à côté ; seul le meilleur fichier est gardé, l’autre sort d’Activité sans être supprimé de qBittorrent.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
+- **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.
