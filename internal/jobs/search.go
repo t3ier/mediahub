@@ -236,12 +236,14 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 		}
 		target.MissingOnly = true
 		searched++
-		_ = r.Store.SetSetting("missing.cursor", key)
-		done[key] = now.Unix()
-		b, _ := json.Marshal(done)
-		_ = r.Store.SetSetting(missingDoneKey, string(b))
 		_, g, errs := r.AutoSearch(ctx, target)
 		grabbed += g
+		if ctx.Err() == nil { // interrompue (redémarrage) : la cible reste à chercher
+			_ = r.Store.SetSetting("missing.cursor", key)
+			done[key] = now.Unix()
+			b, _ := json.Marshal(done)
+			_ = r.Store.SetSetting(missingDoneKey, string(b))
+		}
 		for _, e := range errs {
 			if errors.Is(e, feed.ErrPause) {
 				continue
