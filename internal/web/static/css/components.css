@@ -1049,7 +1049,7 @@ table.stack.releases tr[hidden] { display: none; }
 .fiche.avec-fond > .fiche-affiche { display: none; }
 @media (min-width: 1024px) {
   .fiche { display: grid; grid-template-columns: var(--larg-affiche-pc) minmax(0, 1fr); align-items: start; gap: var(--e7); }
-  .fiche > .fiche-affiche, .fiche.avec-fond > .fiche-affiche { display: block; width: 100%; }
+  .fiche > .fiche-affiche, .fiche.avec-fond > .fiche-affiche { display: block; width: 100%; align-self: start; } /* « Détails » déplié ne la déplace pas */
   .fiche.avec-fond > .fiche-corps > .heros::after { content: none; }
   .fiche > .ambiance { inset: var(--e0) auto auto var(--e0); width: var(--larg-affiche-pc); }
   .fiche-corps > .heros { aspect-ratio: auto; min-height: 0; max-height: none; height: auto; margin: var(--e0); background: none; }
@@ -1099,3 +1099,10 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
 }
 /* La liste « par page » a la hauteur des boutons voisins. */
 @media (pointer: fine) { .entete-filtres select { height: var(--haut-controle-s); min-height: var(--haut-controle-s); } }
+/* Grand écran : le carrousel va d'un bord à l'autre de la fenêtre, au-delà de la largeur du contenu, sans dépasser en hauteur. */
+@media (min-width: 640px) {
+  body:has(.carrousel) { overflow-x: clip; }
+  .contenu > .carrousel { width: var(--pleine-largeur); margin-inline: calc(50% - var(--pleine-largeur) / 2); /* exception : pleine largeur */ }
+  .carrousel-piste > .heros { aspect-ratio: auto; height: var(--haut-carrousel); margin-inline: var(--e0); }
+  .carrousel-piste .heros-texte { padding-inline: max(var(--e5), calc((100% - var(--larg-max)) / 2 + var(--e5))); } /* le titre reste aligné sur la page */
+}

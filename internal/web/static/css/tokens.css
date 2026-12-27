@@ -61,6 +61,8 @@
   --haut-interrupteur: 2rem;
   --pastille-interrupteur: 1rem;
   --pastille-interrupteur-active: 1.5rem;
+  --pleine-largeur: 100vw;
+  --haut-carrousel: min(42.86vw, 75vh); /* 21/9, trois quarts de la fenêtre au plus */
   --duree-diapo: 7s;
   --trait: 1px;
   --trait-fort: 2px;

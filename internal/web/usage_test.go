@@ -51,7 +51,6 @@ func TestStorageShowsEveryRootGroupedByParent(t *testing.T) {
 	}
 }
 
-
 // Disque non monté : le point de montage existe mais aucun dossier racine n'y est. Aucun chiffre de volume ne doit
 // s'afficher (il serait celui du disque système).
 func TestStorageHidesVolumeWhenNotMounted(t *testing.T) {

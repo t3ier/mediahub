@@ -153,3 +153,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **File d'attente sur grand écran** : État et Progression en colonnes distinctes, la barre remplit la sienne ; cellules centrées sur une même ligne.
 - **Rangée d'outils** : champ, listes et boutons de même hauteur.
 - **Infobulles** : jamais pour redire un texte visible ; sur un texte rogné, seulement quand il l'est (`data-bulle-rogne`).
+- **Carrousel sur grand écran** : d'un bord à l'autre de la fenêtre, trois quarts de sa hauteur au plus.
+- **Fiche sur grand écran** : l'affiche reste alignée en haut quand un volet se déplie.

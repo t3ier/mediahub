@@ -36,10 +36,10 @@ func calState(date string, have bool, today string) string {
 }
 
 type calDay struct {
-	Date   time.Time
-	Jour   string // « Jeudi »
-	Ecart  string // « Aujourd'hui », « Dans 12 jours »
-	Events []calEvent
+	Date    time.Time
+	Jour    string // « Jeudi »
+	Ecart   string // « Aujourd'hui », « Dans 12 jours »
+	Events  []calEvent
 	Periode string // intertitre : « Cette semaine », « Août 2027 » ; vide si le jour précédent le porte déjà
 	Mois    string // « juil. »
 }

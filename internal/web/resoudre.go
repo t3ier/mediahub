@@ -38,10 +38,10 @@ func skippable(reason string) bool {
 }
 
 type stuck struct {
-	id, media                        int
-	kind, title, indexer, hash       string
-	state, detail, episodes string
-	season                           int
+	id, media                  int
+	kind, title, indexer, hash string
+	state, detail, episodes    string
+	season                     int
 }
 
 func (s *Server) stuckDownload(id int) (x stuck, ok bool) {

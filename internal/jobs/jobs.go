@@ -41,7 +41,7 @@ type Runner struct {
 	Log    *slog.Logger
 	// Version du binaire et adresse de l'API GitHub (vide : api.github.com), pour la recherche de mise à jour.
 	Version, UpdateAPI string
-	Now    func() time.Time
+	Now                func() time.Time
 }
 
 func (r *Runner) now() time.Time {
