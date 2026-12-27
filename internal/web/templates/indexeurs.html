@@ -24,7 +24,7 @@
 </section>
 <section class="etape" data-etape="Priorité et partage">
  <div class="grille-champs">
-  <div class="champ"><label>Priorité <input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label><p class="aide">1 passe en premier, 50 en dernier. À qualité égale, la priorité compte avant le score.</p></div>
+  <div class="champ"><label>Priorité <input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label><p class="aide">1 passe en premier, 50 en dernier. Elle ne départage que les releases de même score.</p></div>
   <div class="champ"><label>Seeders minimum <input type="number" name="seeders" value="{{.MinSeeders}}" min="0" autocomplete="off"></label><p class="aide">Moins de partageurs : release ignorée.</p></div>
   <div class="champ"><label>Partage minimal (minutes) <input type="number" name="seed" value="{{.Seed}}" min="0" autocomplete="off"></label></div>
  </div>

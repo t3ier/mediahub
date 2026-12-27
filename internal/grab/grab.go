@@ -300,18 +300,19 @@ func (s *Service) prio(c observe.Candidate) int {
 	return 25
 }
 
-// better : meilleure qualité du profil d'abord, puis indexeur prioritaire, puis meilleur score de formats, puis seeders.
+// better : meilleure qualité du profil d'abord, puis meilleur score de formats ; à score égal l'indexeur prioritaire, puis
+// le plus de seeders.
 func (s *Service) better(a, b observe.Candidate) bool {
 	if s.QualityIndex != nil {
 		if qa, qb := s.QualityIndex(a), s.QualityIndex(b); qa != qb {
 			return qa > qb
 		}
 	}
-	if pa, pb := s.prio(a), s.prio(b); pa != pb {
-		return pa < pb
-	}
 	if a.Result.Score != b.Result.Score {
 		return a.Result.Score > b.Result.Score
+	}
+	if pa, pb := s.prio(a), s.prio(b); pa != pb {
+		return pa < pb
 	}
 	return seeders(a) > seeders(b)
 }
