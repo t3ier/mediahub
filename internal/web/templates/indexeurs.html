@@ -1,0 +1,81 @@
+{{define "champs-indexeur"}}
+<section class="etape" data-etape="Connexion">
+ {{if .Name}}<div class="champ"><label>Nom <input name="nouveau_nom" value="{{.Name}}" required autocomplete="off"></label></div>{{end}}
+ <div class="grille-champs">
+  <div class="champ"><label>Adresse <input name="url" value="{{.URL}}" required autocomplete="off"></label><p class="aide">L'adresse du site ou de Prowlarr, sans la clé d'API.</p></div>
+  {{if or .APIPath (not .Name)}}<div class="champ"><label>Chemin de l'API <input name="apipath" value="{{.APIPath}}" autocomplete="off"{{if not .Name}} placeholder="/api"{{end}}></label><p class="aide">Habituellement <code>/api</code>.{{if not .Name}} Inutile pour Nyaa.{{end}}</p></div>{{end}}
+ </div>
+ {{if or (eq .Impl "Torznab") (not .Name)}}<div class="champ"><label>Clé d'API <input type="password" name="cle" value="" autocomplete="new-password"{{if .HasKey}} placeholder="enregistrée, laisser vide pour la garder"{{end}}></label><p class="aide">Pour un site Torznab en direct : sa propre clé. Vide{{if .HasKey}} : la clé enregistrée est gardée{{else}} : la clé Prowlarr du serveur est utilisée{{end}}. Jamais réaffichée.{{if not .Name}} Inutile pour Nyaa.{{end}}</p></div>{{end}}
+ {{if or (eq .Impl "Nyaa") (not .Name)}}<div class="grille-champs">
+  <div class="champ"><label>Catégorie Nyaa <select name="nyaa_cat" autocomplete="off">{{$c := .NyaaCat}}{{range .NyaaCats}}<option value="{{.Value}}"{{if eq .Value $c}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{if not .Name}}{{end}}</div>
+  <div class="champ"><label>Filtre Nyaa <select name="nyaa_filtre" autocomplete="off">{{$f := .NyaaFilter}}{{range .NyaaFilters}}<option value="{{.Value}}"{{if eq .Value $f}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{if not .Name}}{{end}}</div>
+ </div>{{end}}
+ {{if .CatList}}<fieldset class="champ"><legend>Catégories</legend>
+  <div class="liste-cases defile" data-defile tabindex="0">{{range .CatList}}<label><input type="checkbox" name="categories" value="{{.ID}}"{{if .Checked}} checked{{end}}> {{.Name}} <span class="muted mono">{{.ID}}</span></label>{{end}}</div>
+  <p class="aide">{{if eq .CatSource "indexeur"}}Liste de l'indexeur.{{else if eq .CatSource "memoire"}}L'indexeur ne répond pas : dernière liste reçue.{{else if .Name}}L'indexeur n'a pas encore donné sa liste : voici les catégories standard.{{else}}Catégories standard ; « Modifier » propose ensuite celles de l'indexeur. Inutile pour Nyaa.{{end}} Séries : 5xxx, films : 2xxx.</p></fieldset>
+ {{else}}<input type="hidden" name="categories" value="{{.Cats}}">{{end}}
+</section>
+<section class="etape" data-etape="Utilisation">
+ <div class="liste-cases">
+  <div class="champ"><label><input type="checkbox" name="rss" value="1"{{if .RSS}} checked{{end}}> Flux RSS</label></div>
+  <div class="champ"><label><input type="checkbox" name="auto" value="1"{{if .Auto}} checked{{end}}> Recherche automatique</label></div>
+  <div class="champ"><label><input type="checkbox" name="inter" value="1"{{if .Inter}} checked{{end}}> Recherche interactive</label></div>
+ </div>
+</section>
+<section class="etape" data-etape="Priorité et partage">
+ <div class="grille-champs">
+  <div class="champ"><label>Priorité <input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label><p class="aide">1 passe en premier, 50 en dernier.</p></div>
+  <div class="champ"><label>Seeders minimum <input type="number" name="seeders" value="{{.MinSeeders}}" min="0" autocomplete="off"></label><p class="aide">Moins de partageurs : release ignorée.</p></div>
+  <div class="champ"><label>Partage minimal (minutes) <input type="number" name="seed" value="{{.Seed}}" min="0" autocomplete="off"></label></div>
+ </div>
+</section>
+{{end}}
+{{define "content"}}
+<h1 class="sr-only">Indexeurs</h1>
+<div class="entete">
+<button type="button" data-ouvre="idx-ajout">{{icon "ajouter"}}Ajouter un indexeur</button></div>
+{{if .Data.Rows}}
+<div class="card table-wrap"><table class="stack">
+  <thead><tr><th>Indexeur</th><th class="cache-etroit">Adresse</th><th>Utilisation</th><th>Priorité</th><th>Seeders min.</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>
+  {{range .Data.Rows}}<tr>
+    <td class="nowrap"><strong>{{.Name}}</strong><span class="detail muted">{{.Impl}}</span></td>
+    <td class="cellule-nom muted cache-etroit"><span class="mono tronque" title="{{.URL}}">{{.URL}}</span></td>
+    <td class="nowrap"><span class="usages">
+      <span class="usage-puce{{if .RSS}} actif{{end}}" title="Flux RSS : {{if .RSS}}oui{{else}}non{{end}}">{{icon "lien"}}<span>RSS</span></span>
+      <span class="usage-puce{{if .Auto}} actif{{end}}" title="Recherche automatique : {{if .Auto}}oui{{else}}non{{end}}">{{icon "recherche"}}<span>Auto</span></span>
+      <span class="usage-puce{{if .Inter}} actif{{end}}" title="Recherche interactive : {{if .Inter}}oui{{else}}non{{end}}">{{icon "cible"}}<span>Manuelle</span></span></span></td>
+    <td class="nowrap" data-libelle="Priorité">{{.Priority}}</td><td class="nowrap" data-libelle="Seeders min.">{{.MinSeeders}}</td>
+    <td class="col-actions"><div class="actions-ligne">
+      <form method="post" action="/reglages/indexeurs/test" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}"><button class="btn-icone btn-discret" title="Tester" aria-label="Tester {{.Name}}">{{icon "radar"}}</button></form>
+      <button type="button" class="btn-icone btn-discret" data-ouvre="idx-{{.Slug}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</button>
+      <form method="post" action="/reglages/indexeurs/supprimer" class="inline" data-confirme="Supprimer l'indexeur {{.Name}} ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}"><button class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer {{.Name}}">{{icon "corbeille"}}</button></form>
+    </div></td>
+  </tr>{{end}}
+  </tbody></table></div>
+{{range .Data.Rows}}
+<dialog id="idx-{{.Slug}}" class="fenetre" aria-labelledby="idx-{{.Slug}}-t">
+<form method="post" action="/reglages/indexeurs" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}">
+<div class="fenetre-tete"><span class="puce info">{{icon "radar"}}</span><div><h2 id="idx-{{.Slug}}-t">{{.Name}}</h2><p class="muted">Type : {{.Impl}}</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps">{{template "champs-indexeur" .}}</div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+</dialog>
+{{end}}
+{{else}}<div class="vide">{{iconl "radar"}}<p>Aucun indexeur configuré.</p></div>{{end}}
+<dialog id="idx-ajout" class="fenetre" aria-labelledby="idx-ajout-t">
+<form method="post" action="/reglages/indexeurs/ajouter" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<div class="fenetre-tete"><span class="puce accent">{{icon "ajouter"}}</span><div><h2 id="idx-ajout-t">Ajouter un indexeur</h2><p class="muted">Il est ajouté pour les séries et pour les films.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps">
+<section class="etape" data-etape="Type">
+ <div class="grille-champs">
+  <div class="champ"><label>Nom <input name="nom" required autocomplete="off"></label></div>
+  <div class="champ"><label>Type <select name="type" autocomplete="off"><option value="Torznab">Torznab (Prowlarr, Jackett, site compatible)</option><option value="Nyaa">Nyaa</option></select></label><p class="aide">Torznab : Prowlarr, Jackett ou un site en direct avec sa propre clé d'API.</p></div>
+ </div>
+</section>
+{{template "champs-indexeur" .Data.New}}
+</div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+</form>
+</dialog>
+{{end}}

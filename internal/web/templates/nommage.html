@@ -1,0 +1,22 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Nommage des fichiers</h1>
+<section class="bloc">
+<div class="bloc-tete"><span class="puce accent">{{icon "serie"}}</span><div><h2>Séries</h2><p class="muted">L'épisode est renommé à l'import, et depuis « Renommer » sur la fiche de la série.</p></div></div>
+{{if .Fields}}<form method="post" action="/reglages/nommage" class="card"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+ <div class="champ"><label><input type="checkbox" name="renommer" value="1"{{if .Rename}} checked{{end}}> Renommer les épisodes</label><p class="aide">Décoché, le fichier garde le nom de la release ; il est quand même rangé dans le dossier de sa saison.</p></div>
+ {{range .Fields}}<div class="champ"><label>{{.Label}} <input name="{{.Key}}" value="{{.Value}}" autocomplete="off"></label></div>{{end}}
+ <div class="champ"><span class="muted">Aperçu avec un épisode d'exemple</span>{{if .Err}}<p class="err">Le format actuel est invalide : {{.Err}}</p>{{else}}<p><code>{{.Preview}}</code></p>{{end}}</div>
+ <div class="barre-envoi"><button type="submit">{{icon "valide"}}Enregistrer les modèles des séries</button></div>
+</form>{{else}}<p class="muted">Aucun modèle de nommage pour les séries dans la configuration.</p>{{end}}
+</section>
+<section class="bloc">
+<div class="bloc-tete"><span class="puce accent">{{icon "film"}}</span><div><h2>Films</h2><p class="muted">Le fichier du film est renommé à l'import, et depuis « Renommer » sur la fiche du film.</p></div></div>
+<form method="post" action="/reglages/nommage/films" class="card"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+ <div class="champ"><label><input type="checkbox" name="renommer" value="1"{{if .MovieRename}} checked{{end}}> Renommer les films</label><p class="aide">Décoché, le fichier garde le nom de la release.</p></div>
+ <div class="champ"><label>Fichier du film <input name="format" value="{{.MovieFormat}}" autocomplete="off"></label>
+ <p class="aide aide-large">Mots reconnus : <code>{Movie Title}</code>, <code>{Movie CleanTitle}</code>, <code>{Movie TitleThe}</code>, <code>{Movie OriginalTitle}</code>, <code>{Release Year}</code>, <code>{Quality Full}</code>, <code>{Custom Formats}</code>, <code>{Edition Tags}</code>, <code>{TmdbId}</code>, <code>{ImdbId}</code>, <code>{Original Title}</code>, <code>{Release Group}</code>, <code>{MediaInfo 3D}</code>, <code>{MediaInfo VideoCodec}</code>, <code>{MediaInfo AudioCodec}</code>, <code>{MediaInfo AudioChannels}</code>, <code>{MediaInfo VideoDynamicRangeType}</code>.</p></div>
+ <div class="champ"><span class="muted">Aperçu avec un film d'exemple</span>{{if .MovieErr}}<p class="err">Le format actuel est invalide : {{.MovieErr}}</p>{{else}}<p><code>{{.MoviePreview}}</code></p>{{end}}</div>
+ <div class="barre-envoi"><button type="submit">{{icon "valide"}}Enregistrer le modèle des films</button></div>
+</form>
+</section>
+{{end}}{{end}}

@@ -1,0 +1,50 @@
+# /etc/mediahub/config.yaml  (propriétaire root:mediahub, mode 640)
+# Copier ce fichier, l'adapter, ne jamais committer la version réelle.
+
+listen: ":8080"
+data_dir: /var/lib/mediahub        # base SQLite (StateDirectory de l'unité systemd)
+secure_cookies: false              # true derrière un proxy HTTPS
+# local_bypass: ["192.168.1.0/24"] # réseaux dispensés de connexion ; à ne pas utiliser derrière un proxy inverse
+
+backup:
+  dir: /var/backups/mediahub       # copie locale ; prévoir aussi une copie hors du serveur
+  keep: 7
+  hour: 3                          # heure locale de la sauvegarde quotidienne
+
+notify:
+  # Soit l'URL directement (fichier en mode 640), soit un fichier séparé (recommandé avec LoadCredential) :
+  # discord_webhook: "https://discord.com/api/webhooks/..."
+  # discord_webhook_file: ${CREDENTIALS_DIRECTORY}/discord
+
+# Lecture des flux RSS des indexeurs. Chaque lecture ajoute une requête par indexeur (48 par jour à 30 min).
+feeds:
+  enabled: false                   # passer à true une fois les indexeurs en place
+  # Clé d'API de Prowlarr (pour les indexeurs passés par Prowlarr), dans un fichier séparé :
+  # prowlarr_key_file: ${CREDENTIALS_DIRECTORY}/prowlarr
+  prowlarr_key_file: ""
+  interval_minutes: 30             # minimum 15
+
+# Téléchargement (qBittorrent) et import dans la bibliothèque. Valeurs : off | dry_run | live.
+# dry_run journalise ce qui serait fait, sans rien envoyer ni écrire. En live, rien n'est téléchargé automatiquement
+# tant que la case « Rechercher automatiquement… » des Réglages n'est pas cochée, ni tant que le disque de la
+# bibliothèque (library_root) n'est pas monté.
+automation:
+  mode: off
+  import_mode: off
+  qbittorrent_url: http://127.0.0.1:8081   # interface web de qBittorrent
+  qbittorrent_user: admin
+  qbittorrent_password_file: ${CREDENTIALS_DIRECTORY}/qbittorrent
+  category_movie: mh-films         # catégories créées dans qBittorrent pour les envois de mediahub
+  category_series: mh-series
+  library_root: /data              # point de montage qui contient la bibliothèque et les téléchargements
+  # save_path: /data/downloads     # dossier de téléchargement (défaut : <library_root>/downloads)
+
+# Clé d'API TMDB (v3) : fiches, affiches et liste des épisodes.
+tmdb:
+  api_key_file: ${CREDENTIALS_DIRECTORY}/tmdb
+
+# Mises à jour depuis l'interface (voir deploy/install-update.sh). Le dépôt est déjà inscrit dans les binaires des
+# releases ; à renseigner seulement pour en changer. Jeton en lecture seule requis si le dépôt est privé.
+# update:
+#   repo: proprietaire/depot
+#   token_file: ${CREDENTIALS_DIRECTORY}/github

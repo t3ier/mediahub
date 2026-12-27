@@ -1,0 +1,14 @@
+{{define "content"}}
+<h1 class="sr-only">Santé</h1>
+<div class="entete">{{if .CanNotify}}<form method="post" action="/sante/notification-test" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="btn-secondaire">{{icon "cloche"}}Notification de test</button></form>{{end}}</div>
+<div class="card table-wrap">
+<table class="stack table-alignee table-statut">
+  <thead><tr><th class="l-large">Élément</th><th class="l-large">État</th><th>Détail</th></tr></thead>
+  <tbody>
+  {{range .Checks}}
+    <tr><td><strong>{{.Name}}</strong></td><td><span class="badge {{.Class}}">{{if eq .Class "ok"}}{{icon "ok"}}{{else if eq .Class "err"}}{{icon "erreur"}}{{else}}{{icon "attention"}}{{end}}{{.Status}}</span></td><td class="muted coupe cellule-pleine">{{maj .Detail}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{end}}

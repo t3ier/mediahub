@@ -1,0 +1,14 @@
+{{define "content"}}
+{{with .Data}}
+<h1 class="sr-only">Agenda</h1>
+<div id="calendrier" class="pile">
+{{if .Days}}{{range .Days}}
+ {{if .Periode}}<h2 class="titre-section">{{.Periode}}</h2>{{end}}
+ <section class="agenda-jour" aria-label="{{.Jour}} {{.Date.Format "02/01/2006"}}">
+  <p class="agenda-date" title="{{.Jour}} {{.Date.Format "02/01/2006"}}, {{.Ecart}}"><span>{{.Mois}}</span><strong>{{.Date.Day}}</strong></p>
+  <ul class="agenda-liste">{{range .Events}}<li><a href="/media/{{.MediaID}}">
+    <span class="agenda-image">{{if .Image}}<img src="{{poster .Image 780}}" width="780" height="439" alt="" loading="lazy" decoding="async">{{else if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans image">{{icon "image"}}</span>{{end}}</span>
+    <span class="agenda-texte"><strong>{{.Label}}</strong><span class="muted">{{if .Code}}{{.Code}}{{if .Sub}}, {{end}}{{end}}{{.Sub}}</span>{{if eq .State "present"}}<span class="badge ok">Présent</span>{{else if eq .State "manquant"}}<span class="badge warn">Manquant</span>{{end}}</span></a></li>{{end}}</ul></section>{{end}}{{else}}<div class="card vide">{{iconl "calendrier"}}<p>Aucune sortie annoncée pour ce que tu suis.</p></div>{{end}}
+</div>
+{{end}}
+{{end}}

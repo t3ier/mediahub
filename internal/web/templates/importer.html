@@ -1,0 +1,14 @@
+{{define "content"}}
+{{with .Data}}
+<h1 class="sr-only">Import manuel</h1>
+{{if not .Enabled}}<p class="warn">L'import est désactivé sur ce serveur : active-le dans sa configuration pour importer un fichier.</p>{{end}}
+<p class="muted">Choisis le téléchargement à importer pour « {{.Title}} ». Aucun fichier de même nom n'est écrasé ; en cas de doute, il est mis de côté. Une version remplacée est supprimée définitivement.</p>
+<p class="aide">Dossiers proposés : {{range $i, $r := .Roots}}{{if $i}}, {{end}}<code>{{$r}}</code>{{end}}</p>
+<div class="card table-wrap"><table class="stack">
+  <thead><tr><th>Nom</th><th>Modifié</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{{range .Entries}}<tr><td class="cellule-pleine"><span class="ligne-serree">{{if .Dir}}<span class="muted" title="Dossier">{{icon "dossier"}}</span>{{end}}<span class="mono">{{.Name}}</span></span>{{if .Size}}<span class="detail muted">{{.Size}}</span>{{end}}</td><td class="nowrap muted">{{.When}}</td>
+    <td class="col-actions">{{if $.Data.Enabled}}<form method="post" action="/media/{{$.Data.MediaID}}/importer" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="chemin" value="{{.Path}}"><button type="submit" class="btn-s">{{icon "importe"}}Importer</button></form>{{end}}</td></tr>
+  {{else}}<tr><td colspan="3">Rien à importer dans ces dossiers.</td></tr>{{end}}</tbody>
+</table></div>
+{{end}}
+{{end}}

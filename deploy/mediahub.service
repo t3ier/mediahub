@@ -1,0 +1,53 @@
+[Unit]
+Description=mediahub - plateforme média unifiée (films et séries)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Utilisateur à créer. Il doit être le même (uid/gid) que celui des fichiers de la bibliothèque et de qBittorrent :
+# les liens physiques l'exigent (fs.protected_hardlinks=1).
+User=mediahub
+Group=mediahub
+UMask=0002
+ExecStart=/opt/mediahub/current/mediahub serve --config /etc/mediahub/config.yaml
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=25
+
+# Base SQLite dans /var/lib/mediahub (data_dir par défaut du fichier de configuration d'exemple).
+StateDirectory=mediahub
+StateDirectoryMode=0750
+
+# Secret du webhook Discord fourni par systemd (décommenter après avoir créé le fichier, mode 600, root) :
+# LoadCredential=discord:/etc/mediahub/discord.webhook
+# puis dans config.yaml : notify.discord_webhook_file: ${CREDENTIALS_DIRECTORY}/discord
+
+# Clé d'API de Prowlarr : créer /etc/mediahub/prowlarr.key (mode 600, root), puis décommenter
+# et renseigner feeds.prowlarr_key_file: ${CREDENTIALS_DIRECTORY}/prowlarr dans config.yaml
+# LoadCredential=prowlarr:/etc/mediahub/prowlarr.key
+# Même principe pour qBittorrent et TMDB :
+# LoadCredential=qbittorrent:/etc/mediahub/qbittorrent.password
+# LoadCredential=tmdb:/etc/mediahub/tmdb.key
+
+# Durcissement
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# La bibliothèque (automation.library_root) et les sauvegardes locales doivent être inscriptibles.
+ReadWritePaths=/data /var/backups/mediahub
+
+# Filet de sécurité : l'objectif est < 100 Mo ; ce plafond évite qu'une fuite n'affecte les autres services.
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,316 @@
+/* ============================================================================
+   JETONS DE STYLE — seul fichier où des valeurs brutes (couleurs, tailles, durées) sont autorisées.
+   Tout le reste de l'interface n'utilise que des var(--…). Voir docs/CHARTE-GRAPHIQUE.md.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/geist.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/geist-mono.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Polices (2 au maximum) */
+  --police: -apple-system, BlinkMacSystemFont, "Geist", system-ui, "Segoe UI", Roboto, sans-serif;
+  --police-mono: ui-monospace, "SF Mono", "Geist Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Échelle typographique (styles de texte d'Apple : légende, note, sous-titre, corps, titre 3, titre 2, grand titre) */
+  --texte-onglet: 0.6875rem; /* nom d'un onglet de la barre du bas */
+  --texte-xs: 0.75rem;
+  --texte-s: 0.8125rem;
+  --texte-champ: 1.0625rem; /* champs de saisie : 16 px au moins, sinon iOS zoome la page au focus */
+  --texte-m: 0.875rem;
+  --texte-corps: 0.875rem;
+  --texte-l: 1.0625rem;
+  --texte-xl: 1.25rem;
+  --texte-xxl: 1.75rem;
+  --graisse-normale: 400;
+  --graisse-moyenne: 500;
+  --graisse-forte: 600;
+  --graisse-titre: 700;
+  --interligne-serre: 1.22;
+  --interligne: 1.4;
+  --crenage-titre: -0.022em;
+  --crenage-majuscule: 0.04em;
+
+  /* Espacement (grille de 4 px) */
+  --e0: 0;
+  --e1: 0.25rem;
+  --e2: 0.5rem;
+  --e3: 0.75rem;
+  --e4: 1rem;
+  --e5: 1.5rem;
+  --e6: 2rem;
+  --e7: 3rem;
+  --e8: 4rem;
+  --ecart-tuile: 0.625rem; /* entre l'en-tête d'une tuile et son contenu : un peu plus que --e2 pour que titre et texte respirent */
+
+  /* Formes */
+  --rayon-s: 3px;
+  --rayon-m: 4px;
+  --rayon-l: 6px;
+  --rayon-xl: 8px;
+  --rayon-rond: 999px;
+  --flou: 20px;
+  --larg-interrupteur: 3.25rem;
+  --haut-interrupteur: 2rem;
+  --pastille-interrupteur: 1rem;
+  --pastille-interrupteur-active: 1.5rem;
+  --duree-diapo: 7s;
+  --trait: 1px;
+  --trait-fort: 2px;
+  --trait-icone: 1.75;
+
+  /* Dimensions des composants */
+  --haut-controle: 2.25rem;
+  --haut-controle-s: 1.75rem;
+  --haut-tactile: 2.75rem;
+  --larg-nav: 12.5rem;
+  --larg-nav-replie: 3.5rem;
+  --haut-nav-basse: 4rem;
+  --haut-onglet: 3.25rem;
+  --taille-icone-nav: 1.5rem;
+  --haut-barre-haut: 3.25rem;
+  --haut-nav-haute: 4rem; /* barre de navigation du haut (ordinateur, tablette) */
+  --larg-recherche-nav: clamp(10rem, 30vw, 20rem);
+  --haut-epingle: 4.25rem; /* sous la barre de recherche collée */
+  --larg-max: 100rem;
+  --larg-lecture: 48rem;
+  --larg-affiche: 7.25rem;
+  --larg-dialogue: 30rem;
+  --larg-recherche: 40rem;
+  --taille-chevron: 0.45rem;
+  --img-chevron: url("/static/img/chevron.svg");
+  --img-chevron-gauche: url("/static/img/chevron-gauche.svg");
+  --img-chevron-droit: url("/static/img/chevron-droit.svg");
+  --haut-barre: 3px;
+  --taille-icone: 1rem;
+  --taille-icone-l: 1.75rem;
+  --taille-puce: 1.75rem;
+  --taille-puce-l: 2.25rem;
+  --taille-vignette: 2.25rem;
+  --taille-vignette-carree: 2rem;
+  --taille-logo: 2.25rem;
+  --taille-bouton-icone: 1.875rem;
+  --larg-carte: 19rem;
+  --haut-defile: 18.5rem;
+  --larg-dialogue-l: 42rem;
+  --larg-dialogue-xl: 62rem;
+  --larg-nom-court: 14rem;
+  --larg-colonne-etat: 9rem;
+  --larg-champ-court: 5rem;
+  --larg-colonne: 13rem;
+  --larg-colonne-l: 18rem;
+  --larg-champ: 12rem;
+  --larg-affiche: 8.5rem;
+  --haut-heros: 70vh;
+  --haut-ambiance: 30rem;
+  --decal-ambiance: 6rem;
+  --flou-ambiance: 4rem;
+  --force-ambiance: 0.4;
+  --duree-fondu: 1.2s;
+  --fondu-bas: linear-gradient(to bottom, #000 45%, transparent);
+  --larg-poster: 6.5rem; /* colonne minimale d'une grille d'affiches */
+  --larg-case: 13rem;
+  --larg-menu: 7rem;
+  --larg-prose: 70ch;
+  --larg-intro: 60ch;
+  --haut-liste: 22rem;
+  --haut-suggestions: 24rem;
+  --haut-graphe: 9rem; /* hauteur du graphique de charge (Activité) */
+  --larg-date: 2.5rem;
+  --larg-vignette-large: clamp(6.5rem, 30vw, 14rem);
+  --haut-trace: 4rem;
+  --epaisseur-trace: 2px;
+  --taille-point: 0.75rem; /* point posé sur la courbe survolée */
+  --larg-metrique-tel: 16rem; /* largeur d'un graphique de charge sur téléphone (ligne qui défile) */
+  --haut-code: 28rem;
+  --haut-cible-fine: 2.25rem;
+  --taille-compte: 1.25rem;
+  --taille-compte-h: 1.1rem;
+  --taille-curseur: 1.25rem;
+  --epaisseur-soulignement: 0.2em;
+  --rotation-chevron: 45deg;
+  --larg-colonne-xl: 20rem;
+  --larg-resultat: 24rem;
+  --larg-minimale: 8rem;
+  --pleine-largeur: 100vw;
+  --pleine-hauteur: 100dvh;
+  --haut-dialogue-tel: 80dvh; /* hauteur maximale d'une fenêtre sur téléphone */
+  --duree-instant: 1ms;
+  --haut-synopsis: 4lh;
+  --marge-code: 0.1em;
+  --decalage-icone: -0.15em; /* icône posée dans une phrase : alignée sur le milieu des lettres */
+  --larg-bulle: 20rem;
+  --haut-fil: 2rem;
+  --taille-icone-titre: 1.25rem; /* icône posée à côté d'un titre de tuile : même hauteur que la ligne du titre */
+  --haut-ligne-fil: 3.75rem; /* hauteur fixe d'une ligne de liste (affiche + deux lignes de texte) */
+  --lignes-visibles: 4.5; /* liste défilante : 4 lignes et demie, la demie montre qu'il y a une suite */
+  --fondu: 2rem;
+  --larg-champ-nombre: 7.5rem;
+  --larg-dialogue-xxl: 82rem;
+  --larg-col-etroite: 4.5rem;
+  --larg-col-courte: 7.5rem;
+  --larg-col-moyenne: 10rem;
+  --larg-col-actions: 10rem;
+  --larg-col-large: 16rem;
+  --larg-point: 15rem;
+  --larg-champ-point: 6.5rem;
+  --larg-affiche-fiche: 11rem;
+  --larg-affiche-pc: clamp(14rem, 22vw, 19rem);
+  --larg-release: 28rem;
+
+  /* Mouvement */
+  --duree-rapide: 120ms;
+  --duree: 200ms;
+  --duree-lente: 320ms;
+  --duree-boucle: 1.4s;
+  --une-ligne: 1lh; /* hauteur d'une ligne de texte de l'élément qui l'utilise */
+  --decalage-squelette: 0.12s; /* délai entre l'apparition de deux lignes de squelette */
+  --duree-barre: 8s;
+  --duree-tour: 700ms;
+  --sortie: cubic-bezier(0.16, 1, 0.3, 1);
+  --entree-sortie: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Couches */
+  --z-nav: 20;
+  --z-collant: 5;
+  --larg-table-large: 46rem;
+  --larg-col-fichiers: 6.25rem;
+  --larg-etiquette: 3.75rem; /* « Avant » et « Après » */
+  --z-barre: 60;
+  --z-toast: 50;
+  --z-dialogue: 40;
+
+  /* Palette brute (ne pas utiliser directement hors de ce fichier).
+     Neutres purs façon salle de cinéma : blanc en clair, noir charbon en sombre. Une seule couleur de marque : le rouge. */
+  --p-blanc: #ffffff;
+  --p-serie-bleu: #257de0; --p-serie-bleu-nuit: #338ced; --p-serie-orange: #f47230; --p-serie-orange-nuit: #e76624; --p-serie-eau: #00b894; --p-serie-eau-nuit: #00a888; /* séries d'un graphique, validées pour le daltonisme */
+  --p-noir: #000000;
+  --p-jour-fond: #ffffff;
+  --p-jour-2: #e8e8e8;
+  --p-jour-survol: #dddddd;
+  --p-jour-bordure: #e0e0e0;
+  --p-jour-bordure-forte: #c4c4c4;
+  --p-jour-champ: #808080;
+  --p-jour-texte: #141414;
+  --p-jour-discret: #575757;
+  --p-nuit-fond: #141414;
+  --p-nuit-1: #1f1f1f;
+  --p-nuit-2: #2c2c2c;
+  --p-nuit-survol: #3a3a3a;
+  --p-nuit-bordure: #303030;
+  --p-nuit-bordure-forte: #4d4d4d;
+  --p-nuit-champ: #808080;
+  --p-nuit-texte: #ffffff;
+  --p-nuit-discret: #b3b3b3;
+  --p-jour-carte: #f3f3f3;
+  --p-rouge-marque: #e50914; /* rouge cinéma : progression, onglet courant, logo */
+  --p-vert-600: #0f7038;
+  --p-vert-400: #4fd18a;
+  --p-orange-700: #9a5300;
+  --p-orange-400: #f5ae45;
+  --p-rouge-600: #b92b26;
+  --p-rouge-400: #ff7b72;
+  --p-bleu-600: #1962b5;
+  --p-bleu-400: #62aeff;
+}
+
+/* Smartphone : cibles tactiles de 44 px, texte de 16 px (les jetons font le travail, les composants n'ont rien à surcharger). */
+@media (max-width: 639px) {
+  :root {
+    --texte-s: 0.8125rem;
+    --texte-m: 0.9375rem;
+    --texte-corps: 1.0625rem;
+    --texte-l: 1.0625rem;
+    --texte-xl: 1.375rem;
+    --texte-xxl: 2.125rem;
+    --haut-controle: 2.75rem;
+    --haut-cible-fine: 2.75rem;
+    --taille-bouton-icone: 2.5rem;
+    --taille-icone: 1.125rem;
+    --taille-case-tactile: 1.5rem;
+    --haut-fil: 2.25rem;
+    --haut-ligne-fil: 4rem;
+  }
+}
+
+/* Écran tactile ou téléphone : cibles de 44 px (tablette, téléphone en paysage compris). */
+@media (max-width: 639px), (pointer: coarse) {
+  :root {
+    --haut-controle: 2.75rem;
+    --haut-controle-s: 2.75rem;
+    --haut-cible-fine: 2.75rem;
+    --taille-bouton-icone: 2.75rem;
+    --taille-case-tactile: 1.5rem;
+  }
+}
+
+/* Souris et grand écran : champs de saisie au même gabarit que le texte (le 16 px ne sert qu'à empêcher le zoom d'iOS) */
+@media (min-width: 640px) and (pointer: fine) {
+  :root { --texte-champ: 0.875rem; }
+}
+
+@media (min-width: 640px) { :root { --larg-poster: 9.5rem; } }
+
+/* Couleurs sémantiques : une seule définition pour les deux thèmes (light-dark). Le thème suit le système ;
+   le bouton de bascule force color-scheme par data-theme. Aucune valeur n'est écrite deux fois. */
+:root[data-theme="clair"] { color-scheme: light; }
+:root[data-theme="sombre"] { color-scheme: dark; }
+:root {
+  --fond: light-dark(var(--p-jour-fond), var(--p-nuit-fond));
+  --surface: light-dark(var(--p-jour-carte), var(--p-nuit-1));
+  --surface-2: light-dark(var(--p-jour-2), var(--p-nuit-2));
+  --surface-survol: light-dark(var(--p-jour-survol), var(--p-nuit-survol));
+  --texte: light-dark(var(--p-jour-texte), var(--p-nuit-texte));
+  --texte-discret: light-dark(var(--p-jour-discret), var(--p-nuit-discret));
+  --bordure: light-dark(var(--p-jour-bordure), var(--p-nuit-bordure));
+  --bordure-forte: light-dark(var(--p-jour-bordure-forte), var(--p-nuit-bordure-forte));
+  --bordure-champ: light-dark(var(--p-jour-champ), var(--p-nuit-champ));
+  /* Contrôles neutres : l'encre du thème (noir en clair, blanc en sombre). Le rouge de la marque ne sert qu'aux
+     données (progression, graphiques) et au contour de focus. */
+  --accent: light-dark(var(--p-jour-texte), var(--p-nuit-texte));
+  --accent-survol: light-dark(var(--p-nuit-2), var(--p-jour-2));
+  --sur-accent: light-dark(var(--p-blanc), var(--p-noir));
+  --fond-accent: light-dark(var(--p-jour-texte), var(--p-nuit-texte));
+  --fond-accent-survol: light-dark(var(--p-nuit-2), var(--p-jour-2));
+  --marque: light-dark(var(--p-rouge-marque), var(--p-rouge-marque));
+  --marque-doux: color-mix(in srgb, var(--marque) 12%, transparent);
+  --serie-1: light-dark(var(--p-serie-bleu), var(--p-serie-bleu-nuit));
+  --serie-2: light-dark(var(--p-serie-orange), var(--p-serie-orange-nuit));
+  --serie-3: light-dark(var(--p-serie-eau), var(--p-serie-eau-nuit));
+  --sur-danger: light-dark(var(--p-blanc), var(--p-blanc));
+  --fond-danger: light-dark(var(--p-rouge-600), var(--p-rouge-600));
+  --succes: light-dark(var(--p-vert-600), var(--p-vert-400));
+  --attention: light-dark(var(--p-orange-700), var(--p-orange-400));
+  --danger: light-dark(var(--p-rouge-600), var(--p-rouge-400));
+  --info: light-dark(var(--p-bleu-600), var(--p-bleu-400));
+  --accent-doux: color-mix(in srgb, var(--accent) 8%, transparent);
+  --succes-doux: color-mix(in srgb, var(--succes) 13%, transparent);
+  --attention-doux: color-mix(in srgb, var(--attention) 13%, transparent);
+  --danger-doux: color-mix(in srgb, var(--danger) 12%, transparent);
+  --info-doux: color-mix(in srgb, var(--info) 13%, transparent);
+  --materiau: color-mix(in srgb, var(--surface) 80%, transparent); /* barres translucides */
+  --fond-image: var(--p-nuit-fond); /* texte posé sur une photo : toujours clair sur voile sombre */
+  --sur-image: var(--p-blanc);
+  --voile-image: color-mix(in srgb, var(--p-nuit-fond) 75%, transparent);
+  --bord-image: light-dark(var(--voile-image), var(--fond)); /* haut d'une image : fondu dans la page */
+  --voile: color-mix(in srgb, var(--p-noir) 55%, transparent);
+  --fond-voile: color-mix(in srgb, var(--fond) 94%, transparent);
+  --fond-nul: color-mix(in srgb, var(--fond) 0%, transparent);
+  --squelette-a: var(--surface-2);
+  --squelette-b: var(--surface-survol);
+  --ombre-1: 0 1px 2px light-dark(color-mix(in srgb, var(--p-jour-texte) 6%, transparent), transparent);
+  --ombre-2: 0 12px 32px light-dark(color-mix(in srgb, var(--p-jour-texte) 16%, transparent), color-mix(in srgb, var(--p-noir) 70%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duree-rapide: 1ms; --duree: 1ms; --duree-lente: 1ms; }
+}@media (prefers-color-scheme: dark) { :root { --force-ambiance: 0.55; } }
+:root[data-theme="sombre"] { --force-ambiance: 0.55; }
+:root[data-theme="clair"] { --force-ambiance: 0.4; }

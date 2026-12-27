@@ -1,0 +1,59 @@
+{{define "content"}}
+{{with .Data}}
+<h1 class="sr-only">Médias</h1>
+{{/* data-partiel : un clic sur un tri ou une page ne recharge que ce bloc (le script remplace son contenu) */}}
+<div id="bibliotheque" class="pile" data-partiel>
+<div class="entete entete-filtres">
+  {{/* filtre par type de média, tri et sélection */}}
+  <details class="menu-tri"><summary class="btn btn-secondaire btn-s">Filtrer{{with .Actif}} : {{.}}{{end}}</summary>
+    <nav class="menu-tri-liste" aria-label="Filtrer par type de média">{{range .Filters}}<a href="{{.URL}}"{{if .On}} class="actif" aria-current="true"{{end}}>{{.Label}}<span class="compte{{if not .Count}} zero{{end}}">{{.Count}}</span></a>{{end}}</nav></details>
+  <details class="menu-tri"><summary class="btn btn-secondaire btn-s">{{range .Cols}}{{if .Dir}}{{.Label}}{{end}}{{end}}</summary>
+    <nav class="menu-tri-liste" aria-label="Trier">{{range .Cols}}<a class="tri{{if .Dir}} actif{{end}}" href="{{.URL}}"{{if .Dir}} aria-current="true" aria-sort="{{if eq .Dir "asc"}}ascending{{else}}descending{{end}}"{{end}}>{{.Label}}{{if eq .Dir "asc"}}{{icon "tri-haut"}}{{else if eq .Dir "desc"}}{{icon "tri-bas"}}{{end}}</a>{{end}}</nav></details>
+  {{if gt .Count 50}}
+  <form method="get" action="/bibliotheque" class="ligne-serree">
+    <input type="hidden" name="type" value="{{.Kind}}"><input type="hidden" name="q" value="{{.Q}}">
+    <input type="hidden" name="suivi" value="{{.Monitor}}">
+    <input type="hidden" name="tri" value="{{.Sort}}"><input type="hidden" name="sens" value="{{.Dir}}">
+    <label class="ligne-serree"><span class="sr-only">Par page</span><select class="select-s" name="par" data-auto-envoi autocomplete="off">{{range .PerChoices}}<option value="{{.}}"{{if eq . $.Data.Per}} selected{{end}}>{{if eq . "tout"}}Tout{{else}}{{.}} par page{{end}}</option>{{end}}</select></label>
+    <noscript><button type="submit">Afficher</button></noscript>
+  </form>
+{{end}}
+  {{if .Rows}}<label class="btn btn-secondaire btn-s choisir"><input type="checkbox" class="sr-only" data-choisir>Sélectionner</label>{{end}}
+</div>
+{{if .Q}}<p class="ligne-serree"><span class="badge info">Titre contenant « {{.Q}} »</span><a href="/bibliotheque?type={{.Kind}}">Effacer la recherche</a></p>{{end}}
+{{if .Rows}}
+<form id="lot" class="barre-lot" method="post" action="/bibliotheque/lot" data-lot aria-label="Actions sur la sélection">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="{{.Self}}">
+  <strong class="barre-lot-compte" data-lot-compte aria-live="polite">Sélection</strong>
+  <div class="ligne-serree">
+    <label class="ligne-serree"><input type="checkbox" data-lot-tout="lot">Tout</label>
+    <button type="submit" name="action" value="rechercher" class="btn-s" title="Recherche automatique : le meilleur score pour chaque film et chaque épisode" aria-label="Rechercher">{{icon "recherche"}}Rechercher</button>
+    <button type="button" class="btn-danger btn-s" data-ouvre="lot-suppr" title="Supprimer" aria-label="Supprimer">{{icon "corbeille"}}Supprimer</button>
+  </div>
+  <dialog id="lot-suppr" class="fenetre fenetre-petite" aria-labelledby="lot-suppr-t">
+    <div class="fenetre-tete"><span class="puce err">{{icon "corbeille"}}</span><div><h2 id="lot-suppr-t">Supprimer la sélection</h2><p class="muted">Êtes-vous sûr ?</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+    <div class="fenetre-corps">
+      <label><input type="checkbox" name="fichiers" value="1"> Supprimer aussi définitivement les dossiers et leurs fichiers</label>
+    </div>
+    <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit" name="action" value="supprimer" class="btn-danger">{{icon "corbeille"}}Supprimer</button></div>
+  </dialog>
+</form>
+{{end}}
+{{if .Rows}}<ul class="affiches">
+  {{range .Rows}}<li class="affiche">
+    <a class="affiche-lien" href="/media/{{.ID}}" title="{{.Title}}">
+      <span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}
+      {{if or .Queued (not (and .Total (eq .Have .Total)))}}<span class="badge {{if .Queued}}info{{else if .Have}}warn{{else}}err{{end}}" title="{{if .Queued}}Téléchargement en cours : {{end}}fichiers présents sur fichiers attendus">{{if .Queued}}{{icon "telechargement"}}{{end}}{{.Have}} / {{.Total}}</span>{{end}}</span>
+      <span class="affiche-nom">{{.Title}}</span><span class="affiche-detail" title="{{.Root}}">{{.Sub}}</span></a>
+    <label class="affiche-coche"><input type="checkbox" form="lot" name="id" value="{{.ID}}" aria-label="Sélectionner {{.Title}}"></label>
+  </li>{{end}}
+</ul>
+{{else}}<p class="vide">{{if or .Q .Monitor}}Aucun résultat pour ces filtres. <a href="/bibliotheque?type={{.Kind}}">Réinitialiser</a>{{else}}Aucun média. Ajoute un film ou une série depuis la recherche en haut de page.{{end}}</p>{{end}}
+{{if gt .Pages 1}}<nav class="pager" aria-label="Pagination">
+  {{if .Prev}}<a class="btn btn-secondaire" href="{{.Prev}}" rel="prev">{{icon "retour"}}Précédent</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">{{icon "retour"}}Précédent</span>{{end}}
+  <span class="muted">Page {{.Page}} / {{.Pages}}</span>
+  {{if .Next}}<a class="btn btn-secondaire" href="{{.Next}}" rel="next">Suivant{{icon "deplier"}}</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">Suivant{{icon "deplier"}}</span>{{end}}
+</nav>{{end}}
+</div>
+{{end}}
+{{end}}

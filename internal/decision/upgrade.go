@@ -1,0 +1,142 @@
+package decision
+
+// Port de UpgradableSpecification de Sonarr 4.0.20.3014 (Radarr 6.4.4 suit la même structure).
+
+// Revision d'une qualité (proper / repack / real).
+type Revision struct {
+	Version int
+	Real    int
+}
+
+func (r Revision) compare(o Revision) int {
+	switch {
+	case r.Real > o.Real:
+		return 1
+	case r.Real < o.Real:
+		return -1
+	case r.Version > o.Version:
+		return 1
+	case r.Version < o.Version:
+		return -1
+	}
+	return 0
+}
+
+// QualityModel est une qualité identifiée par son identifiant, avec sa révision.
+type QualityModel struct {
+	ID       int
+	Revision Revision
+}
+
+// Settings regroupe les réglages globaux qui influencent la décision.
+type Settings struct {
+	// PreferPropers vaut false quand « downloadPropersAndRepacks » est « doNotPrefer » (cas de l'utilisateur).
+	PreferPropers bool
+	// NoScoreDrop : écart voulu avec Sonarr/Radarr. Une mise à niveau n'a pas le droit de baisser le score de formats
+	// personnalisés, sauf si « différence minimale de score » du profil est négative (ex. −200 : baisse de 200 tolérée).
+	// Faux = comportement fidèle à Sonarr/Radarr (utilisé par les tests de corpus).
+	NoScoreDrop bool
+}
+
+// RejectReason explique pourquoi une release n'est pas un upgrade.
+type RejectReason int
+
+const (
+	RejectNone RejectReason = iota
+	RejectBetterQuality
+	RejectBetterRevision
+	RejectQualityCutoff
+	RejectCustomFormatScore
+	RejectCustomFormatCutoff
+	RejectMinCustomFormatScore
+	RejectUpgradesNotAllowed
+	RejectScoreDrop
+)
+
+var rejectNames = [...]string{"aucun (upgrade accepté)", "meilleure qualité déjà présente", "meilleure révision déjà présente",
+	"cutoff de qualité atteint", "score de formats non amélioré", "cutoff de formats atteint",
+	"gain de score inférieur au minimum", "upgrades non autorisés par le profil", "baisse de score de formats non tolérée"}
+
+func (r RejectReason) String() string { return rejectNames[r] }
+
+func (p *Profile) compareQuality(a, b int) int {
+	ia, ib := p.Index(a), p.Index(b)
+	switch {
+	case ia > ib:
+		return 1
+	case ia < ib:
+		return -1
+	}
+	return 0
+}
+
+func isRevisionUpgrade(cur, next QualityModel) bool {
+	return cur.ID == next.ID && next.Revision.compare(cur.Revision) > 0
+}
+
+// QualityCutoffNotMet : la qualité actuelle est sous le cutoff du profil (ou un proper améliore la même qualité).
+func (p *Profile) QualityCutoffNotMet(cur QualityModel, next *QualityModel) bool {
+	cutoff := p.Cutoff
+	if !p.UpgradeAllowed {
+		cutoff = p.firstAllowedQualityID()
+	}
+	if p.compareQuality(cur.ID, cutoff) < 0 {
+		return true
+	}
+	return next != nil && isRevisionUpgrade(cur, *next)
+}
+
+func (p *Profile) customFormatCutoffNotMet(curFormats []int) bool {
+	cutoff := p.MinFormatScore
+	if p.UpgradeAllowed {
+		cutoff = p.CutoffFormatScore
+	}
+	return p.Score(curFormats) < cutoff
+}
+
+// CutoffNotMet : le fichier actuel peut encore être amélioré (qualité ou score de formats sous le cutoff).
+func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *QualityModel) bool {
+	return p.QualityCutoffNotMet(cur, next) || p.customFormatCutoffNotMet(curFormats)
+}
+
+// IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ».
+func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, next QualityModel, nextFormats []int) RejectReason {
+	qualityCompare := p.compareQuality(next.ID, cur.ID)
+	if s.NoScoreDrop {
+		// plancher de la variation de score : 0, ou la différence minimale du profil si elle est négative
+		floor := min(p.MinUpgradeFormatScore, 0)
+		if p.Score(nextFormats)-p.Score(curFormats) < floor && (qualityCompare > 0 || next.Revision.compare(cur.Revision) > 0) {
+			return RejectScoreDrop
+		}
+	}
+	if qualityCompare > 0 && p.QualityCutoffNotMet(cur, &next) {
+		return RejectNone
+	}
+	if qualityCompare < 0 {
+		return RejectBetterQuality
+	}
+	revisionCompare := next.Revision.compare(cur.Revision)
+	if s.PreferPropers && revisionCompare > 0 {
+		return RejectNone
+	}
+	if !p.UpgradeAllowed {
+		return RejectUpgradesNotAllowed
+	}
+	if s.PreferPropers && revisionCompare < 0 {
+		return RejectBetterRevision
+	}
+	if qualityCompare > 0 {
+		return RejectQualityCutoff
+	}
+	curScore, nextScore := p.Score(curFormats), p.Score(nextFormats)
+	if nextScore <= curScore {
+		return RejectCustomFormatScore
+	}
+	if curScore >= p.CutoffFormatScore {
+		return RejectCustomFormatCutoff
+	}
+	if nextScore < curScore+p.MinUpgradeFormatScore {
+		return RejectMinCustomFormatScore
+	}
+	return RejectNone
+}

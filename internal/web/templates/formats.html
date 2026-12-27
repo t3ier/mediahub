@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Formats personnalisés</h1>
+<div class="card table-wrap"><table class="stack table-alignee table-compacte"><thead><tr><th>Format</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>{{$app := .App}}{{range .Rows}}<tr><td><a href="/reglages/formats/{{$app}}/{{.ID}}"><strong>{{.Name}}</strong></a></td>
+<td class="nowrap">{{if .Used}}<span class="badge info" title="Profils qui lui donnent ou lui retirent des points">{{.Used}} profil{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted" title="Aucun profil ne lui donne de points">aucun profil</span>{{end}}</td>
+<td class="col-actions">
+ <div class="actions-ligne">
+ <a class="btn btn-icone btn-discret" href="/reglages/formats/{{$app}}/{{.ID}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</a>
+ <button type="button" class="btn-icone btn-discret" data-ouvre="dup-{{.ID}}" title="Dupliquer" aria-label="Dupliquer {{.Name}}">{{icon "copier"}}</button>
+ <form method="post" action="/reglages/formats/{{$app}}/{{.ID}}/supprimer" class="inline" data-confirme="Supprimer le format « {{.Name}} » pour les séries et les films ? Son score est retiré de tous les profils."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer {{.Name}}">{{icon "corbeille"}}</button></form>
+ </div></td></tr>{{else}}<tr><td colspan="3">Aucun format personnalisé.</td></tr>{{end}}</tbody></table></div>
+{{range .Rows}}<dialog id="dup-{{.ID}}" class="fenetre fenetre-petite"><form method="post" action="/reglages/formats/{{$app}}/{{.ID}}/dupliquer"><input type="hidden" name="csrf" value="{{$.CSRF}}"><div class="fenetre-tete"><div><h2>Dupliquer « {{.Name}} »</h2><p class="muted">La copie est créée (score 0 dans tous les profils) puis ouverte.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div><div class="fenetre-corps"><label>Nom de la copie <input name="nom" required autocomplete="off"></label></div><div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "copier"}}Dupliquer</button></div></form></dialog>{{end}}
+{{end}}{{end}}

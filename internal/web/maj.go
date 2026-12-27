@@ -1,0 +1,51 @@
+package web
+
+import (
+	"net/http"
+
+	"mediahub/internal/jobs"
+	"mediahub/internal/store"
+	"mediahub/internal/update"
+)
+
+// majData : ce que la ligne « Mise à jour » des Réglages affiche.
+type majData struct {
+	Configured, CanInstall, Running bool
+	Latest                          string // version plus récente que celle qui tourne ; vide sinon
+	Failed                          string // échec de la dernière installation
+}
+
+func (s *Server) majState() (m majData) {
+	m.Configured = s.Cfg.Update.Repo != ""
+	if !m.Configured {
+		return m
+	}
+	st := update.ReadStatus()
+	m.CanInstall = update.Installed()
+	m.Running = st.State == "running" || update.Pending(s.Cfg.DataDir)
+	if latest, _, _ := s.Store.Setting(jobs.UpdateLatestKey); update.Newer(latest, s.Version) {
+		m.Latest = latest
+		if st.State == "failed" && st.Tag == latest {
+			m.Failed = st.Message
+		}
+	}
+	return m
+}
+
+// majInstall demande l'installation de la dernière version.
+func (s *Server) majInstall(w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	m := s.majState()
+	switch {
+	case m.Latest == "" || !m.CanInstall:
+		redirectMsg(w, r, "/reglages", "Aucune mise à jour à installer.")
+	case m.Running:
+		redirectMsg(w, r, "/reglages", "La mise à jour est déjà en cours.")
+	default:
+		if err := update.Request(s.Cfg.DataDir); err != nil {
+			redirectMsg(w, r, "/reglages", "Demande impossible : "+err.Error())
+			return
+		}
+		s.logHistory("system", 0, "update_requested", m.Latest, "")
+		redirectMsg(w, r, "/reglages", "Mise à jour demandée.")
+	}
+}

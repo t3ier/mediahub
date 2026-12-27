@@ -1,0 +1,372 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"mediahub/internal/decide"
+	"mediahub/internal/feed"
+	"mediahub/internal/observe"
+	"mediahub/internal/search"
+)
+
+// qualityRank classe la qualité d'une décision dans le profil de son média (Sonarr pour les séries, Radarr pour les films).
+func qualityRank(env *decide.Env, r *decide.Result) int {
+	app := env.Radarr
+	if r.Kind == "series" {
+		app = env.Sonarr
+	}
+	if app != nil {
+		if p := app.Profiles[r.ProfileID]; p != nil {
+			return p.Index(r.QualityID)
+		}
+	}
+	return 0
+}
+
+// Search interroge les indexeurs pour une cible (recherche interactive ou automatique).
+func (r *Runner) Search(ctx context.Context, t search.Target) ([]search.Result, []error) {
+	key, err := r.Cfg.ProwlarrKey()
+	if err != nil {
+		return nil, []error{err}
+	}
+	env, err := observe.LoadEnv(r.Store.DB)
+	if err != nil {
+		return nil, []error{err}
+	}
+	return r.searchWith(ctx, env, key, t)
+}
+
+// searchWith : Search avec des règles déjà chargées (une série entière fait des dizaines de recherches).
+func (r *Runner) searchWith(ctx context.Context, env *decide.Env, key string, t search.Target) ([]search.Result, []error) {
+	sources, _, err := observe.SearchSources(r.Store.DB, key)
+	if err != nil {
+		return nil, []error{err}
+	}
+	client := &http.Client{Timeout: 45 * time.Second}
+	return search.Run(ctx, r.Store.DB, env, sources, client, t, r.now(), func(res *decide.Result) int { return qualityRank(env, res) })
+}
+
+// SearchStream comme Search, mais les résultats sont rendus au fur et à mesure que les indexeurs répondent (emit n'est
+// jamais appelé deux fois en même temps). Rend les erreurs de mise en route (clé, règles, indexeurs) à emit.
+func (r *Runner) SearchStream(ctx context.Context, t search.Target, emit func([]search.Result, error)) {
+	key, err := r.Cfg.ProwlarrKey()
+	if err != nil {
+		emit(nil, err)
+		return
+	}
+	env, err := observe.LoadEnv(r.Store.DB)
+	if err != nil {
+		emit(nil, err)
+		return
+	}
+	sources, _, err := observe.SearchSources(r.Store.DB, key)
+	if err != nil {
+		emit(nil, err)
+		return
+	}
+	client := &http.Client{Timeout: 45 * time.Second}
+	search.RunStream(ctx, r.Store.DB, env, sources, client, t, r.now(), emit)
+}
+
+// Grab envoie une release choisie à la main. Contrairement à la recherche automatique, la liste de blocage et
+// les rejets de la décision n'empêchent pas l'envoi (l'utilisateur a tranché) ; seuls le mode live et la
+// propriété du média par mediahub sont exigés.
+func (r *Runner) Grab(ctx context.Context, res search.Result) error {
+	svc := r.service()
+	if svc == nil || svc.Mode != "live" || svc.Q == nil {
+		return errors.New("le téléchargement automatique n'est pas actif (automation.mode: live requis)")
+	}
+	if pb := LibraryProblem(r.Cfg); pb != "" {
+		return errors.New("téléchargement impossible : " + pb)
+	}
+	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
+	return svc.ManualGrab(ctx, observe.Candidate{Item: res.Item, Result: res.Res, ReleaseID: res.ReleaseID}, r.now())
+}
+
+// AutoSearch cherche puis télécharge la meilleure release approuvée. Renvoie le nombre de téléchargements lancés.
+// Pour une série entière ou une saison, voir autoSeries (packs, puis épisode par épisode, puis comparaison).
+func (r *Runner) AutoSearch(ctx context.Context, t search.Target) (found, grabbed int, errs []error) {
+	if t.Kind == "series" && len(t.Episodes) == 0 {
+		return r.autoSeries(ctx, t)
+	}
+	results, errs := r.Search(ctx, t)
+	cands := search.Candidates(results)
+	found = len(cands)
+	svc := r.service()
+	if svc == nil || found == 0 {
+		return found, 0, errs
+	}
+	env, err := observe.LoadEnv(r.Store.DB)
+	if err != nil {
+		return found, 0, append(errs, err)
+	}
+	grabbed = r.automation(ctx, env, cands, r.now())
+	return found, grabbed, errs
+}
+
+// SearchMissing cherche les éléments surveillés sans fichier (films sortis, épisodes diffusés) des médias gérés par
+// mediahub. Au plus `limit` cibles par appel, avec une pause entre deux recherches pour ménager les indexeurs
+// (certains sont privés). Un seul passage à la fois. Renvoie le nombre de cibles examinées et de téléchargements lancés.
+func (r *Runner) SearchMissing(ctx context.Context, limit int, pause time.Duration) (searched, grabbed int, err error) {
+	return r.searchMissing(ctx, limit, pause, 0)
+}
+
+// missingEvery : la recherche automatique ne redemande pas la même cible avant ce délai. Les nouveautés arrivent par
+// les flux RSS ; sans ce délai, une liste courte était redemandée aux indexeurs des dizaines de fois par jour.
+const missingEvery = 24 * time.Hour
+
+// missingDoneKey : réglage qui retient la date de la dernière recherche de chaque cible (« id:saison »).
+const missingDoneKey = "missing.done"
+
+// MissingProgressKey : avancement de la recherche des manquants en cours, « faites/total/heure » ; vide ensuite.
+const MissingProgressKey = "missing.progress"
+
+// waitIndexers attend la fin du repos quand tous les indexeurs ont répondu « trop de requêtes » (dix minutes au plus).
+func (r *Runner) waitIndexers(ctx context.Context) bool {
+	for essai := 0; ; essai++ {
+		key, err := r.Cfg.ProwlarrKey()
+		if err != nil {
+			return true
+		}
+		sources, _, err := observe.SearchSources(r.Store.DB, key)
+		if err != nil || !feed.AllResting(sources) {
+			return true
+		}
+		if essai == 10 {
+			return false
+		}
+		select {
+		case <-time.After(time.Minute):
+		case <-ctx.Done():
+			return false
+		}
+	}
+}
+
+// searchMissing : SearchMissing en laissant de côté les cibles cherchées depuis moins de minAge.
+func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge time.Duration) (searched, grabbed int, err error) {
+	if !r.missingMu.TryLock() {
+		return 0, 0, errors.New("une recherche des manquants est déjà en cours")
+	}
+	defer r.missingMu.Unlock()
+	today := r.now().Format("2006-01-02")
+	type tgt struct {
+		id     int64
+		season int
+		raw    string
+	}
+	var targets []tgt
+	rows, err := r.Store.DB.Query(`SELECT m.id, 0, m.raw FROM media m WHERE m.kind='movie' AND m.monitored=1
+			AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
+			AND NOT EXISTS (SELECT 1 FROM download d WHERE d.kind='movie' AND d.media_src_id=m.src_id AND d.state IN ('grabbed','downloading','completed'))
+		UNION ALL
+		SELECT DISTINCT m.id, e.season, '' FROM episode e JOIN media m ON m.id=e.media_id
+			WHERE m.kind='series' AND m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0
+			AND e.air_date<>'' AND e.air_date<=?
+			AND NOT EXISTS (SELECT 1 FROM download d WHERE d.kind='series' AND d.media_src_id=m.src_id AND d.state IN ('grabbed','downloading','completed')
+				AND (d.season IS NULL OR d.season=0 OR d.season=e.season))
+		ORDER BY 1, 2`, today)
+	if err != nil {
+		return 0, 0, err
+	}
+	for rows.Next() {
+		var t tgt
+		if rows.Scan(&t.id, &t.season, &t.raw) == nil {
+			if t.raw != "" && !search.MovieAvailable(t.raw, r.now()) {
+				continue // film pas encore disponible selon sa disponibilité minimale
+			}
+			targets = append(targets, t)
+		}
+	}
+	rows.Close()
+	// Reprise après la dernière cible cherchée : sans cela, chaque passage reverrait les mêmes premières cibles
+	// introuvables et n'atteindrait jamais la fin de la liste.
+	if cur, ok, _ := r.Store.Setting("missing.cursor"); ok {
+		var cid int64
+		var cs int
+		if n, _ := fmt.Sscanf(cur, "%d:%d", &cid, &cs); n == 2 {
+			for i, t := range targets {
+				if t.id > cid || (t.id == cid && t.season > cs) {
+					targets = append(targets[i:len(targets):len(targets)], targets[:i]...)
+					break
+				}
+			}
+		}
+	}
+	done := map[string]int64{}
+	if v, ok, _ := r.Store.Setting(missingDoneKey); ok {
+		_ = json.Unmarshal([]byte(v), &done)
+	}
+	now := r.now()
+	for k, at := range done {
+		if now.Sub(time.Unix(at, 0)) >= missingEvery {
+			delete(done, k)
+		}
+	}
+	defer r.Store.SetSetting(MissingProgressKey, "")
+	for i, t := range targets {
+		_ = r.Store.SetSetting(MissingProgressKey, fmt.Sprintf("%d/%d/%d", i, len(targets), time.Now().Unix()))
+		if !r.waitIndexers(ctx) {
+			break // tous les indexeurs refusent encore : la suite reste à chercher au prochain passage
+		}
+		if searched >= limit || ctx.Err() != nil {
+			break
+		}
+		key := fmt.Sprintf("%d:%d", t.id, t.season)
+		if at, ok := done[key]; ok && now.Sub(time.Unix(at, 0)) < minAge {
+			continue
+		}
+		if searched > 0 {
+			select {
+			case <-time.After(pause):
+			case <-ctx.Done():
+				return searched, grabbed, ctx.Err()
+			}
+		}
+		target, ok := search.TargetFor(r.Store.DB, t.id, t.season, nil)
+		if !ok {
+			continue
+		}
+		target.MissingOnly = true
+		searched++
+		_ = r.Store.SetSetting("missing.cursor", key)
+		done[key] = now.Unix()
+		b, _ := json.Marshal(done)
+		_ = r.Store.SetSetting(missingDoneKey, string(b))
+		_, g, errs := r.AutoSearch(ctx, target)
+		grabbed += g
+		for _, e := range errs {
+			if errors.Is(e, feed.ErrPause) {
+				continue
+			}
+			r.Log.Warn("recherche des manquants", "titre", target.Title, "err", e)
+		}
+	}
+	return searched, grabbed, nil
+}
+
+// episodePause : pause entre deux recherches d'épisode, pour ménager les indexeurs.
+const episodePause = time.Second
+
+// autoSeries : recherche automatique d'une saison (t.Season > 0) ou de toute une série (t.Season == 0).
+//  1. série entière de plusieurs saisons : recherche des packs de plusieurs saisons (« S01-S04 », « Intégrale »…) ;
+//  2. pour chaque saison : recherche des packs de saison ;
+//  3. recherche épisode par épisode (épisodes surveillés et diffusés ; seulement ceux sans fichier si t.MissingOnly) ;
+//  4. comparaison des trois niveaux et téléchargement de la meilleure combinaison (grab.ProcessSeries) : par exemple un
+//     pack de plusieurs saisons, puis le pack d'une saison mieux noté qui la remplace, puis un épisode encore mieux noté.
+func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbed int, errs []error) {
+	db := r.Store.DB
+	var mediaID int64
+	if err := db.QueryRow(`SELECT id FROM media WHERE kind='series' AND src_id=?`, t.SrcID).Scan(&mediaID); err != nil {
+		return 0, 0, []error{errors.New("série inconnue")}
+	}
+	today := r.now().Format("2006-01-02")
+	cond := `media_id=? AND season>0 AND monitored=1 AND air_date<>'' AND air_date<=?`
+	if t.MissingOnly {
+		cond += ` AND file_src_id=0`
+	}
+	wanted := map[int][]int{}
+	var seasons []int
+	rows, err := db.Query(`SELECT season, number FROM episode WHERE `+cond+` ORDER BY season, number`, mediaID, today)
+	if err != nil {
+		return 0, 0, []error{err}
+	}
+	for rows.Next() {
+		var s, n int
+		if rows.Scan(&s, &n) == nil && (t.Season == 0 || s == t.Season) {
+			if len(wanted[s]) == 0 {
+				seasons = append(seasons, s)
+			}
+			wanted[s] = append(wanted[s], n)
+		}
+	}
+	rows.Close()
+	svc := r.service()
+	first := true
+	pause := func() bool {
+		if first {
+			first = false
+			return true
+		}
+		select {
+		case <-time.After(episodePause):
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	key, err := r.Cfg.ProwlarrKey()
+	if err != nil {
+		return 0, 0, append(errs, err)
+	}
+	shared, err := observe.LoadEnv(db)
+	if err != nil {
+		return 0, 0, append(errs, err)
+	}
+	seen := map[string]bool{}
+	var all []search.Result
+	collect := func(tt search.Target) bool {
+		if !pause() {
+			return false
+		}
+		res, es := r.searchWith(ctx, shared, key, tt)
+		errs = append(errs, es...)
+		for _, x := range res {
+			if k := x.Item.Indexer + "|" + x.Item.GUIDHash; !seen[k] {
+				seen[k] = true
+				all = append(all, x)
+			}
+		}
+		return ctx.Err() == nil
+	}
+	run := func() {
+		if t.Season == 0 && len(seasons) > 1 {
+			multi := t
+			multi.Season, multi.Episodes, multi.Absolute, multi.Packs = 0, nil, 0, true
+			if !collect(multi) {
+				return
+			}
+		}
+		for _, season := range seasons {
+			pack := t
+			pack.Season, pack.Episodes, pack.Absolute, pack.Packs = season, nil, 0, false
+			if !collect(pack) {
+				return
+			}
+			for _, n := range wanted[season] {
+				tt, ok := search.TargetFor(db, mediaID, season, []int{n})
+				if !ok || !collect(tt) {
+					return
+				}
+			}
+		}
+	}
+	run()
+	if ctx.Err() != nil { // recherche interrompue : rien n'est téléchargé sur une comparaison incomplète
+		return found, 0, append(errs, ctx.Err())
+	}
+	cands := search.Candidates(all)
+	found = len(cands)
+	if svc == nil || len(cands) == 0 {
+		return found, 0, errs
+	}
+	if pb := LibraryProblem(r.Cfg); pb != "" {
+		return found, 0, append(errs, errors.New("téléchargement impossible : "+pb))
+	}
+	env, err := observe.LoadEnv(db)
+	if err != nil {
+		return found, 0, append(errs, err)
+	}
+	svc.SeedMinutes = observe.SeedMinutes(db)
+	svc.QualityIndex = func(c observe.Candidate) int { return qualityRank(env, c.Result) }
+	grabbed, es := svc.ProcessSeries(ctx, cands, wanted, r.now())
+	for _, e := range es {
+		r.Log.Warn("téléchargement automatique", "err", e)
+	}
+	return found, grabbed, errs
+}

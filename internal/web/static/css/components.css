@@ -1,0 +1,1100 @@
+/* Composants. Chaque composant n'a qu'un style ; variantes par classe. Jetons uniquement. */
+
+/* Icônes (sprite SVG, couleur héritée) */
+.icone { width: var(--taille-icone); height: var(--taille-icone); flex: none; vertical-align: var(--decalage-icone); stroke: currentColor; fill: none; stroke-width: var(--trait-icone); stroke-linecap: round; stroke-linejoin: round; }
+.icone-l { width: var(--taille-icone-l); height: var(--taille-icone-l); }
+
+.logo { width: var(--taille-logo); height: var(--taille-logo); flex: none; display: block; border-radius: var(--rayon-m); }
+.nav-marque .logo { width: var(--haut-controle-s); height: var(--haut-controle-s); border-radius: var(--rayon-s); }
+.connexion-tete { display: flex; flex-direction: column; align-items: center; gap: var(--e3); }
+.connexion-tete .logo { width: var(--e8); height: var(--e8); border-radius: var(--rayon-xl); }
+
+/* Boutons : une ligne flex, icône puis texte, centrés sur les deux axes ; l'écart vient du gap, jamais d'une marge */
+button, .btn {
+  display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; gap: var(--e2); text-align: center;
+  min-height: var(--haut-controle); padding: var(--e0) var(--e4); font: inherit; font-size: var(--texte-m); font-weight: var(--graisse-forte);
+  line-height: var(--interligne-serre); cursor: pointer; text-decoration: none; white-space: nowrap;
+  border: var(--trait) solid transparent; border-radius: var(--rayon-m); background: var(--fond-accent); color: var(--sur-accent);
+  transition: background var(--duree) var(--sortie), border-color var(--duree) var(--sortie), transform var(--duree-rapide) var(--sortie), opacity var(--duree) var(--sortie);
+}
+@media (hover: hover) { button:hover, .btn:hover { background: var(--fond-accent-survol); color: var(--sur-accent); text-decoration: none; } }
+button:active, .btn:active { transform: scale(0.97); }
+button:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transform: none; }
+button.btn-secondaire, .btn-secondaire { background: var(--surface-2); color: var(--accent); border-color: transparent; }
+@media (hover: hover) { button.btn-secondaire:hover, .btn-secondaire:hover { background: var(--surface-survol); color: var(--accent); } }
+button.btn-discret, .btn-discret, button.link { background: transparent; color: var(--texte); border-color: transparent; }
+@media (hover: hover) { button.btn-discret:hover, .btn-discret:hover, button.link:hover { background: var(--surface-survol); color: var(--texte); } }
+button.btn-danger, .btn-danger { background: var(--fond-danger); color: var(--sur-danger); }
+@media (hover: hover) { button.btn-danger:hover, .btn-danger:hover { background: var(--fond-danger); color: var(--sur-danger); opacity: 0.88; } }
+.btn-s { min-height: var(--haut-controle-s); padding: var(--e0) var(--e3); font-size: var(--texte-s); }
+.btn-icone, button.btn-icone { width: var(--taille-bouton-icone); height: var(--taille-bouton-icone); min-height: 0; padding: var(--e0); flex: none; border-radius: var(--rayon-rond); }
+/* À côté d'un bouton texte, le bouton icône prend sa hauteur : .btn-s à côté d'un petit bouton, .btn-l à côté d'un bouton normal */
+.btn-icone.btn-s, button.btn-icone.btn-s { width: var(--haut-controle-s); height: var(--haut-controle-s); }
+.btn-icone.btn-l, button.btn-icone.btn-l { width: var(--haut-controle); height: var(--haut-controle); }
+@media (hover: hover) { .btn-icone.danger:hover, button.btn-icone.danger:hover { background: var(--danger-doux); color: var(--danger); } }
+.btn-icone.actif { color: var(--accent); }
+button.est-charge { position: relative; color: transparent; pointer-events: none; }
+button.est-charge::after { content: ""; position: absolute; width: var(--e4); height: var(--e4); border: var(--trait-fort) solid currentColor; border-right-color: transparent; border-radius: var(--rayon-rond); animation: tourne var(--duree-tour) linear infinite; }
+form.inline { display: inline-flex; align-items: center; gap: var(--e2); }
+
+/* Champs */
+label { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; font-weight: var(--graisse-moyenne); font-size: var(--texte-s); }
+label.ligne-serree { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--e2); }
+label.ligne-serree > select { width: auto; }
+/* Un formulaire est une colonne : l'écart entre ses champs vient du gap */
+form:not([class]), .fenetre-corps { display: flex; flex-direction: column; gap: var(--e3); }
+form:not([class]) { align-items: flex-start; }
+form:not([class]) > label { align-self: stretch; max-width: var(--larg-lecture); }
+label:has(> input[type=checkbox]), label:has(> input[type=radio]) { flex-direction: row; align-items: flex-start; gap: var(--e2); font-weight: var(--graisse-normale); cursor: pointer; }
+/* La case a la hauteur d'une ligne de texte : elle reste alignée sur la première ligne, même quand le libellé passe à la ligne */
+label:has(> input[type=checkbox]) > input, label:has(> input[type=radio]) > input { font-size: inherit; line-height: inherit; height: var(--une-ligne); margin: var(--e0); /* annule la marge par défaut du navigateur */ }
+input, select, textarea {
+  font: inherit; font-size: var(--texte-champ); color: var(--texte); background: var(--surface);
+  border: var(--trait) solid var(--bordure-champ); border-radius: var(--rayon-m);
+  min-height: var(--haut-controle); padding: var(--e1) var(--e3); max-width: 100%;
+  transition: border-color var(--duree) var(--sortie), box-shadow var(--duree) var(--sortie);
+}
+input[type=text], input[type=password], input[type=search], input[type=number], input[type=url], select, textarea { width: 100%; }
+/* Champ numérique : assez large pour 6 chiffres et les flèches ; dans un .champ il prend la largeur de sa colonne */
+input[type=number] { width: var(--larg-champ-nombre); }
+.champ > label > input[type=number] { width: 100%; max-width: var(--larg-champ); }
+select {
+  appearance: none; padding-right: var(--e6); cursor: pointer;
+  /* chevron en image (Safari, iPhone) : un trait net, entier, lisible dans les deux thèmes */
+  background-image: var(--img-chevron); background-position: right var(--e2) center;
+  background-size: var(--e4) var(--e4); background-repeat: no-repeat;
+}
+/* Navigateurs récents : liste déroulante entièrement stylée, flèche dessinée (visible dans les deux thèmes) */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { background-image: none; padding-right: var(--e3); display: inline-flex; align-items: center; justify-content: space-between; gap: var(--e3); }
+  /* Même chevron en image que partout ailleurs : entier, jamais rogné, il se retourne à l'ouverture. */
+  select::picker-icon {
+    content: ""; width: var(--e4); height: var(--e4); flex: none;
+    background: var(--img-chevron) center / contain no-repeat; transition: rotate var(--duree) var(--sortie);
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    background: var(--surface); color: var(--texte); border: var(--trait) solid var(--bordure-forte); border-radius: var(--rayon-m);
+    box-shadow: var(--ombre-2); padding: var(--e1); max-height: var(--haut-liste);
+  }
+  option {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--e3); min-height: var(--haut-controle-s);
+    padding: var(--e1) var(--e3); border-radius: var(--rayon-s); font-size: var(--texte-s); color: var(--texte); background: transparent; cursor: pointer;
+  }
+  option:hover, option:focus-visible { background: var(--surface-survol); }
+  option:focus-visible { outline: var(--trait-fort) solid var(--accent); outline-offset: calc(var(--trait-fort) * -1); }
+  option:checked { background: var(--accent-doux); color: var(--accent); font-weight: var(--graisse-moyenne); }
+  option::checkmark { display: none; } /* le choix courant se voit à sa couleur et à son fond : pas de coche en plus */
+}
+@media (hover: hover) { input:hover, select:hover, textarea:hover { border-color: var(--texte); } }
+/* Le contour de focus vient de :focus-visible (base.css) : il reste visible, on ne fait que colorer la bordure. */
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+input[type=checkbox], input[type=radio] { width: var(--taille-icone); height: var(--taille-icone); min-height: 0; flex: none; accent-color: var(--accent); padding: var(--e0); cursor: pointer; }
+textarea { min-height: calc(var(--haut-controle) * 3); resize: vertical; }
+.champ-court { width: var(--larg-champ-court); }
+form.search, .search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.search input[type=text], .search input[type=search] { flex: 1 1 var(--larg-champ); width: auto; }
+.search select { flex: 1 1 var(--larg-minimale); }
+.options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e4); }
+
+/* Cartes */
+/* Cartes : une colonne flex. L'écart entre les enfants vient du gap ; une variante en ligne (.stat, .tuile…) déclare flex-direction: row. */
+.card { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; background: var(--surface); border: 0; border-radius: var(--rayon-l); padding: var(--e4); }
+.card > button, .card > .btn, .card > details, .card > .badge { align-self: flex-start; }
+.card.table-wrap { padding: var(--e0); }
+details.card { display: block; }
+
+/* Tableaux : conteneur arrondi, en-tête discret en capitales, lignes aérées, actions en icônes à droite ; en cartes sous 640 px */
+.table-wrap { overflow-x: auto; position: relative; /* contient aussi les éléments masqués (sr-only) du tableau : sans cela ils élargissent la page */ }
+table { width: 100%; border-collapse: collapse; font-size: var(--texte-s); }
+th, td { text-align: left; padding: var(--e3) var(--e4); vertical-align: middle; overflow-wrap: break-word; }
+thead th { color: var(--texte-discret); font-weight: var(--graisse-moyenne); font-size: var(--texte-xs); white-space: nowrap; padding-block: var(--e2); }
+tbody tr { transition: background var(--duree-rapide) var(--sortie); }
+@media (hover: hover) { tbody tr:hover { background: var(--surface-survol); } }
+td form { }
+td .detail { display: flex; align-items: center; gap: var(--e2); padding-top: var(--e1); font-size: var(--texte-xs); }
+.nowrap { white-space: nowrap; }
+.tronque { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cellule-nom { max-width: var(--larg-nom-court); width: 32%; }
+.cellule-detail { max-width: var(--larg-nom-court); }
+.tronque-court { display: inline-block; max-width: var(--larg-nom-court); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.col-actions { width: 1%; white-space: nowrap; text-align: right; }
+.actions-ligne { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--e1); }
+.actions-ligne > form { display: inline-flex; }
+td .badge .icone, .badge .icone { width: var(--e3); height: var(--e3); }
+.tri { display: inline-flex; align-items: center; gap: var(--e1); color: inherit; }
+@media (hover: hover) { .tri:hover { color: var(--texte); text-decoration: none; } }
+.tri .icone { width: var(--e3); height: var(--e3); opacity: 0.5; }
+.tri.actif { color: var(--texte); }
+.tri.actif .icone { opacity: 1; }
+.table-triable th[data-tri] { cursor: pointer; user-select: none; }
+@media (hover: hover) { .table-triable th[data-tri]:hover { color: var(--texte); } }
+.table-triable th[aria-sort="ascending"]::after { content: "\25B2"; padding-left: var(--e1); font-size: var(--texte-xs); color: inherit; }
+.table-triable th[aria-sort="descending"]::after { content: "\25BC"; padding-left: var(--e1); font-size: var(--texte-xs); color: inherit; }
+.table-triable th[aria-sort="ascending"], .table-triable th[aria-sort="descending"] { color: var(--texte); }
+.statut { display: inline-flex; align-items: center; vertical-align: middle; gap: var(--e1); font-weight: var(--graisse-forte); }
+/* Dans une cellule, pastille et statut sont des blocs à leur taille : la cellule les centre au pixel près, au lieu de les poser sur la ligne de base du texte */
+.table-triable td > .badge, .table-triable td > .statut { display: flex; width: fit-content; }
+.statut.ok { color: var(--succes); }
+.statut.warn { color: var(--attention); }
+.statut.err { color: var(--danger); }
+.statut .icone { width: var(--taille-icone); height: var(--taille-icone); }
+.compte-avis { font-size: var(--texte-xs); }
+@media (max-width: 639px) {
+  /* Tableau en cartes : chaque ligne devient une rangée flex qui passe à la ligne ; le nom prend toute la largeur,
+     les informations courtes se suivent, les actions vont à droite. */
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody { display: block; width: 100%; }
+  table.stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e3); padding: var(--e3) var(--e4); }
+  table.stack td { display: block; border: 0; padding: var(--e0); min-width: 0; overflow-wrap: anywhere; }
+  table.stack td:empty { display: none; }
+  table.stack td:first-child { font-weight: var(--graisse-forte); }
+  table.stack td[colspan] { flex: 1 0 100%; font-weight: var(--graisse-normale); }
+  table.stack td.cellule-nom, table.stack td.cellule-detail, table.stack td.cellule-pleine { max-width: none; width: 100%; flex: 1 0 100%; }
+  /* Toutes les cartes : le texte et les pastilles occupent le haut, les actions tiennent sur une seule rangée en bas. */
+  table.stack td.col-actions { width: auto; flex: 1 0 100%; display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: var(--e2); text-align: left; }
+  table.stack td.col-actions .actions-ligne { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: var(--e2); min-width: 0; max-width: 100%; }
+  table.stack td.col-actions form { display: flex; flex: 0 1 auto; min-width: 0; }
+  /* Les actions sont de vrais boutons, alignés à gauche : un cadre, l'icône et son libellé (rogné s'il manque de place). */
+  table.stack td.col-actions .btn-icone, table.stack td.col-actions .btn, table.stack td.col-actions button {
+    width: auto; height: auto; min-height: var(--haut-controle-s); padding: var(--e0) var(--e3); gap: var(--e1); flex: 0 1 auto; min-width: 0; overflow: hidden;
+    background: var(--surface); color: var(--texte); border-color: var(--bordure-forte); box-shadow: none; font-size: var(--texte-xs);
+  }
+  table.stack td.col-actions .btn-icone.danger { color: var(--danger); }
+  table.stack td.col-actions .btn-icone .icone, table.stack td.col-actions .btn .icone, table.stack td.col-actions button .icone { flex: none; }
+  table.stack td.col-actions .btn-icone[title]::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Tailles par qualité : le nom sur sa ligne, puis trois champs de même largeur, chacun sous son libellé. */
+  table.stack.table-tailles tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e1) var(--e3); }
+  table.stack.table-tailles td:first-child { grid-column: 1 / -1; }
+  table.stack.table-tailles td[data-libelle] { display: flex; flex-direction: column; gap: var(--e0); text-align: left; }
+  table.stack.table-tailles td[data-libelle]::before { content: attr(data-libelle); font-size: var(--texte-xs); color: var(--texte-discret); }
+  table.stack.table-tailles td input { width: 100%; }
+  /* Actions d'une fiche : boutons larges, faciles à toucher */
+  .actions .ligne > .btn, .actions .ligne > form.inline, .actions .ligne > form.inline > button { flex: 1 1 auto; }
+}
+
+/* Listes de définitions */
+dl.meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--e2) var(--e5); font-size: var(--texte-s); }
+dl.meta dt { color: var(--texte-discret); }
+dl.meta dd { overflow-wrap: anywhere; }
+@media (max-width: 639px) { dl.meta { gap: var(--e2) var(--e3); } }
+
+/* Onglets, pagination */
+.tabs { display: flex; flex-wrap: wrap; gap: var(--e1); padding: var(--e1); background: var(--surface-2); border-radius: var(--rayon-m); width: fit-content; max-width: 100%; }
+.tabs a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--e2); min-height: var(--haut-controle-s); padding: var(--e0) var(--e3); border-radius: var(--rayon-s); color: var(--texte-discret); font-size: var(--texte-s); font-weight: var(--graisse-moyenne); white-space: nowrap; transition: background var(--duree) var(--sortie), color var(--duree) var(--sortie); }
+@media (max-width: 639px) { .tabs { width: 100%; } .tabs:not(.defile-x) a { flex: 1; } .tabs.defile-x { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tabs.defile-x a { flex: none; } }
+/* Bandeau d'onglets défilant (téléphone) : un fondu et une flèche sur le bord signalent les onglets hors de vue. */
+@media (max-width: 639px) {
+  .tabs.defile-x::before, .tabs.defile-x::after {
+    content: ""; position: sticky; z-index: 1; flex: none; align-self: stretch; width: var(--e6); pointer-events: none; opacity: 0;
+    background-repeat: no-repeat; background-size: var(--e4) var(--e4), 100% 100%; transition: opacity var(--duree) var(--sortie);
+  }
+  .tabs.defile-x::before {
+    left: calc(var(--e1) * -1); margin-right: calc((var(--e6) + var(--e1)) * -1); /* exception : la flèche recouvre le bord sans prendre de place */
+    background-image: var(--img-chevron-gauche), linear-gradient(to left, var(--fond-nul), var(--surface-2) 60%); background-position: left center, 0 0;
+  }
+  .tabs.defile-x::after {
+    right: calc(var(--e1) * -1); margin-left: calc((var(--e6) + var(--e1)) * -1); /* exception : la flèche recouvre le bord sans prendre de place */
+    background-image: var(--img-chevron-droit), linear-gradient(to right, var(--fond-nul), var(--surface-2) 60%); background-position: right center, 0 0;
+  }
+  .tabs.defile-x.suite-gauche::before, .tabs.defile-x.suite-droite::after { opacity: 1; }
+}
+@media (hover: hover) { .tabs a:hover { color: var(--texte); text-decoration: none; } }
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--texte); box-shadow: var(--ombre-1); }
+/* Pagination : deux vrais boutons, toujours présents (inactifs en bout de liste), et la page centrée entre eux. */
+.pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--e3); font-size: var(--texte-s); }
+.pager > :first-child { justify-self: start; }
+.pager > :last-child { justify-self: end; }
+.pager .btn[aria-disabled="true"] { pointer-events: none; background: var(--surface-2); color: var(--texte-discret); border-color: var(--bordure); }
+@media (pointer: coarse), (max-width: 639px) { .pager .btn { min-height: var(--haut-tactile); } }
+
+/* Badges d'état */
+.badge { display: inline-flex; align-items: center; gap: var(--e1); padding: var(--marge-code) var(--e2); white-space: nowrap; border-radius: var(--rayon-rond); font-size: var(--texte-xs); font-weight: var(--graisse-moyenne); background: var(--surface-2); color: var(--texte-discret); }
+.badge.ok { background: var(--succes-doux); color: var(--succes); }
+.badge.warn { background: var(--attention-doux); color: var(--attention); }
+.badge.err { background: var(--danger-doux); color: var(--danger); }
+.badge.info { background: var(--info-doux); color: var(--info); }
+
+/* Messages */
+.flash { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); border-radius: var(--rayon-m); background: var(--info-doux); color: var(--texte); animation: monte var(--duree-lente) var(--sortie); }
+.banner { display: none; }
+.vide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--e3); padding: var(--e7) var(--e4); color: var(--texte-discret); }
+.vide > .icone { color: var(--bordure-forte); width: var(--taille-icone-l); height: var(--taille-icone-l); }
+
+/* Progression */
+progress, .progression { appearance: none; width: 100%; height: var(--e2); border: 0; border-radius: var(--rayon-rond); background: var(--surface-2); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--surface-2); }
+progress::-webkit-progress-value { background: var(--marque); border-radius: var(--rayon-rond); transition: width var(--duree-lente) var(--sortie); }
+progress::-moz-progress-bar { background: var(--marque); border-radius: var(--rayon-rond); }
+#barre-chargement { position: fixed; inset: 0 0 auto 0; height: var(--haut-barre); z-index: var(--z-barre); background: var(--marque); transform: scaleX(0); transform-origin: left; opacity: 0; pointer-events: none; }
+#barre-chargement.actif { opacity: 1; transform: scaleX(0.85); transition: transform var(--duree-barre) var(--sortie); }
+#barre-chargement.fini { opacity: 0; transform: scaleX(1); transition: transform var(--duree) var(--sortie), opacity var(--duree-lente) var(--sortie) var(--duree); }
+
+/* Squelettes : dimensions réservées, aucun décalage de mise en page */
+.squelette { background: linear-gradient(90deg, var(--squelette-a), var(--squelette-b), var(--squelette-a)); background-size: 200% 100%; animation: brille var(--duree-boucle) linear infinite; border-radius: var(--rayon-m); }
+.squelette-ligne { height: var(--e4); }
+/* Navigation en cours : le contenu de la page quittée cède la place à un squelette (la barre du haut reste) */
+.contenu.navigue > :not(.barre-haut):not(.squelette-page) { display: none; }
+.squelette-bloc { height: calc(var(--e8) * 2); }
+/* Pile de squelettes : les lignes (ou rangées de cellules) apparaissent l'une après l'autre en montant, puis brillent
+   en continu : on voit que ça travaille, ligne par ligne. Le rang vient de la position, sans style en ligne. */
+.squelette-pile { display: flex; flex-direction: column; gap: var(--e2); }
+.squelette-pile > * { --rang: 0; animation: monte var(--duree-lente) var(--sortie) backwards; animation-delay: calc(var(--rang) * var(--decalage-squelette)); }
+.squelette-pile > .squelette { animation: monte var(--duree-lente) var(--sortie) backwards, brille var(--duree-boucle) linear infinite; animation-delay: calc(var(--rang) * var(--decalage-squelette)), 0s; }
+.squelette-pile > :nth-child(2) { --rang: 1; }
+.squelette-pile > :nth-child(3) { --rang: 2; }
+.squelette-pile > :nth-child(4) { --rang: 3; }
+.squelette-pile > :nth-child(5) { --rang: 4; }
+.squelette-pile > :nth-child(6) { --rang: 5; }
+.squelette-pile > :nth-child(7) { --rang: 6; }
+.squelette-pile > :nth-child(8) { --rang: 7; }
+.squelette-pile > :nth-child(n+9) { --rang: 8; }
+.saison-corps > .squelette-pile { padding-top: var(--e3); }
+.squelette-rangee { display: grid; grid-template-columns: minmax(0, 5fr) repeat(5, minmax(0, 1fr)); align-items: center; gap: var(--e3); padding: var(--e2) var(--e4); }
+.squelette-rangee > .squelette { height: var(--e4); }
+
+/* Affiches */
+
+/* Dialogue de confirmation */
+dialog { border: var(--trait) solid var(--bordure); border-radius: var(--rayon-l); background: var(--surface); color: var(--texte); padding: var(--e5); width: min(var(--larg-dialogue), calc(var(--pleine-largeur) - var(--e5))); box-shadow: var(--ombre-2); z-index: var(--z-dialogue); }
+html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+dialog { overscroll-behavior: contain; }
+dialog { opacity: 0; transform: translateY(var(--e3)); transition: opacity var(--duree) var(--sortie), transform var(--duree) var(--sortie), overlay var(--duree) allow-discrete, display var(--duree) allow-discrete; }
+dialog[open] { opacity: 1; transform: none; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(var(--e3)); } }
+dialog::backdrop { background: var(--voile); animation: fondu var(--duree) var(--sortie); }
+dialog:not(.fenetre)[open] { display: flex; flex-direction: column; gap: var(--e4); }
+dialog .actions { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: var(--e2); }
+dialog.fenetre { padding: var(--e0); width: min(var(--larg-dialogue-l), calc(var(--pleine-largeur) - var(--e5))); max-height: calc(var(--pleine-hauteur) - var(--e5)); overflow: hidden; }
+dialog.fenetre[open] { display: flex; flex-direction: column; }
+/* Téléphone : de l'air en haut et en bas, loin des bords de l'écran (règle placée après la hauteur générale). */
+@media (max-width: 639px) { dialog, dialog.fenetre { max-height: var(--haut-dialogue-tel); } }
+dialog.fenetre > form { display: flex; flex-direction: column; align-items: stretch; gap: var(--e0); min-height: 0; flex: 1; }
+dialog.fenetre.fenetre-petite { width: min(var(--larg-dialogue), calc(var(--pleine-largeur) - var(--e5))); }
+dialog.fenetre.fenetre-large { width: min(var(--larg-dialogue-xl), calc(var(--pleine-largeur) - var(--e5))); }
+dialog.fenetre.fenetre-haute { height: calc(var(--pleine-hauteur) - var(--e5)); }
+.fenetre-haute th, .fenetre-haute td { padding-block: var(--e1); }
+dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(var(--pleine-largeur) - var(--e5))); }
+/* Téléphone : une fenêtre est une feuille qui monte du bas de l'écran, à portée du pouce. */
+@media (max-width: 639px) {
+  dialog, dialog.fenetre, dialog.fenetre.fenetre-petite, dialog.fenetre.fenetre-large, dialog.fenetre.fenetre-tres-large { width: 100%; max-width: 100%; margin: auto var(--e0) var(--e0); border-width: var(--trait) var(--e0) var(--e0); border-radius: var(--rayon-l) var(--rayon-l) var(--e0) var(--e0); transform: translateY(100%); }
+  dialog { padding-bottom: calc(var(--e5) + env(safe-area-inset-bottom)); }
+  dialog.fenetre { padding-bottom: env(safe-area-inset-bottom); }
+  dialog[open], dialog.fenetre[open] { transform: none; }
+  @starting-style { dialog[open], dialog.fenetre[open] { transform: translateY(100%); } }
+}
+.fenetre-tete { display: flex; align-items: center; gap: var(--e3); padding: var(--e4); border-bottom: var(--trait) solid var(--bordure); }
+.fenetre-tete > div { flex: 1; min-width: 0; }
+.fenetre-tete h2 { font-size: var(--texte-l); }
+.fenetre-tete p { font-size: var(--texte-s); }
+.fenetre-tete > .btn-icone { margin-left: auto; }
+.fenetre-corps { padding: var(--e4); overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; }
+/* Dans un pied de fenêtre (fond gris), le bouton teinté se détache en blanc. */
+.fenetre-pied .btn-secondaire { background: var(--surface); }
+.fenetre-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--e2); padding: var(--e3) var(--e4); border-top: var(--trait) solid var(--bordure); background: var(--surface-2); }
+.pousse-gauche { margin-right: auto; }
+.fenetre-corps .table-wrap { box-shadow: none; }
+
+/* Notifications éphémères */
+#toasts { position: fixed; z-index: var(--z-toast); inset: auto var(--e4) calc(var(--haut-nav-basse) + var(--e4)) var(--e4); display: flex; flex-direction: column; gap: var(--e2); align-items: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: var(--e3); max-width: var(--larg-dialogue); padding: var(--e3) var(--e4); background: var(--texte); color: var(--fond); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); font-size: var(--texte-s); animation: monte var(--duree-lente) var(--sortie); }
+.toast.sortie { animation: descend var(--duree) var(--entree-sortie) forwards; }
+.toast.err { background: var(--fond-danger); color: var(--sur-danger); }
+@media (min-width: 640px) { #toasts { inset: auto var(--e5) var(--e5) auto; align-items: flex-end; } }
+
+/* Recherche globale : suggestions */
+.suggestions { position: absolute; inset: calc(100% + var(--e1)) 0 auto 0; z-index: var(--z-dialogue); display: flex; flex-direction: column; gap: var(--e1); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); padding: var(--e1); max-height: var(--haut-suggestions); overflow-y: auto; }
+.suggestions a { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e3); padding: var(--e2) var(--e3); border-radius: var(--rayon-s); color: var(--texte); min-height: var(--haut-controle); }
+.suggestions a:hover, .suggestions a[aria-selected="true"] { background: var(--surface-survol); text-decoration: none; }
+.suggestion-vide { display: flex; align-items: center; gap: var(--e2); padding: var(--e3) var(--e4); color: var(--texte-discret); font-size: var(--texte-s); }
+
+
+/* Catalogue de composants */
+.echantillon { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.card.echantillon > *, .card.vide > * { align-self: center; }
+.pastille { width: var(--e6); height: var(--e6); border-radius: var(--rayon-m); border: var(--trait) solid var(--bordure); }
+.pastille.fond { background: var(--fond); } .pastille.surface { background: var(--surface); } .pastille.accent { background: var(--accent); }
+.pastille.succes { background: var(--succes); } .pastille.attention { background: var(--attention); } .pastille.danger { background: var(--danger); } .pastille.info { background: var(--info); }
+
+/* Animations (transform et opacity uniquement) */
+@keyframes monte { from { opacity: 0; transform: translateY(var(--e3)); } to { opacity: 1; transform: none; } }
+@keyframes descend { to { opacity: 0; transform: translateY(var(--e3)); } }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@keyframes brille { to { background-position: -200% 0; } }
+.contenu > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: var(--duree-instant) !important; animation-iteration-count: 1 !important; transition-duration: var(--duree-instant) !important; scroll-behavior: auto !important; } }
+.search select, .options select { width: auto; }
+
+/* Fiche média */
+/* Fiche : l'affiche a une largeur fixe et prend exactement la hauteur du bloc d'informations (rognée par object-fit) */
+.fiche-sans-fond { display: flex; flex-direction: column; align-items: center; gap: var(--e3); }
+.fiche-affiche { width: var(--larg-affiche-fiche); height: auto; border-radius: var(--rayon-m); background: var(--surface-2); }
+.reperes { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e3); }
+.synopsis { max-width: var(--larg-prose); }
+.details-fiche { display: flex; flex-direction: column; gap: var(--e3); align-items: flex-start; }
+.details-fiche[open] > dl { padding-block: var(--e3); }
+.saisons { display: flex; flex-direction: column; gap: var(--e2); }
+.saisons > details.card { padding: var(--e3) var(--e4); }
+.saisons .table-wrap { margin: var(--e3) calc(var(--e4) * -1) calc(var(--e3) * -1); /* exception : le tableau va jusqu'aux bords de la carte dépliable */ border-top: var(--trait) solid var(--bordure); }
+/* Bloc dépliable : une flèche à gauche (vers la droite = replié, vers le bas = déplié), le titre, puis les actions du
+   bloc poussées à droite, le tout sur une ligne centrée verticalement */
+details.card summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); min-height: var(--haut-controle-s); font-weight: var(--graisse-moyenne); list-style: none; cursor: pointer; }
+details.card summary::-webkit-details-marker { display: none; }
+details.card summary::before {
+  content: ""; width: var(--taille-chevron); height: var(--taille-chevron); flex: none; color: var(--texte-discret);
+  border-right: var(--trait-fort) solid currentColor; border-bottom: var(--trait-fort) solid currentColor;
+  rotate: -45deg; transition: rotate var(--duree) var(--sortie);
+}
+details.card[open] summary::before { rotate: 45deg; }
+details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details> ne peut pas répartir ses enfants avec gap */ }
+.bloc-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--e2); margin-left: auto; }
+
+/* Tuile : en-tête sur une ligne (icône puis titre, alignés et de même hauteur, calés en haut à gauche), description
+   éventuelle dessous. Jamais d'icône centrée ni de pastille plus haute que le titre. */
+.tuile { flex-direction: column; align-items: stretch; gap: var(--ecart-tuile); padding: var(--e4); color: var(--texte); transition: border-color var(--duree) var(--sortie), background var(--duree) var(--sortie); }
+@media (hover: hover) { a.tuile:hover { text-decoration: none; border-color: var(--accent); background: var(--surface-survol); } }
+.tuile-tete { display: flex; align-items: center; justify-content: flex-start; gap: var(--e2); min-width: 0; font-size: var(--texte-l); font-weight: var(--graisse-titre); line-height: var(--taille-icone-titre); letter-spacing: var(--crenage-titre); }
+.tuile-tete > .icone { width: var(--taille-icone-titre); height: var(--taille-icone-titre); color: var(--accent); }
+.tuile-tete > .icone.ok { color: var(--succes); } .tuile-tete > .icone.warn { color: var(--attention); } .tuile-tete > .icone.err { color: var(--danger); } .tuile-tete > .icone.info { color: var(--info); } .tuile-tete > .icone.neutre { color: var(--texte-discret); }
+.tuile-tete strong { font-weight: inherit; }
+.tuile > .muted { font-size: var(--texte-s); }
+.tuile-ligne { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e4); }
+.tuile-ligne > .tuile-corps { display: flex; flex-direction: column; gap: var(--e2); flex: 1 1 var(--larg-colonne); min-width: 0; }
+.tuile-ligne > .tuile-corps > .muted { font-size: var(--texte-s); }
+.chiffre { font-variant-numeric: tabular-nums; }
+
+.eco .heros > img { display: none; }
+
+/* Puces d'icône colorées (le sens vient de la couleur : succès, attention, danger, information, accent) */
+.puce { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--taille-puce); height: var(--taille-puce); border-radius: var(--rayon-m); background: var(--surface-2); color: var(--texte-discret); }
+.puce.ok { background: var(--succes-doux); color: var(--succes); }
+.puce.warn { background: var(--attention-doux); color: var(--attention); }
+.puce.err { background: var(--danger-doux); color: var(--danger); }
+.puce.info { background: var(--info-doux); color: var(--info); }
+.puce.accent { background: var(--accent-doux); color: var(--accent); }
+
+/* Tuile de statistique : une tuile dont l'en-tête porte l'icône, le chiffre et le libellé, tous à la même taille */
+/* Chiffre et légende sur une seule ligne, quelle que soit la longueur du chiffre : la légende s'efface en fondu au bord. */
+.stat .tuile-tete { flex-wrap: nowrap; font-size: var(--texte-m); }
+.stat .chiffre { flex: none; }
+.stat .legende {
+  flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: var(--graisse-normale); color: var(--texte-discret);
+  mask-image: linear-gradient(to right, var(--texte) calc(100% - var(--e4)), transparent);
+}
+
+/* Barres d'occupation */
+.usage { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-minimale); }
+.usage progress.warn::-webkit-progress-value { background: var(--attention); }
+.usage progress.err::-webkit-progress-value { background: var(--danger); }
+.usage progress.warn::-moz-progress-bar { background: var(--attention); }
+.usage progress.err::-moz-progress-bar { background: var(--danger); }
+
+/* Fil d'activité */
+.fil { list-style: none; padding: var(--e0); display: flex; flex-direction: column; }
+.fil li { display: flex; align-items: center; gap: var(--e3); padding: var(--e2) var(--e0); min-width: 0; min-height: var(--haut-ligne-fil); }
+.fil li { position: relative; padding-inline: var(--e2); border-radius: var(--rayon-m); }
+.fil { margin-inline: calc(var(--e2) * -1); /* exception : la surbrillance au toucher déborde du texte */ }
+/* Téléchargements de l'accueil : lignes serrées, sans trait entre elles. */
+.fil-compact li { padding-block: var(--e1); min-height: var(--haut-controle); }
+.fil .corps { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fil .corps > a::after { content: ""; position: absolute; inset: 0; } /* toute la ligne est cliquable : cible tactile large sans gonfler le lien */
+.fil .corps > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Liste défilante à hauteur fixe : 4 lignes et demie visibles ; un fondu en haut ou en bas signale ce qui reste à voir
+   (classes posées par le script selon la position du défilement) */
+.defile { overflow-y: auto; max-height: calc(var(--haut-ligne-fil) * var(--lignes-visibles)); scrollbar-width: thin; overscroll-behavior: contain; }
+/* Même fondu dans le corps d'une fenêtre : il signale un contenu caché plus haut ou plus bas. */
+.fenetre-corps.fondu-bas { mask-image: linear-gradient(to bottom, var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to bottom, var(--texte) calc(100% - var(--fondu)), transparent); }
+.fenetre-corps.fondu-haut { mask-image: linear-gradient(to top, var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to top, var(--texte) calc(100% - var(--fondu)), transparent); }
+.fenetre-corps.fondu-haut.fondu-bas { mask-image: linear-gradient(to bottom, transparent, var(--texte) var(--fondu), var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, var(--texte) var(--fondu), var(--texte) calc(100% - var(--fondu)), transparent); }
+.defile.fondu-bas { mask-image: linear-gradient(to bottom, var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to bottom, var(--texte) calc(100% - var(--fondu)), transparent); }
+.defile.fondu-haut { mask-image: linear-gradient(to top, var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to top, var(--texte) calc(100% - var(--fondu)), transparent); }
+.defile.fondu-haut.fondu-bas { mask-image: linear-gradient(to bottom, transparent, var(--texte) var(--fondu), var(--texte) calc(100% - var(--fondu)), transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, var(--texte) var(--fondu), var(--texte) calc(100% - var(--fondu)), transparent); }
+.fil time, .fil .quand { color: var(--texte-discret); font-size: var(--texte-s); white-space: nowrap; }
+
+/* Vignettes d'affiche dans les listes */
+.vignette { width: var(--taille-vignette); aspect-ratio: 2 / 3; border-radius: var(--rayon-s); object-fit: cover; background: var(--surface-2); flex: none; display: block; }
+.vignette-carree { width: var(--taille-vignette-carree); aspect-ratio: 1; object-position: top; }
+.vignette-vide { display: inline-flex; align-items: center; justify-content: center; color: var(--bordure-forte); }
+.titre-ligne { display: flex; align-items: center; gap: var(--e3); min-width: 0; color: var(--texte); }
+@media (hover: hover) { .titre-ligne:hover { text-decoration: none; } }
+@media (hover: hover) { .titre-ligne:hover .nom { text-decoration: underline; } }
+.titre-ligne .nom { font-weight: var(--graisse-moyenne); }
+.titre-ligne .detail { display: block; color: var(--texte-discret); font-size: var(--texte-xs); }
+
+/* Résultats de recherche (affiche + texte) */
+.resultats { display: grid; gap: var(--e4); grid-template-columns: repeat(auto-fill, minmax(var(--larg-resultat), 1fr)); }
+.resultat { display: grid; grid-template-columns: calc(var(--larg-affiche) * 0.8) minmax(0, 1fr); gap: var(--e4); align-items: start; }
+.resultat .vignette { width: 100%; border-radius: var(--rayon-m); }
+.resultat h2 { font-size: var(--texte-l); }
+.resultat .synopsis { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: var(--texte-discret); font-size: var(--texte-s); }
+.resultat details > summary { cursor: pointer; font-weight: var(--graisse-moyenne); color: var(--accent); }
+@media (max-width: 639px) {
+  .resultats { grid-template-columns: minmax(0, 1fr); }
+  /* Formulaire d'ajout ouvert : il prend toute la largeur de la carte, l'affiche et le résumé s'effacent. */
+  .resultat:has(.ajout[open]) { grid-template-columns: minmax(0, 1fr); }
+  .resultat:has(.ajout[open]) > .vignette, .resultat:has(.ajout[open]) .synopsis { display: none; }
+}
+
+/* Suggestions avec vignette */
+.suggestions a .titre-ligne { flex: 1; }
+.suggestions .titre-ligne > .compte { flex: none; }
+.suggestions .vignette { width: var(--e6); }
+.suggestions .titre-ligne .nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Calendrier */
+.fil .etat { white-space: nowrap; }
+
+/* Marque */
+
+/* Titre de carte */
+.titre-carte { font-size: var(--texte-l); font-weight: var(--graisse-forte); }
+/* Cibles tactiles : au moins 2,25 rem de haut sur écran tactile */
+@media (pointer: coarse), (max-width: 40rem) {
+  .onglets a, summary, td a:not(.btn-icone), .badge-lien { min-height: var(--haut-cible-fine); display: inline-flex; align-items: center; }
+}
+
+/* Sélecteur d'affichage : boutons-icônes exclusifs (radios cachés) */
+
+/* Compteur d'onglet */
+.compte { display: inline-flex; align-items: center; justify-content: center; min-width: var(--taille-compte); height: var(--taille-compte-h); padding: var(--e0) var(--e1); border-radius: var(--rayon-rond); background: var(--accent-doux); color: var(--accent); font-size: var(--texte-xs); font-weight: var(--graisse-forte); font-variant-numeric: tabular-nums; }
+.compte.zero { background: var(--surface-2); color: var(--texte-discret); }
+
+/* Barres d'actions : tout sur une ligne qui passe à la suivante seulement si nécessaire */
+.pousse, form.inline.pousse { margin-left: auto; }
+.actions { display: flex; flex-direction: column; gap: var(--e3); }
+.actions .outils { gap: var(--e1) var(--e2); padding-top: var(--e3); border-top: var(--trait) solid var(--bordure); }
+.texte-danger { color: var(--danger); }
+.suppression > summary { list-style: none; }
+.suppression > summary::-webkit-details-marker { display: none; }
+.carte-danger { display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e2); /* exception : contenu d'un <details> */ padding: var(--e3); border: var(--trait) solid var(--danger); border-radius: var(--rayon-m); background: var(--danger-doux); }
+.suppression[open] { flex-basis: 100%; margin-left: var(--e0); }
+
+/* Résultats d'ajout : le bouton reste toujours en bas de la carte */
+.resultat { align-items: stretch; }
+.resultat .vignette { align-self: start; }
+.resultat-corps { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.resultat .synopsis { min-height: var(--haut-synopsis); }
+.resultat .ajout { margin-top: auto; padding-top: var(--e2); }
+.resultat .ajout > summary { display: inline-flex; list-style: none; }
+.resultat .ajout > summary::-webkit-details-marker { display: none; }
+.resultat .ajout[open] > summary { margin-bottom: var(--e3); /* exception : contenu d'un <details> */ }
+.resultat .ajout form { display: grid; gap: var(--e2); }
+
+/* Réglages : tuiles à hauteur égale */
+.titre-section { font-size: var(--texte-xl); font-weight: var(--graisse-titre); }
+.section-reglages { display: flex; flex-direction: column; gap: var(--e2); }
+.grille-tuiles { grid-template-columns: repeat(auto-fill, minmax(var(--larg-colonne-l), 1fr)); }
+/* Réglages : une liste par groupe, une ligne par réglage. */
+.card.reglages { gap: var(--e0); padding: var(--e1) var(--e0); max-width: var(--larg-recherche); }
+.reglage { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e4); color: var(--texte); }
+.reglage > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (hover: hover) { a.reglage:hover { text-decoration: none; background: var(--surface-survol); } }
+a.reglage:active { background: var(--surface-survol); }
+.puce-l { width: var(--taille-puce-l); height: var(--taille-puce-l); }
+.bloc { display: flex; flex-direction: column; gap: var(--e3); }
+.bloc-tete { display: flex; align-items: center; gap: var(--e3); }
+.bloc-tete h2 { }
+.bloc-tete p { font-size: var(--texte-s); }
+.actions > .ligne { align-items: center; }
+
+/* Fil d'Ariane : c'est le titre visible de la page, dans une pastille arrondie (même forme que la barre de recherche).
+   Il part de l'onglet courant (jamais de « Accueil », qui est un onglet comme les autres), sans bouton de retour ;
+   la page courante est en gras. Sur une ligne, défilant si besoin. */
+/* Chaque maillon est une pastille à la taille de son texte : au survol, c'est elle qui se colore, pas seulement le texte */
+/* Le fil d'Ariane vit dans la barre du haut, sur la ligne de la recherche, et la suit au défilement. Sa hauteur est
+   celle du champ de recherche, quel que soit son contenu ; seule sa largeur varie. Absent sur téléphone. */
+
+/* Bouton qui déplie un contenu : flèche dessinée, visible dans les deux thèmes */
+summary.btn::after {
+  content: ""; width: var(--e4); height: var(--e4); flex: none;
+  background: var(--img-chevron) center / contain no-repeat; transition: rotate var(--duree) var(--sortie);
+}
+details[open] > summary.btn::after { rotate: 180deg; }
+/* même écart entre le texte et la flèche que dans les listes déroulantes */
+.menu-tri > summary.btn { gap: var(--e3); }
+
+/* Réglages guidés : étapes numérotées, champs avec aide */
+.etape { display: flex; flex-direction: column; gap: var(--e3); }
+.etape > h3, .fenetre-corps > h3 { font-size: var(--texte-s); color: var(--texte-discret); text-transform: uppercase; letter-spacing: var(--crenage-majuscule); }
+.etape-tete { display: flex; align-items: center; gap: var(--e3); }
+.etape-tete h2 { font-size: var(--texte-m); }
+.etape-tete p { font-size: var(--texte-s); }
+.champ { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+/* Un texte d'aide occupe la largeur de son conteneur : pas de retour à la ligne tant qu'il reste de la place. */
+.aide { color: var(--texte-discret); font-size: var(--texte-s); }
+.grille-champs { display: grid; gap: var(--e3) var(--e4); grid-template-columns: repeat(auto-fit, minmax(var(--larg-colonne), 1fr)); }
+.liste-cases { display: grid; gap: var(--e1) var(--e4); grid-template-columns: repeat(auto-fill, minmax(var(--larg-case), 1fr)); }
+.barre-envoi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.barre-envoi p { }
+.table-champs input[type=number] { width: var(--larg-champ-nombre); }
+.table-champs th:last-child, .table-champs td:last-child { text-align: right; }
+
+/* Stockage : dossier parent, puis chaque dossier racine avec l'espace réellement occupé */
+.stockage { display: flex; flex-direction: column; gap: var(--e4); }
+.stockage-groupe { display: flex; flex-direction: column; gap: var(--e2); }
+.stockage-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
+.stockage-tete strong { font-family: var(--police-mono); font-size: var(--texte-s); overflow-wrap: anywhere; }
+.stockage-dossiers { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e0) var(--e0) var(--e0) var(--e3); list-style: none; border-left: var(--trait-fort) solid var(--bordure); }
+.stockage-dossier { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.stockage-ligne { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
+.stockage-ligne .mono { overflow-wrap: anywhere; }
+/* Pastilles d'état du stockage : toutes calées sur le bord droit, y compris quand elles passent à la ligne (téléphone). */
+.stockage-tete > .badge, .stockage-ligne > .badge { margin-inline-start: auto; /* exception : cale la pastille à droite même seule sur sa ligne */ }
+
+/* Interrupteur (liste des notifications) */
+.interrupteur { display: inline-flex; align-items: center; cursor: pointer; }
+.interrupteur input { position: absolute; opacity: 0; width: var(--trait); height: var(--trait); }
+.interrupteur .piste { position: relative; width: var(--larg-interrupteur); height: var(--haut-interrupteur); border: var(--trait-fort) solid var(--texte-discret); border-radius: var(--rayon-rond); transition: background var(--duree) var(--sortie), border-color var(--duree) var(--sortie); }
+.interrupteur .piste::after, .interrupteur .piste::before { content: ""; position: absolute; top: 50%; translate: -50% -50%; }
+.interrupteur .piste::after { left: 30%; width: var(--pastille-interrupteur); height: var(--pastille-interrupteur); border-radius: var(--rayon-rond); background: var(--texte-discret); transition: left var(--duree) var(--sortie), width var(--duree) var(--sortie), height var(--duree) var(--sortie); }
+.interrupteur:active .piste::after { width: var(--pastille-interrupteur-active); height: var(--pastille-interrupteur-active); }
+.interrupteur input:checked + .piste { border-color: var(--marque); background: var(--marque); }
+.interrupteur input:checked + .piste::after { left: 70%; width: var(--pastille-interrupteur-active); height: var(--pastille-interrupteur-active); background: var(--sur-image); }
+.interrupteur input:checked + .piste::before { left: 70%; z-index: 1; width: var(--e1); height: var(--e2); border: solid var(--marque); border-width: var(--e0) var(--trait-fort) var(--trait-fort) var(--e0); translate: -50% -65%; rotate: 45deg; }
+.interrupteur input:focus-visible + .piste { outline: var(--trait-fort) solid var(--accent); outline-offset: var(--trait-fort); }
+
+/* Indexeurs : usages en pastilles */
+.usages { display: inline-flex; align-items: center; gap: var(--e1); }
+.usage-puce { display: inline-flex; align-items: center; gap: var(--e1); padding: var(--marge-code) var(--e2); border-radius: var(--rayon-rond); background: var(--surface-2); color: var(--texte-discret); font-size: var(--texte-xs); opacity: 0.6; }
+.usage-puce.actif { background: var(--succes-doux); color: var(--succes); opacity: 1; }
+.usage-puce .icone { width: var(--e3); height: var(--e3); }
+
+/* Calendrier : navigation et choix de la vue sur une seule ligne */
+.copie { display: flex; align-items: center; gap: var(--e2); padding: var(--e2) var(--e3); background: var(--surface-2); border-radius: var(--rayon-m); }
+.copie code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; padding: var(--e0); }
+.etapes-liste { display: flex; flex-direction: column; gap: var(--e2); padding-left: var(--e5); font-size: var(--texte-s); }
+
+/* Connexion */
+.champ-court-l { width: var(--larg-champ); }
+
+/* Grille d'affiches (Médias, accueil) : l'affiche d'abord, le titre dessous. */
+.affiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--larg-poster), 1fr)); gap: var(--e4) var(--e2); list-style: none; padding: var(--e0); }
+.affiche { position: relative; min-width: 0; }
+.affiche-lien { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; color: var(--texte); }
+.affiche-image { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: var(--rayon-m); overflow: hidden; background: var(--surface-2); transition: transform var(--duree) var(--sortie); }
+.affiche-image > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.affiche-vide { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--texte-discret); }
+.affiche-image > .badge { position: absolute; inset: auto var(--e1) var(--e1) auto; background: var(--fond); }
+.affiche-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-s); font-weight: var(--graisse-moyenne); }
+.affiche-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-xs); color: var(--texte-discret); }
+@media (hover: hover) { .affiche-lien:hover { text-decoration: none; } .affiche-lien:hover > .affiche-image { transform: scale(1.04); } }
+/* Sélection multiple : les cases ne se montrent qu'après « Sélectionner » ou dès qu'une affiche est cochée. */
+.affiche-coche { position: absolute; inset: var(--e0); z-index: 1; display: flex; align-items: flex-start; padding: var(--e2); opacity: 0; pointer-events: none; }
+#bibliotheque:has([data-choisir]:checked, .affiche-coche > input:checked) .affiche-coche { opacity: 1; pointer-events: auto; }
+.affiche > label.affiche-coche { align-items: flex-start; justify-content: flex-start; }
+.affiche-coche > input { width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
+.affiche:has(.affiche-coche > input:checked) .affiche-image { box-shadow: inset 0 0 0 var(--trait-fort) var(--texte); opacity: 0.6; }
+.btn.choisir { flex-direction: row; flex: none; white-space: nowrap; }
+.entete-filtres { flex-wrap: wrap; }
+.pager { flex-wrap: wrap; justify-content: center; }
+.choisir:has(:checked) { background: var(--fond-accent); color: var(--sur-accent); }
+.barre-lot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2) var(--e4);
+  padding: var(--e2) var(--e3); background: var(--accent-doux); border-radius: var(--rayon-l);
+}
+.barre-lot-compte { font-size: var(--texte-s); white-space: nowrap; }
+.barre-lot > .ligne-serree { justify-content: center; }
+
+/* Infobulle : décrit un symbole ou un texte rogné. Le gabarit écrit title="…" ; le script l'affiche ici, au survol,
+   au focus et au toucher, par-dessus tout (popover). Le script la place au-dessus de l'élément (en dessous s'il manque de la place) :
+   le positionnement par ancre CSS coûtait 75 ms par survol dans un grand tableau. */
+.bulle {
+  position: fixed; inset: auto; margin: var(--e2); /* exception : distance entre l'infobulle et son élément, lue par le script */
+  max-width: min(var(--larg-bulle), calc(var(--pleine-largeur) - var(--e5))); padding: var(--e2) var(--e3); border: 0; border-radius: var(--rayon-m);
+  background: var(--texte); color: var(--fond); box-shadow: var(--ombre-2); font-size: var(--texte-xs); font-weight: var(--graisse-moyenne); line-height: var(--interligne);
+  white-space: pre-line; overflow-wrap: anywhere; text-align: left; pointer-events: none; animation: fondu var(--duree-rapide) var(--sortie);
+}
+
+/* Petits écrans : une barre d'actions qui passe à la ligne s'aligne à gauche (plus de bloc poussé à droite) */
+/* Connexion : le bouton prend la largeur de la carte */
+.connexion form > button { align-self: stretch; }
+
+/* ---- Révision du 16/12/2026 (2) ---- */
+
+/* Libellé d'un bouton qui devient bouton-icône quand la place manque (le title du bouton donne alors l'infobulle) */
+/* Barre de sélection de la bibliothèque : assez large pour garder les libellés, même sur téléphone */
+
+/* Petite liste déroulante de barre d'outils : au gabarit des petits boutons. Au toucher, le texte reste discret et la
+   flèche garde sa place à droite (le zoom d'iOS au focus est neutralisé dans app.js). */
+select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte); font-weight: var(--graisse-moyenne); flex: none; padding-right: var(--e6); background-position: right var(--e3) center; }
+@supports (appearance: base-select) { select.select-s { padding-right: var(--e4); } }
+@media (min-width: 640px) and (pointer: fine) { select.select-s { min-height: var(--haut-controle-s); font-size: var(--texte-s); font-weight: var(--graisse-moyenne); padding-block: var(--e0); } }
+
+/* Tableaux alignés : sur une même page, les tableaux de même nature ont des colonnes de largeur fixe, donc alignées
+   d'un tableau à l'autre quel que soit leur contenu. La première colonne (sans classe) prend la place restante. */
+@media (min-width: 640px) {
+  .table-alignee { table-layout: fixed; }
+  .table-alignee th.l-etroit { width: var(--larg-col-etroite); }
+  .table-alignee th.l-court { width: var(--larg-col-courte); }
+  .table-alignee th.l-moyen { width: var(--larg-col-moyenne); }
+  .table-alignee th.l-large { width: var(--larg-col-large); }
+  .table-alignee th.l-moitie { width: 50%; }
+  .table-alignee th.col-actions { width: var(--larg-col-actions); }
+  .table-alignee td { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Cellule « média » : affiche, titre, précision (tableaux d'Activité, alignés sur celui de la Bibliothèque) */
+.titre-ligne .nom-bloc { display: flex; flex-direction: column; min-width: 0; }
+.cellule-media { min-width: var(--larg-colonne); }
+.cellule-release { min-width: var(--larg-colonne); width: 45%; }
+.release-nom { display: block; overflow-wrap: anywhere; }
+.fenetre .cellule-release { min-width: var(--larg-release); }
+@media (max-width: 639px) { .fenetre .cellule-release, .cellule-release, .cellule-media { min-width: 0; width: 100%; } table.stack td.cellule-release, table.stack td.cellule-media { flex: 1 0 100%; } }
+
+/* Fenêtre à étapes : fil des étapes en tête (faites, en cours, à venir), une étape visible à la fois */
+.etapes-fil { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); padding: var(--e0); list-style: none; counter-reset: etape; }
+.etapes-fil li { display: flex; align-items: center; gap: var(--e2); min-width: 0; counter-increment: etape; }
+.etapes-fil li + li::before { content: ""; width: var(--e4); height: var(--trait); background: var(--bordure-forte); flex: none; }
+.etapes-fil button { border: 0; box-shadow: none; min-height: var(--haut-controle-s); padding: var(--e0) var(--e3) var(--e0) var(--e1); gap: var(--e2); border-radius: var(--rayon-rond); background: transparent; color: var(--texte-discret); border-color: transparent; box-shadow: none; font-size: var(--texte-s); }
+.etapes-fil button::before { content: counter(etape); display: inline-flex; align-items: center; justify-content: center; width: var(--e5); height: var(--e5); flex: none; border-radius: var(--rayon-rond); background: var(--surface-2); color: var(--texte-discret); font-size: var(--texte-xs); font-weight: var(--graisse-forte); }
+@media (hover: hover) { .etapes-fil button:hover { background: var(--surface-survol); color: var(--texte); } }
+.etapes-fil .faite button::before { background: var(--succes-doux); color: var(--succes); }
+.etapes-fil .courante button { color: var(--accent); }
+.etapes-fil button:not(.btn-secondaire):not(.btn-discret):not(.btn-danger):not(.link) { box-shadow: none; } /* un numéro déjà rond : pas de second cadre autour */
+.etapes-fil .courante button::before { background: var(--fond-accent); color: var(--sur-accent); }
+/* Téléphone : le numéro suffit ; le nom de l'étape reste lu par les lecteurs d'écran. */
+@media (max-width: 639px) {
+  .etapes-fil button { position: relative; padding: var(--e1); }
+  .etapes-fil button > span { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); }
+}
+.fenetre-corps form { display: flex; flex-direction: column; gap: var(--e4); align-items: stretch; }
+.fenetre-corps form > label { max-width: none; }
+.fenetre-corps .card { padding: var(--e0); border: 0; box-shadow: none; background: none; }
+.fenetre-corps .barre-envoi { justify-content: flex-end; padding-top: var(--e3); border-top: var(--trait) solid var(--bordure); }
+/* Fenêtre chargée depuis une page (profil, format) : ses boutons restent en bas, comme les autres pieds de fenêtre. */
+.fenetre-corps form[data-etapes] > .barre-envoi { position: sticky; bottom: calc(var(--e4) * -1); z-index: var(--z-collant); margin: var(--e0) calc(var(--e4) * -1) calc(var(--e4) * -1); /* exception : la barre va jusqu'aux bords de la fenêtre */ padding: var(--e3) var(--e4); background: var(--surface-2); }
+.fenetre-corps form[data-etapes] > .barre-envoi .btn-secondaire { background: var(--surface); }
+.fenetre-corps.fenetre-corps:has(form[data-etapes]), .fenetre-corps.fenetre-corps:has(.barre-fixe) { mask-image: none; -webkit-mask-image: none; }
+/* Téléphone : à partir de la deuxième étape, « Précédent » remplace « Annuler » (la croix reste) pour tenir sur une ligne. */
+@media (max-width: 639px) { dialog :is(.fenetre-pied, .barre-envoi):has(> [data-precedent]:not([hidden])) > [data-ferme] { display: none; } }
+.fenetre-corps > .card { box-shadow: none; }
+/* le corps d'une fenêtre défile : ses blocs gardent leur hauteur au lieu de se tasser */
+.fenetre-corps > *, .fenetre-corps form > * { flex-shrink: 0; }
+
+/* Actions d'une fiche : dans le bloc d'informations, symbole et libellé ; sur téléphone, des parts égales, symbole au-dessus. */
+.fiche-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.fiche-actions > form { display: inline-flex; }
+.libelle-court { display: none; }
+@media (max-width: 639px) {
+  .libelle-large, .libelle-tres-large { display: none; }
+  .libelle-court { display: inline; }
+  .fiche-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; }
+  .fiche-actions > form { display: grid; }
+  .fiche-actions .btn-s { flex-direction: column; justify-content: center; gap: var(--e1); width: 100%; min-width: 0; height: auto; padding: var(--e2) var(--e0); border-radius: var(--rayon-m); font-size: var(--texte-xs); }
+  .fiche-actions > a.btn-s.cache-tel { display: none; } /* l'import manuel reste disponible sur grand écran */
+}
+/* Agenda : la date en séparateur sur le fond, avec l'écart en jours, puis les sorties du jour. */
+.agenda-jour { display: grid; grid-template-columns: var(--larg-date) minmax(0, 1fr); gap: var(--e3); align-items: start; }
+.agenda-date { display: flex; flex-direction: column; align-items: center; color: var(--texte-discret); font-size: var(--texte-s); }
+.agenda-date > strong { color: var(--texte); font-size: var(--texte-xxl); line-height: var(--interligne-serre); }
+.agenda-liste { display: flex; flex-direction: column; gap: var(--e3); list-style: none; padding: var(--e0); margin: var(--e0); min-width: 0; }
+.agenda-liste a { display: flex; align-items: center; gap: var(--e3); color: var(--texte); text-decoration: none; }
+.agenda-image { flex: none; display: block; width: var(--larg-vignette-large); aspect-ratio: 16 / 9; border-radius: var(--rayon-m); overflow: hidden; background: var(--surface-2); }
+.agenda-image > img { width: 100%; height: 100%; object-fit: cover; }
+.agenda-texte { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e1); min-width: 0; font-size: var(--texte-s); overflow-wrap: anywhere; }
+.fiche-resume { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
+
+/* Icône posée dans un texte ou une cellule pour dire « film » ou « série » */
+.suggestions .titre-ligne > .icone { width: var(--taille-icone-titre); height: var(--taille-icone-titre); color: var(--texte-discret); }
+.suggestions .badge { flex: none; }
+
+/* ---- Révision du 16/12/2026 (3) ---- */
+
+/* Tableau compact : listes de réglages longues (profils, formats, tailles), pour en voir plus à l'écran */
+.table-compacte th, .table-compacte td { padding-block: var(--e1); }
+.table-compacte thead th { padding-block: var(--e2); }
+.table-compacte input:not([type=checkbox]) { min-height: var(--haut-controle-s); padding-block: var(--e0); }
+.table-compacte .btn-icone { width: var(--haut-controle-s); height: var(--haut-controle-s); }
+
+/* Liste de points : une ligne par format, l'intitulé à gauche et son nombre à droite, lignes serrées */
+.grille-points { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e1); }
+.grille-points > label { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--e2); min-width: 0; max-width: none; padding: var(--e0); font-weight: var(--graisse-normale); }
+.grille-points > label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grille-points > label > input[type=number] { flex: none; width: var(--larg-champ-point); min-height: var(--haut-controle-s); padding-block: var(--e0); text-align: right; }
+
+/* Texte long dans une cellule ou une fenêtre : il passe à la ligne, il ne pousse jamais le tableau hors du cadre */
+.coupe { overflow-wrap: anywhere; white-space: normal; }
+.fenetre-corps .table-wrap { max-width: 100%; }
+.fenetre-corps td, .fenetre-corps code { overflow-wrap: anywhere; }
+
+/* ---- Révision du 16/12/2026 (4) ---- */
+/* Aide qui énumère des mots-clés : toute la largeur, et un mot-clé ne se coupe jamais en deux */
+.aide-large { max-width: none; }
+.aide-large code { white-space: nowrap; }
+/* Fenêtre : la barre d'actions en haut du contenu reste visible pendant le défilement */
+.fenetre-corps form.barre-envoi.barre-collante { flex-direction: row; align-items: center; justify-content: flex-end; gap: var(--e3); position: sticky; top: var(--e0); z-index: var(--z-collant); padding-block: var(--e3); border-top: var(--e0); border-bottom: var(--trait) solid var(--bordure); background: var(--surface); }
+/* Arborescence dans un tableau : une ligne de dossier, puis ses fichiers en retrait */
+tr.ligne-dossier > td { background: var(--surface-2); font-weight: var(--graisse-moyenne); }
+tr.ligne-dossier .titre-ligne > .icone { width: var(--taille-icone-titre); height: var(--taille-icone-titre); color: var(--texte-discret); flex: none; }
+tr.ligne-fichier > td:first-child { padding-left: var(--e6); }
+
+/* Tableau à nombreuses colonnes fixes : sous cette largeur il défile sur le côté, la colonne souple ne s'écrase jamais */
+@media (min-width: 1024px) { .table-alignee.table-large { min-width: var(--larg-table-large); } }
+
+/* Fichiers : renommage en avant / après, puis liste et déplacement repliés. */
+.renommage { display: flex; flex-direction: column; gap: var(--e3); }
+.avant-apres, .liste-fichiers { display: flex; flex-direction: column; list-style: none; padding: var(--e0); }
+.avant-apres { gap: var(--e2); }
+.avant-apres > li { display: flex; flex-direction: column; gap: var(--e2); padding: var(--e3); border-radius: var(--rayon-l); background: var(--fond); }
+.avant-apres p { display: grid; grid-template-columns: var(--larg-etiquette) minmax(0, 1fr); align-items: baseline; gap: var(--e2); font-size: var(--texte-s); overflow-wrap: anywhere; }
+.avant-apres p > .badge { justify-content: center; }
+.liste-fichiers { gap: var(--e3); }
+.liste-fichiers > li { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); min-width: 0; }
+.liste-fichiers > li > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e1); min-width: 0; overflow-wrap: anywhere; font-size: var(--texte-s); }
+.fenetre-corps .repli, .repli { padding: var(--e3) var(--e4); background: var(--fond); border-radius: var(--rayon-l); }
+/* Bouton principal d'une fenêtre ou d'une page : reste en bas tant que sa liste est à l'écran. */
+.barre-fixe.barre-fixe { position: sticky; bottom: var(--e0); z-index: var(--z-collant); display: flex; flex-direction: column; align-items: stretch; padding-block: var(--e2); background: var(--fond); }
+dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e4) * -1); }
+
+/* Recherche interactive : motifs de rejet dépliables ; sur téléphone, une vignette par release et un bouton rond à droite. */
+@media (min-width: 640px) { table.releases th, table.releases td { padding-inline: var(--e2); white-space: normal; } table.releases th:first-child, table.releases td:first-child { padding-left: var(--e4); } table.releases td:nth-child(4), table.releases td:nth-child(6) { white-space: nowrap; } table.releases td:nth-child(2) { width: var(--larg-minimale); } .fenetre table.releases .cellule-release, table.releases .cellule-release { min-width: var(--larg-colonne); width: 35%; } }
+.motifs > summary { display: inline-flex; list-style: none; cursor: pointer; white-space: nowrap; }
+.motifs > summary::-webkit-details-marker { display: none; }
+.motifs > ul { min-width: var(--larg-minimale); padding-left: var(--e4); font-size: var(--texte-s); white-space: normal; color: var(--texte-discret); }
+@media (max-width: 639px) {
+  table.stack.releases tbody { display: flex; flex-direction: column; gap: var(--e2); }
+  table.stack.releases tr { position: relative; gap: var(--e1) var(--e2); padding: var(--e3) calc(var(--haut-tactile) + var(--e5)) var(--e3) var(--e3); border-radius: var(--rayon-l); background: var(--fond); }
+  table.stack.releases tr:has(> td[colspan]) { padding-right: var(--e3); }
+  table.stack.releases td { order: 5; font-size: var(--texte-s); }
+  table.stack.releases td::before { font-size: var(--texte-s); }
+  table.stack.releases td:nth-child(3) { order: 1; }
+  table.stack.releases td:nth-child(3) .badge { padding: var(--e0); background: none; color: var(--texte); font-size: var(--texte-corps); font-weight: var(--graisse-forte); }
+  table.stack.releases td:nth-child(4) { order: 2; font-size: var(--texte-corps); }
+  table.stack.releases td:nth-child(8) { order: 3; }
+  table.stack.releases td:nth-child(8):has(details) { order: 6; flex: 1 0 100%; }
+  table.stack.releases td.cellule-release { order: 4; flex: 1 0 100%; font-weight: var(--graisse-normale); font-size: var(--texte-s); color: var(--texte-discret); }
+  table.stack.releases td.col-actions { position: absolute; top: var(--e3); right: var(--e3); width: auto; }
+  table.stack.releases td.col-actions .btn-icone { width: var(--haut-tactile); height: var(--haut-tactile); padding: var(--e0); }
+  table.stack.releases td.col-actions .btn-icone[title]::after { content: none; }
+}
+
+/* Sélecteur de dossier du serveur */
+.champ-parcours { display: flex; align-items: stretch; gap: var(--e2); }
+.champ-parcours > input { flex: 1; min-width: 0; }
+.parcours { display: flex; flex-direction: column; gap: var(--e1); }
+.ligne-dossier { display: flex; align-items: center; justify-content: flex-start; gap: var(--e3); width: 100%; min-height: var(--haut-controle); padding: var(--e2) var(--e3); border: 0; border-radius: var(--rayon-s); background: none; color: var(--texte); font: inherit; text-align: left; cursor: pointer; }
+.ligne-dossier:hover { background: var(--surface-survol); }
+.ligne-dossier > .icone { flex: none; width: var(--taille-icone-titre); height: var(--taille-icone-titre); color: var(--texte-discret); }
+.ligne-dossier > .tronque { flex: 1; min-width: 0; }
+
+/* Aide « disque en lecture seule » du sélecteur de dossier */
+.aide-ecriture { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e3); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); background: var(--attention-doux); }
+.aide-ecriture > h3 { display: flex; align-items: center; gap: var(--e2); }
+.aide-ecriture > h3 > .icone { flex: none; width: var(--taille-icone-titre); height: var(--taille-icone-titre); color: var(--attention); }
+.etapes-ssh { display: flex; flex-direction: column; gap: var(--e3); }
+.etapes-ssh > li { display: flex; flex-direction: column; gap: var(--e2); }
+.aide-ecriture .copie { align-items: flex-start; }
+.aide-ecriture .copie code { white-space: pre-wrap; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.liste td.cellule-dossier { max-width: var(--larg-nom-court); }
+/* Bibliothèque sur téléphone : filtres et nombre par page sur une seule ligne */
+@media (max-width: 639px) { .stat .tuile-tete { gap: var(--e2); font-size: var(--texte-s); } }
+
+/* Charge du serveur (Activité) : un seul graphique, légende avec les valeurs, infobulle au survol et au toucher. */
+.metrique-legende { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); list-style: none; padding: var(--e0); font-size: var(--texte-s); color: var(--texte-discret); }
+.metrique-legende > li { display: flex; align-items: center; gap: var(--e2); white-space: nowrap; }
+.metrique-legende strong { color: var(--texte); font-variant-numeric: tabular-nums; }
+.repere { width: var(--e4); height: var(--e1); border-radius: var(--rayon-rond); background: currentColor; }
+.repere.pointille { background: repeating-linear-gradient(to right, currentColor 0 var(--e1), transparent var(--e1) calc(var(--e1) + var(--e1) / 2)); }
+.serie-cpu { color: var(--serie-1); }
+.serie-mem { color: var(--serie-2); }
+.serie-net { color: var(--serie-3); }
+.metrique-trace { display: block; width: 100%; height: var(--haut-graphe); overflow: visible; }
+.trace-ligne { fill: none; stroke: currentColor; stroke-width: var(--epaisseur-trace); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trace-ligne.pointille { stroke-dasharray: 4 3; }
+.metrique-corps { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--e2); row-gap: var(--e1); }
+.metrique-echelle { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: var(--haut-graphe); font-size: var(--texte-xs); color: var(--texte-discret); line-height: 1; white-space: nowrap; }
+.metrique-temps { grid-column: 2; display: flex; justify-content: space-between; font-size: var(--texte-xs); color: var(--texte-discret); }
+.metrique-zone { position: relative; min-width: 0; cursor: crosshair; touch-action: pan-y; }
+.trace-grille { stroke: var(--bordure); stroke-width: var(--trait); vector-effect: non-scaling-stroke; }
+.trace-curseur { stroke: var(--texte-discret); stroke-width: var(--trait); vector-effect: non-scaling-stroke; }
+.metrique-bulle { width: max-content; position: absolute; top: 0; z-index: var(--z-collant); display: flex; flex-direction: column; gap: var(--e1); padding: var(--e2) var(--e3); border-radius: var(--rayon-m); background: var(--texte); color: var(--fond); box-shadow: var(--ombre-2); font-size: var(--texte-xs); line-height: var(--interligne); white-space: nowrap; pointer-events: none; }
+.metrique-point { position: absolute; width: var(--e3); height: var(--e3); border-radius: var(--rayon-rond); background: currentColor; box-shadow: 0 0 0 var(--trait-fort) var(--surface); transform: translate(-50%, -50%); pointer-events: none; }
+.metrique-point[hidden] { display: none; }
+.metrique-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e2); white-space: nowrap; }
+.metrique-ligne > b { font-variant-numeric: tabular-nums; text-align: right; }
+.metrique-bulle[hidden], .trace-curseur[hidden] { display: none; }
+.metrique-bulle > strong { font-weight: var(--graisse-moyenne); }
+.metrique-bulle.a-gauche { transform: translateX(-100%); }
+/* Avancement en direct d'un téléchargement (file d'attente d'Activité) */
+.avance { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
+/* File d'attente d'Activité sur téléphone : une carte par téléchargement (média, release sur deux lignes, état avec sa barre pleine largeur, actions de même largeur) */
+@media (max-width: 639px) {
+  /* Les cellules « nom » et « état » se défont : le titre prend une ligne (une seule, rognée par « … »), puis indexeur, qualité et état se suivent sur
+     une même ligne, la barre d'avancement vient en dessous sur toute la largeur. */
+  table.file-attente td.cellule-etat { display: contents; }
+  table.file-attente td.cellule-source { display: none; }
+  table.file-attente td.cellule-qualite { flex: 1 0 auto; padding: var(--e0); }
+  table.file-attente td.cellule-etat > .badge { flex: 0 0 auto; }
+  table.file-attente td.cellule-progres { flex: 1 0 100%; order: 1; padding: var(--e0); }
+  table.file-attente td.cellule-progres:empty { display: none; }
+  table.file-attente .avance { width: 100%; min-width: 0; }
+  table.file-attente td.col-actions { order: 2; }
+  table.file-attente td.col-actions .actions-ligne { width: 100%; }
+  table.file-attente td.col-actions form { flex: 1 1 0; }
+  table.file-attente td.col-actions .btn-icone, table.file-attente td.col-actions button { width: 100%; justify-content: center; }
+}
+/* File d'attente sur grand écran : la colonne du média prend ce qui reste et rogne le nom de la release ; état et actions restent visibles. */
+@media (min-width: 640px) {
+  table.file-attente td.cellule-media { width: 100%; max-width: var(--e0); min-width: var(--larg-colonne); }
+  table.file-attente td.cellule-source { max-width: var(--larg-champ); }
+}
+/* Tri de la file d'attente d'Activité : une rangée de liens au-dessus du tableau */
+.barre-tri { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e4); font-size: var(--texte-xs); }
+.menu-tri { position: relative; }
+.menu-tri > summary { list-style: none; }
+.menu-tri > summary::-webkit-details-marker { display: none; }
+.menu-tri-liste { position: absolute; inset: calc(100% + var(--e1)) auto auto 0; z-index: var(--z-dialogue); min-width: max-content; display: flex; flex-direction: column; gap: var(--e1); padding: var(--e1); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); }
+.menu-tri-liste > a, .menu-tri-liste > button { border: 0; background: transparent; font-weight: var(--graisse-normale); display: flex; align-items: center; justify-content: space-between; gap: var(--e3); min-height: var(--haut-controle); padding: var(--e2) var(--e3); border-radius: var(--rayon-s); color: var(--texte); font-size: var(--texte-s); }
+.menu-tri-liste > a:hover, .menu-tri-liste > button:hover { background: var(--surface-survol); text-decoration: none; }
+.menu-tri-liste > a.actif, .menu-tri-liste > button.actif { color: var(--accent); font-weight: var(--graisse-moyenne); }
+/* ---- Révision du 26/12/2026 : retour au toucher, repères sur téléphone, tablette ---- */
+/* Tout ce qui se touche répond à l'appui, sans transition à l'entrée. */
+a.tuile:active, .tabs a:active, .fil li:active, summary:active, .suggestions a:active, .titre-ligne:active, .tri:active, .menu-tri-liste a:active { background: var(--surface-survol); transition: none; }
+summary:not(.btn):active, .titre-ligne:active, .tri:active { border-radius: var(--rayon-s); box-shadow: 0 0 0 var(--e1) var(--surface-survol); }
+/* Cibles de 44 px là où le dessin reste petit : la zone grandit, pas le dessin. */
+@media (max-width: 639px), (pointer: coarse) {
+  .interrupteur { justify-content: center; min-width: var(--haut-tactile); min-height: var(--haut-tactile); }
+  .tri, .tabs a { min-height: var(--haut-tactile); }
+}
+/* Case vide : un cadre sur la surface (la case native du thème sombre est un carré gris plein, qui semble désactivé). */
+input[type=checkbox]:not(:checked):not(:indeterminate) { appearance: none; border: var(--trait-fort) solid var(--bordure-champ); border-radius: var(--e1); background: var(--surface); } /* rayon court : un cercle se lirait comme un bouton radio */
+label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne); }
+/* Épisodes sur téléphone : libellé court sous chaque bouton (le libellé complet serait rogné). */
+@media (max-width: 639px) {
+  table.stack td.col-actions .btn-icone[data-court]::after { content: attr(data-court); }
+  table.stack td[data-libelle]::before { content: attr(data-libelle) " : "; color: var(--texte-discret); font-weight: var(--graisse-normale); }
+  table.stack td:first-child .detail { font-weight: var(--graisse-normale); }
+  /* Notifications : l'interrupteur reste à côté du titre qu'il commande. */
+  /* Lignes « nom + état » (notifications, santé, tâches, dossiers) : l'état ou l'interrupteur reste à droite du nom. */
+  table.stack.table-statut tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  table.stack.table-statut td:first-child { grid-column: 1; grid-row: 1; }
+  table.stack.table-statut td:nth-child(2) { grid-column: 2; grid-row: 1; align-self: start; justify-self: end; }
+  table.stack.table-statut td:nth-child(n+3), table.stack.table-statut td[colspan] { grid-column: 1 / -1; }
+  /* Listes avec affiche : tout ce qui suit le titre s'aligne sur lui, pas sur l'affiche. */
+  table.stack.avec-affiche tr { padding-left: calc(var(--e4) + var(--taille-vignette-carree) + var(--e3)); }
+  table.stack.avec-affiche td.cellule-media { flex: 1 0 calc(100% + var(--taille-vignette-carree) + var(--e3)); width: auto; margin-left: calc((var(--taille-vignette-carree) + var(--e3)) * -1); /* exception : l'affiche reste au bord, le texte suivant en retrait */ }
+  /* Épisodes : le titre finit la première ligne ; date, qualité et score se suivent sur la deuxième. */
+  /* Noms de fichiers : longs, donc au même petit corps et sans gras. */
+  table.stack.table-fichiers td:first-child { font-weight: var(--graisse-normale); font-size: var(--texte-s); }
+  table.stack.table-fichiers td { font-size: var(--texte-s); }
+  table.stack.table-fichiers tr.ligne-fichier > td:first-child { padding-left: var(--e0); }
+  /* Une case dans une ligne : la case, puis son nom. */
+  table.stack td[data-libelle]:has(> input[type=checkbox]) { display: flex; align-items: center; gap: var(--e2); min-height: var(--haut-tactile); }
+  table.stack td[data-libelle]:has(> input[type=checkbox])::before { order: 1; content: attr(data-libelle); }
+  table.file-attente .avance { padding-bottom: var(--e1); }
+  details.card summary .muted { font-size: var(--texte-s); }
+  .table-tailles input::placeholder { font-size: var(--texte-s); }
+}
+/* Tablette : les colonnes secondaires s'effacent au lieu de faire défiler le tableau. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .cache-etroit, table.liste th:nth-child(3), table.liste td:nth-child(3):not([colspan]), table.liste th:nth-child(4), table.liste td:nth-child(4) { display: none; }
+}
+/* Fiche : titre visible quand il n'y a pas de fil d'Ariane ; sur grand écran le fil le porte déjà. */
+.fiche-titre { font-size: var(--texte-xxl); }
+@media (min-width: 640px) { .fiche-titre { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); } }
+/* Tirer pour actualiser : la pastille suit le doigt ; elle prend l'accent quand lâcher suffit. */
+.tirer { position: fixed; inset: env(safe-area-inset-top) auto auto 50%; z-index: var(--z-toast); display: inline-flex; padding: var(--e2); border-radius: var(--rayon-rond); background: var(--surface); border: var(--trait) solid var(--bordure); box-shadow: var(--ombre-2); color: var(--texte-discret); opacity: 0; pointer-events: none; transform: translateX(-50%); }
+.tirer.actif { opacity: 1; }
+.tirer.pret { background: var(--fond-accent); color: var(--sur-accent); }
+
+/* File d'attente : recherche, filtre et tri sur une seule ligne, sur téléphone aussi. */
+.barre-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.barre-file form[role=search] { flex: 1 1 0; min-width: 0; max-width: var(--larg-champ); }
+.barre-file .menu-tri-liste { inset-inline: auto 0; }
+/* Ligne de la file : titre et épisode, puis le nom de la release sur une ligne. */
+.file-media { display: flex; align-items: center; gap: var(--e3); min-width: 0; }
+.file-texte { display: flex; flex-direction: column; gap: var(--e0); min-width: 0; flex: 1; }
+.file-titre { display: flex; align-items: baseline; gap: var(--e2); min-width: 0; white-space: nowrap; }
+.file-titre .nom { min-width: 0; min-height: 0; font-weight: var(--graisse-moyenne); color: var(--texte); }
+.file-titre .muted { flex: none; font-size: var(--texte-xs); }
+.file-texte > .mono { display: block; max-width: var(--larg-release); font-size: var(--texte-xs); }
+@media (max-width: 639px) { .file-texte > .mono { max-width: 100%; } }
+
+/* Affiches : grille de la bibliothèque et bande « Derniers arrivés » de l'accueil. */
+/* Fiche : ce qui se télécharge pour ce média. */
+.en-file { display: flex; flex-direction: column; gap: var(--e2); color: var(--texte); }
+/* Mois sur téléphone : chaque sortie occupe sa ligne, sous le numéro du jour. */
+/* Cases à cocher en liste : toute la ligne se touche. */
+@media (pointer: coarse) { label:has(> input[type=checkbox]) { min-height: var(--haut-tactile); align-items: center; } }
+/* Tablette : la file garde ses boutons à l'écran, les tuiles de l'accueil vont par deux. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  table.file-attente .avance { min-width: var(--larg-champ-court); }
+  table.file-attente th, table.file-attente td { padding-inline: var(--e2); }
+  .fenetre .cellule-release { min-width: var(--larg-colonne); }
+  .table-alignee th.col-actions { width: var(--larg-champ); }
+  .fenetre .table-wrap th, .fenetre .table-wrap td { padding-inline: var(--e2); }
+  .grille-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Comme une liste d'iOS : le titre d'une ligne est à la couleur du texte, c'est la ligne qui se touche. */
+.fil .corps > a, table .titre-ligne .nom, .file-titre a.nom { color: var(--texte); }
+/* Contrôles « teintés » d'iOS : fond gris, sans cadre, texte à la couleur d'accent ; le rouge reste aux suppressions. */
+select.select-s { background-color: var(--surface-2); border-color: transparent; border-radius: var(--rayon-m); color: var(--texte); font-weight: var(--graisse-forte); }
+.barre-file input[type=search] { background: var(--surface-2); border-color: transparent; }
+/* Téléphone : les boutons d'une feuille se partagent sa largeur, comme sur iOS. */
+@media (max-width: 639px) { dialog .fenetre-pied > button, dialog .actions > button { flex: 1 1 0; } }
+button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--danger); }
+@media (max-width: 639px) {
+  table.stack td.col-actions .btn-icone, table.stack td.col-actions .btn, table.stack td.col-actions button:not(.btn-discret):not(.btn-danger) { background: var(--surface-2); border-color: transparent; }
+  table.stack td.col-actions .btn-icone:not(.danger), table.stack td.col-actions .btn:not(.btn-danger), table.stack td.col-actions button:not(.btn-discret):not(.btn-danger):not(.danger):not(.texte-danger) { color: var(--accent); }
+}
+.table-notifs strong { font-size: var(--texte-l); font-weight: var(--graisse-forte); }
+.table-notifs td .detail { font-size: var(--texte-s); }
+/* Une ligne de liste, partout la même hiérarchie : titre au corps du texte, information au sous-titre, date et détail en note. */
+.ligne-titre { display: flex; align-items: baseline; gap: var(--e2); min-width: 0; }
+.ligne-titre > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-titre > a { color: var(--texte); }
+.ligne-titre > a::after { content: ""; position: absolute; inset: 0; }
+.ligne-titre > .muted { flex: none; }
+.fil .corps > .muted, .fil .ligne-titre > .muted { font-size: var(--texte-m); }
+@media (max-width: 639px) {
+  table.stack td:first-child, table .titre-ligne .nom { font-size: var(--texte-corps); }
+  table.stack td .detail, table .titre-ligne .detail { font-size: var(--texte-s); }
+}
+/* Sélection : les actions restent épinglées sous la recherche pendant le défilement. */
+.barre-lot { position: sticky; top: var(--haut-epingle); z-index: var(--z-collant); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: 0 calc(var(--e4) * -1) 0 var(--fond); } /* rien ne transparaît entre la recherche et la barre */
+@media (max-width: 639px) {
+  table.liste .titre-ligne .nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; } /* deux lignes plutôt qu'un titre coupé */
+}
+@media (max-width: 359px) {
+  .stat .tuile-tete { gap: var(--e1); }
+  .stat .legende { font-size: var(--texte-xs); }
+  .barre-file summary, .barre-file .btn { padding-inline: var(--e2); }
+  .fiche-actions > * , .fiche-actions button.btn-secondaire, .fiche-actions button.btn-s { font-size: var(--texte-onglet); padding-inline: var(--e0); }
+  .barre-file input[type=search] { padding-inline: var(--e2); }
+  table.liste .titre-ligne .vignette { display: none; } /* la place va au titre */
+  .card > .ligne { flex-wrap: nowrap; }
+  .card > .ligne .titre-carte { min-width: 0; white-space: nowrap; font-size: var(--texte-m); }
+  .stat .tuile-tete .icone { display: none; }
+  /* Trois actions ne tiennent pas sur une ligne : elles passent à la ligne plutôt que d'être coupées. */
+  table.stack td.col-actions, table.stack td.col-actions .actions-ligne { flex-wrap: wrap; }
+  table.stack td.col-actions form { flex: 0 0 auto; }
+  table.stack td.col-actions .btn-icone, table.stack td.col-actions .btn, table.stack td.col-actions button { flex: 0 0 auto; }
+}
+/* Recherche sur téléphone : le bouton d'une release acceptée reste plein. */
+@media (max-width: 639px) { table.stack.releases td.col-actions button.btn-icone:not(.btn-secondaire):not(.danger) { background: var(--fond-accent); color: var(--sur-accent); } }
+/* Tablette : le nom de release cède de la place pour que le bouton reste visible. */
+@media (min-width: 640px) and (max-width: 1023px) { .fenetre table.releases .cellule-release, table.releases .cellule-release { min-width: var(--larg-minimale); } table.releases .motifs > ul { padding-left: var(--e3); } }
+
+/* Résoudre un téléchargement arrêté : raison, fichiers reçus, choix empilés sur toute la largeur. */
+.coupe { overflow-wrap: anywhere; }
+.fichiers-recus { display: flex; flex-direction: column; gap: var(--e2); list-style: none; padding: var(--e0); font-size: var(--texte-s); max-height: var(--haut-liste); overflow-y: auto; }
+.fichiers-recus > li { display: flex; justify-content: space-between; gap: var(--e3); }
+.choix { display: flex; flex-direction: column; gap: var(--e2); }
+
+/* Accueil : grande image à fond perdu, titre et bouton posés sur un dégradé sombre (dans les deux thèmes), puis des rangées. */
+.heros { position: relative; display: flex; aspect-ratio: 4 / 3; max-height: var(--haut-heros); margin-inline: calc(var(--pad) * -1); /* exception : l'image occupe toute la largeur */ overflow: hidden; background: var(--fond-image); }
+.heros > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Voile sombre en haut (titre) et en bas (bouton), dans les deux thèmes. */
+.heros::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, var(--fond-image) 0%, var(--voile-image) 30%, transparent 55%, transparent 65%, var(--voile-image) 100%); }
+.heros-texte { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--e2); padding: var(--e4) var(--pad); color: var(--sur-image); }
+.heros-titre { font-size: var(--texte-xl); font-weight: var(--graisse-titre); letter-spacing: var(--crenage-titre); line-height: var(--interligne-serre); }
+.rangee { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.rangee h2 > a { display: inline-flex; align-items: center; gap: var(--e1); color: var(--texte); min-height: var(--haut-controle); }
+.rangee h2 .icone { color: var(--texte-discret); }
+.rangee > ul { display: flex; gap: var(--e2); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; list-style: none; padding: var(--e1) var(--e0); }
+/* Carrousel d'accueil : une image par écran, défilement au doigt, points pour choisir. */
+.carrousel { position: relative; margin-inline: calc(var(--pad) * -1); /* exception : les images occupent toute la largeur */ }
+.carrousel-piste { display: grid; touch-action: pan-y; list-style: none; padding: var(--e0); margin: var(--e0); -webkit-mask-image: var(--fondu-bas); mask-image: var(--fondu-bas); }
+.carrousel-piste > .heros { grid-area: 1 / 1; min-width: 0; margin: var(--e0); opacity: 0; visibility: hidden; transition: opacity var(--duree-fondu) linear, visibility var(--duree-fondu) linear; }
+.carrousel-piste > .heros.actif { opacity: 1; visibility: visible; }
+.heros-lien { position: absolute; inset: 0; z-index: 2; }
+.heros.actif > img { animation: zoom var(--duree-diapo) linear both; will-change: transform; }
+@keyframes zoom { to { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .heros.actif > img { animation: none; } }
+.carrousel-points { position: absolute; inset: auto 0 var(--e0); z-index: 3; display: flex; justify-content: center; }
+.carrousel-points > button.carrousel-point { width: auto; min-width: 0; height: var(--haut-tactile); min-height: 0; padding: var(--e0) var(--e1); border: 0; background: transparent; color: var(--texte); }
+.carrousel-point::before { content: ""; width: var(--e2); height: var(--e2); border-radius: var(--rayon-rond); background: currentColor; opacity: 0.35; transition: width var(--duree-lente) var(--sortie); }
+.carrousel-point[aria-current="true"]::before { width: var(--e5); opacity: 1; }
+/* Ambiance : l'image affichée, très floutée, éclaire la page autour d'elle. */
+.carrousel, .fiche { position: relative; isolation: isolate; }
+.ambiance { position: absolute; inset: var(--decal-ambiance) var(--e0) auto; z-index: -1; height: var(--haut-ambiance); pointer-events: none; }
+.ambiance > img { position: absolute; top: var(--e0); left: var(--e0); width: 20%; height: 20%; object-fit: cover; transform: scale(5); transform-origin: top left; filter: blur(calc(var(--flou-ambiance) / 5)) saturate(1.6); opacity: 0; transition: opacity var(--duree-fondu) linear; }
+.ambiance > img.actif { opacity: var(--force-ambiance); }
+.eco .ambiance { display: none; }
+/* L'image se fond vers le bas dans la page : pas de bord net, le halo la prolonge. */
+.carrousel-piste > .heros, .fiche.avec-fond > .fiche-corps > .heros { background: transparent; }
+.fiche.avec-fond > .fiche-corps > .heros { -webkit-mask-image: var(--fondu-bas); mask-image: var(--fondu-bas); }
+.carrousel-piste > .heros::after, .fiche.avec-fond .heros::after { background: linear-gradient(to bottom, var(--bord-image) 0%, var(--voile-image) 18%, transparent 48%); }
+.drapeau { display: inline-flex; }
+.drapeau > svg { width: var(--e6); height: var(--e4); border-radius: var(--rayon-s); box-shadow: 0 0 0 var(--trait) var(--bordure); }
+/* « Sélectionner » : un bouton comme ses voisins (la règle des cases à cocher ne s'y applique pas). */
+label.btn.choisir { flex-direction: row; align-items: center; justify-content: center; gap: var(--e2); font-weight: var(--graisse-moyenne); }
+.pastilles { display: flex; flex-wrap: wrap; gap: var(--e1); min-width: 0; }
+.pastilles > .badge { max-width: 100%; border-radius: var(--rayon-m); white-space: normal; overflow-wrap: anywhere; }
+.rangee .affiche { flex: none; width: var(--larg-poster); scroll-snap-align: start; }
+.affiche-vide { padding: var(--e2); text-align: center; font-size: var(--texte-xs); }
+@media (min-width: 640px) { .heros { aspect-ratio: 21 / 9; } }
+@media (min-width: 640px) {
+  .contenu > .carrousel { margin-top: calc(var(--e5) * -1); /* exception : l'image touche la barre de navigation */ }
+}
+
+@media (max-width: 639px) { .cache-tel { display: none; } }
+/* Téléphone : un bouton qui porte un libellé est rectangulaire ; le rond reste aux boutons sans texte. */
+@media (max-width: 639px) { .actions-ligne .btn-icone { border-radius: var(--rayon-m); } .episodes .actions-ligne .btn-icone { border-radius: var(--rayon-rond); } table.stack.avec-affiche td { min-width: 0; } }
+/* Téléphone : un titre long passe à la ligne au lieu d'être coupé. */
+@media (max-width: 639px) { .file-titre { flex-wrap: wrap; white-space: normal; } .file-titre a.nom, .file-titre span.nom { display: block; white-space: normal; overflow-wrap: anywhere; } .card strong, .card h2, .card h3 { min-width: 0; overflow-wrap: anywhere; } }
+@media (max-width: 639px) { table.stack td .badge { max-width: 100%; white-space: normal; } }
+.outils-recherche { display: flex; flex-wrap: wrap; gap: var(--e2); }
+table.stack.releases tr[hidden] { display: none; }
+.menu-tri-liste button .sens { display: none; }
+.menu-tri-liste button.actif[data-sens="1"] .sens-haut, .menu-tri-liste button.actif[data-sens="-1"] .sens-bas { display: inline-flex; }
+@media (pointer: coarse) { label.btn.choisir { min-height: var(--haut-tactile); } }
+/* Fiche : l'affiche en portrait à côté du reste sur grand écran ; l'image de fond reste celle du téléphone. */
+.fiche, .fiche-corps { display: flex; flex-direction: column; gap: var(--e4); min-width: 0; }
+.fiche > .fiche-affiche { align-self: center; }
+.fiche.avec-fond > .fiche-affiche { display: none; }
+@media (min-width: 1024px) {
+  .fiche { display: grid; grid-template-columns: var(--larg-affiche-pc) minmax(0, 1fr); align-items: start; gap: var(--e7); }
+  .fiche > .fiche-affiche, .fiche.avec-fond > .fiche-affiche { display: block; width: 100%; }
+  .fiche.avec-fond > .fiche-corps > .heros::after { content: none; }
+  .fiche > .ambiance { inset: var(--e0) auto auto var(--e0); width: var(--larg-affiche-pc); }
+  .fiche-corps > .heros { aspect-ratio: auto; min-height: 0; max-height: none; height: auto; margin: var(--e0); background: none; }
+  .fiche-corps > .heros > img { display: none; }
+  .fiche-corps > .heros > .heros-texte { position: static; padding: var(--e0); background: none; color: var(--texte); text-shadow: none; }
+  .fiche-corps .fiche-titre { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .file-attente td { vertical-align: middle; }
+  .file-attente .avance { min-width: 0; width: 100%; }
+  .file-attente td .badge, .file-attente td .tronque { vertical-align: middle; }
+  .reglages-grille { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e5) var(--e6); align-items: start; }
+  .reglages-grille .card.reglages { max-width: none; }
+}
+.reglages-grille { display: flex; flex-direction: column; gap: var(--e5); }
+@media (min-width: 1024px) { .reglages-grille { display: grid; } }
+/* Colonnes d'Activité : poignée au bord droit de chaque en-tête (souris), largeurs oubliées au rechargement. */
+th.redimensionnable { position: relative; }
+.poignee { position: absolute; inset: var(--e0) var(--e0) var(--e0) auto; width: var(--e2); cursor: col-resize; touch-action: none; border-inline-end: var(--trait-fort) solid var(--bordure); }
+.poignee:hover { border-color: var(--accent); }
+table.colonnes-figees { table-layout: fixed; }
+table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-overflow: ellipsis; max-width: none; min-width: 0; }
+/* Épisodes sur téléphone : titre et date à gauche, les trois actions à droite, comme l'en-tête d'une saison. */
+@media (max-width: 639px) {
+  table.stack.episodes tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "num titre titre actions" "num date etat actions"; align-items: center; column-gap: var(--e2); }
+  table.stack.episodes td { padding: var(--e0); min-width: 0; }
+  table.stack.episodes td.ep-num { grid-area: num; }
+  table.stack.episodes td.ep-titre { grid-area: titre; }
+  table.stack.episodes td.ep-date { grid-area: date; font-size: var(--texte-s); }
+  table.stack.episodes td.ep-etat { grid-area: etat; justify-self: start; white-space: nowrap; }
+  table.stack.episodes td.ep-etat .badge { white-space: nowrap; }
+  table.stack.episodes td.col-actions { grid-area: actions; width: auto; }
+  table.stack.episodes td.cache-etroit { display: none; }
+  table.stack.episodes td { width: auto; max-width: none; }
+  table.stack.episodes td.col-actions form, table.stack.episodes td.col-actions a { flex: none; }
+  table.stack.episodes td.col-actions .btn-icone[title]::after { content: none; }
+  table.stack.episodes td.col-actions .btn-icone { width: var(--haut-tactile); }
+  table.stack.episodes .actions-ligne { flex-wrap: nowrap; gap: var(--e2); }
+}
+/* Une rangée d'outils : champ de recherche, listes et boutons ont la même hauteur. */
+.barre-file input[type=search], .barre-file .btn, .barre-file button, .ligne-serree input[type=search], .ligne-serree select, .ligne-serree .btn, .ligne-serree > button { height: var(--haut-controle); min-height: var(--haut-controle); }
+/* L'image touche la barre : sur téléphone elle absorbe l'espace entre les blocs, sur tablette la marge du contenu. */
+@media (max-width: 639px) { .contenu > .carrousel, .contenu > .fiche.avec-fond { margin-top: calc(var(--e4) * -1); /* exception : l'image touche la barre du haut */ } }
+@media (min-width: 640px) and (max-width: 1023px) { .contenu > .fiche.avec-fond { margin-top: calc(var(--e5) * -1); /* exception : l'image touche la barre de navigation */ } }
+/* Grand écran : l'en-tête de la fiche est du texte, ni fondu ni voile. */
+@media (min-width: 1024px) {
+  .fiche.avec-fond > .fiche-corps > .heros { -webkit-mask-image: none; mask-image: none; }
+  .fiche.avec-fond > .fiche-corps > .heros::after { content: none; }
+}
+/* La liste « par page » a la hauteur des boutons voisins. */
+@media (pointer: fine) { .entete-filtres select { height: var(--haut-controle-s); min-height: var(--haut-controle-s); } }

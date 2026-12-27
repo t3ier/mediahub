@@ -1,0 +1,96 @@
+{{define "n"}}<span class="compte{{if not .}} zero{{end}}">{{.}}</span>{{end}}
+{{define "content"}}
+{{with .Data}}
+<h1 class="sr-only">Activité</h1>
+<section class="card metrique" data-metriques aria-label="Charge du serveur, actualisée toutes les 5 secondes">
+  <ul class="metrique-legende">
+    <li><span class="repere serie-cpu"></span>Processeur <strong data-val="cpu">…</strong></li>
+    <li><span class="repere serie-mem"></span>Mémoire <strong data-val="mem">…</strong></li>
+    <li><span class="repere serie-net"></span>Téléchargement <strong data-val="rx">…</strong></li>
+    <li><span class="repere serie-net pointille"></span>Envoi <strong data-val="tx">…</strong></li>
+  </ul>
+  <div class="metrique-corps">
+    <div class="metrique-echelle" aria-hidden="true"><span>100 %</span><span>50 %</span><span>0 %</span></div>
+    <div class="metrique-zone" data-zone>
+      <svg class="metrique-trace" viewBox="0 0 120 40" preserveAspectRatio="none" role="img" aria-label="Processeur, mémoire et réseau sur 5 minutes"><line class="trace-grille" x1="0" x2="120" y1="0" y2="0"/><line class="trace-grille" x1="0" x2="120" y1="20" y2="20"/><line class="trace-grille" x1="0" x2="120" y1="40" y2="40"/><path class="trace-ligne serie-cpu" data-ligne="cpu" d=""/><path class="trace-ligne serie-mem" data-ligne="mem" d=""/><path class="trace-ligne serie-net" data-ligne="rx" d=""/><path class="trace-ligne serie-net pointille" data-ligne="tx" d=""/><line class="trace-curseur" data-curseur x1="0" x2="0" y1="0" y2="40" hidden/></svg>
+      <span class="metrique-point serie-cpu" data-point="cpu" hidden></span><span class="metrique-point serie-mem" data-point="mem" hidden></span><span class="metrique-point serie-net" data-point="rx" hidden></span><span class="metrique-point serie-net" data-point="tx" hidden></span>
+      <div class="metrique-bulle" data-info role="status" hidden></div>
+    </div>
+    <div class="metrique-echelle serie-net" aria-hidden="true"><span data-pic>…</span><span data-pic-moitie>…</span><span>0</span></div>
+    <div class="metrique-temps" aria-hidden="true"><span>−5 min</span><span>maintenant</span></div>
+  </div>
+</section>
+{{/* data-partiel : un clic sur un onglet ne recharge que ce bloc, les graphiques de charge au-dessus restent en place */}}
+<div id="activite" class="pile" data-partiel>
+<nav class="tabs defile-x" aria-label="Sections">
+  <a href="/activite"{{if eq .Tab "file"}} aria-current="page"{{end}}>File d'attente{{template "n" .QueueN}}</a>
+  <a href="/activite?onglet=historique"{{if eq .Tab "historique"}} aria-current="page"{{end}}>Historique{{template "n" .HistoryN}}</a>
+  <a href="/activite?onglet=blocklist"{{if eq .Tab "blocklist"}} aria-current="page"{{end}}>Liste de blocage{{template "n" .BlockN}}</a>
+  <a href="/activite?onglet=manquants"{{if eq .Tab "manquants"}} aria-current="page"{{end}}>Manquants{{template "n" .MissingN}}</a>
+</nav>
+
+{{if eq .Tab "file"}}
+<div class="barre-file">
+<form method="get" action="/activite" role="search">{{if .Filter}}<input type="hidden" name="etat" value="{{.Filter}}">{{end}}<input type="search" name="q" value="{{.Q}}" placeholder="Rechercher…" aria-label="Rechercher dans la file par titre" data-auto-saisie autocomplete="off"></form>
+<details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span>Filtrer{{range .Chips}}{{if and .Active (ne .Label "Tout")}}<span class="libelle-large"> : {{.Label}}</span>{{end}}{{end}}</span></summary>
+  <nav class="menu-tri-liste" aria-label="Filtrer la file">{{range .Chips}}<a href="{{.URL}}"{{if .Active}} class="actif" aria-current="true"{{end}}>{{.Label}}{{template "n" .N}}</a>{{end}}</nav></details>
+<details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span>Trier<span class="libelle-large"> : {{.SortLabel}}</span></span></summary>
+  <nav class="menu-tri-liste" aria-label="Trier la file d'attente">{{range .Sorts}}<a class="{{if .Dir}}actif{{end}}" href="{{.URL}}" title="Trier par {{.Label}}{{if eq .Dir "asc"}} (croissant){{else if eq .Dir "desc"}} (décroissant){{end}}">{{.Label}}{{if eq .Dir "asc"}}{{icon "tri-haut"}}{{else if eq .Dir "desc"}}{{icon "tri-bas"}}{{end}}</a>{{end}}</nav></details>
+{{if .FailedN}}<form method="post" action="/activite/relancer-tout" class="inline" data-confirme="Relancer les {{.FailedN}} téléchargements en échec ? Ils sont retirés de la liste de blocage puis recherchés de nouveau, un par un."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s" title="Retirer de la liste de blocage et relancer la recherche">{{icon "restaurer"}}Relancer les échecs ({{.FailedN}})</button></form>{{end}}
+{{if .FailedN}}<form method="post" action="/activite/supprimer-echecs" class="inline" data-confirme="Supprimer les échecs ? Ils quittent la file et l'historique ; la liste de blocage est gardée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s texte-danger">{{icon "corbeille"}}Supprimer les échecs</button></form>{{end}}
+</div>
+<div class="card table-wrap"><table class="stack file-attente" data-seule>
+  <thead><tr><th width="34%">Média</th><th width="13%">Source</th><th width="11%">Qualité</th><th width="12%">État</th><th width="13%">Progression</th><th class="cache-etroit">Taille</th><th class="cache-etroit">Depuis</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>
+  {{range .Queue}}
+  <tr>
+    <td class="cellule-media"><div class="file-media">{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
+      <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">{{.Scope}}</span>{{end}}</div>
+      <span class="mono tronque muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span></div></div></td>
+    <td class="cellule-source muted"><span class="tronque" data-bulle-rogne title="{{.Indexer}}">{{.Indexer}}</span></td>
+    <td class="cellule-qualite">{{if .Quality}}<span class="badge">{{.Quality}}</span>{{end}}</td>
+    <td class="nowrap cellule-etat"><span class="badge {{.Class}}" title="{{.Detail}}">{{if .Icon}}{{icon .Icon}}{{end}}{{maj .StateLabel}}</span></td>
+    <td class="cellule-progres">{{if .HasPct}}<span class="avance"><progress max="100" value="{{.Pct}}" aria-label="Avancement" title="{{.Pct}} % de {{.Size}}"></progress></span>{{end}}</td>
+    <td class="nowrap cache-etroit">{{.Size}}</td><td class="nowrap muted cache-etroit" title="{{.When}}">{{.Ago}}</td>
+    <td class="col-actions">{{if .Actionable}}<div class="actions-ligne">
+      {{if .HasPct}}<form method="post" action="/activite/pause" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">{{if .Paused}}<button type="submit" name="action" value="reprendre" class="btn-icone btn-discret" title="Reprendre" aria-label="Reprendre le téléchargement">{{icon "play"}}</button>{{else}}<button type="submit" name="action" value="pause" class="btn-icone btn-discret" title="Pause" aria-label="Mettre en pause le téléchargement">{{icon "pause"}}</button>{{end}}</form>{{end}}
+      {{if or (eq .State "failed") (eq .State "quarantine")}}<a class="btn btn-icone btn-secondaire" href="/activite/resoudre?id={{.ID}}" data-fenetre data-titre="Résoudre" title="Résoudre" aria-label="Résoudre le blocage">{{icon "reglages"}}</a>{{end}}
+      <form method="post" action="/activite/retirer" class="inline" data-confirme="Retirer ce téléchargement ? Le suivi et le torrent sont retirés ; les fichiers déjà importés ne sont jamais supprimés."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer le téléchargement">{{icon "corbeille"}}</button></form>
+    </div>{{end}}</td>
+  </tr>
+  {{else}}<tr><td colspan="8">{{if or .Q .Filter}}Aucun téléchargement ne correspond à ce filtre.{{else}}Aucun téléchargement en cours.{{end}}</td></tr>{{end}}
+  </tbody></table></div>
+
+{{else if eq .Tab "historique"}}
+<form method="get" action="/activite" class="ligne-serree"><input type="hidden" name="onglet" value="historique">
+  <label class="ligne-serree"><span class="sr-only">Événement</span><select class="select-s" name="evenement" data-auto-envoi autocomplete="off"><option value="">Tous les événements</option>{{range .Events}}<option value="{{.Key}}"{{if eq .Key $.Data.Event}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+</form>
+<div class="card table-wrap"><table class="stack avec-affiche" data-seule>
+  <thead><tr><th>Média</th><th>Événement</th><th>Release</th><th>Détail</th><th>Quand</th></tr></thead>
+  <tbody>{{range .History}}<tr><td class="cellule-media">{{if .Media}}{{mediacell .MediaID .Media .Poster ""}}{{else}}<span class="muted">mediahub</span>{{end}}</td><td><span class="badge {{.Class}}">{{icon .Icon}}{{.Event}}</span>{{if gt .Times 1}} <span class="muted">{{.Times}} fois</span>{{end}}</td><td class="cellule-nom"><span class="mono tronque" title="{{.Title}}">{{.Title}}</span></td><td class="cellule-detail muted"><span class="tronque" title="{{maj .Detail}}">{{maj .Detail}}</span></td><td class="nowrap muted" title="{{.When}}">{{.Ago}}</td></tr>{{else}}<tr><td colspan="5">Historique vide.</td></tr>{{end}}</tbody>
+</table></div>
+
+{{else if eq .Tab "blocklist"}}
+<div class="card table-wrap"><table class="stack avec-affiche" data-seule>
+  <thead><tr><th>Média</th><th>Release</th><th>Raison</th><th>Quand</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{{range .Blocklist}}<tr><td class="cellule-media">{{if .Media}}{{mediacell .MediaID .Media .Poster ""}}{{else}}<span class="muted">média supprimé</span>{{end}}</td><td class="cellule-nom"><span class="mono tronque" title="{{.Title}}">{{.Title}}</span><span class="detail muted">{{.Indexer}}</span></td><td class="muted">{{.Reason}}</td><td class="nowrap muted" title="{{.When}}">{{.Ago}}</td>
+    <td class="col-actions"><form method="post" action="/blocklist/supprimer" class="inline" data-confirme="Débloquer cette release ? Elle pourra de nouveau être téléchargée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-icone btn-discret" title="Débloquer" aria-label="Débloquer">{{icon "restaurer"}}</button></form></td></tr>
+  {{else}}<tr><td colspan="5">Aucune release bloquée.</td></tr>{{end}}</tbody>
+</table></div>
+
+{{else}}
+<div class="entete"><p class="muted">{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis).{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
+<form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "recherche"}}Rechercher les manquants</button></form></div>
+<div class="card table-wrap"><table class="stack avec-affiche" data-seule>
+  <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th></tr></thead>
+  <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}{{if .Queued}} <span class="badge info">{{icon "telechargement"}}En file</span>{{end}}</td><td class="nowrap muted">{{.Air}}</td></tr>{{else}}<tr><td colspan="3">Rien ne manque.</td></tr>{{end}}</tbody>
+</table></div>
+{{end}}
+{{if gt .Pages 1}}<nav class="pager" aria-label="Pagination">
+  {{if .Prev}}<a class="btn btn-secondaire" href="{{.Prev}}" rel="prev">{{icon "retour"}}Précédent</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">{{icon "retour"}}Précédent</span>{{end}}
+  <span class="muted">Page {{.Page}} / {{.Pages}}</span>
+  {{if .Next}}<a class="btn btn-secondaire" href="{{.Next}}" rel="next">Suivant{{icon "deplier"}}</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">Suivant{{icon "deplier"}}</span>{{end}}
+</nav>{{end}}
+</div>
+{{end}}
+{{end}}

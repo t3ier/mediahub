@@ -1,0 +1,531 @@
+package web
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"mediahub/internal/addmedia"
+	"mediahub/internal/fr"
+	"net/http"
+	"net/url"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"mediahub/internal/grab"
+	"mediahub/internal/store"
+)
+
+const pageSize = 50
+
+type mediaRow struct {
+	ID          int64
+	Title, Kind string
+	Status      string
+	Year        sql.NullInt64
+	Monitored   bool
+	Profile     string
+	Root        string // dossier racine seul (sans le dossier du média)
+	Have, Total int
+	Size        string
+	Poster      string
+	Added       string
+	Queued      bool   // un téléchargement est en file
+	Sub         string // ligne sous le titre : la valeur sur laquelle on trie
+}
+
+// sortValue : ce que la grille écrit sous le titre, pour que le tri choisi se lise.
+func sortValue(m mediaRow, tri string) string {
+	switch tri {
+	case "profil":
+		return m.Profile
+	case "dossier":
+		return m.Root
+	case "taille":
+		return m.Size
+	case "ajout":
+		return m.Added
+	case "fichiers":
+		return fmt.Sprintf("%d / %d", m.Have, m.Total)
+	}
+	if m.Year.Valid {
+		return strconv.FormatInt(m.Year.Int64, 10)
+	}
+	return ""
+}
+
+// colHead : en-tête de colonne triable (clic = tri, second clic = sens inverse).
+type colHead struct {
+	Label, URL, Dir string // Dir : "asc", "desc" ou "" si la colonne n'est pas le tri courant
+}
+
+type libraryData struct {
+	Kind, Q                string
+	Monitor, Sort          string
+	Dir                    string
+	Cols                   []colHead
+	Rows                   []mediaRow
+	Count                  int
+	NSeries, NMovies, NAll int // compteurs des onglets, filtres en cours appliqués
+	Page, Pages            int
+	Prev, Next             string
+	Self                   string // adresse de la page courante (retour après une action sur la sélection)
+	Per                    string // éléments par page : 50 (défaut), 100, 200, 500 ou « tout »
+	PerChoices             []string
+	Filters                []filterChoice
+}
+
+// filterChoice : un choix du bouton « Filtrer ».
+type filterChoice struct {
+	Label, Value, URL string
+	Count             int
+	On                bool
+}
+
+// Actif : le type choisi, affiché sur le bouton (vide : tout).
+func (d libraryData) Actif() string {
+	for _, c := range d.Filters {
+		if c.On && c.Value != "all" {
+			return c.Label
+		}
+	}
+	return ""
+}
+
+type epRow struct {
+	Season    int
+	Number    int
+	Title     string
+	AirDate   string
+	Monitored bool
+	HasFile   bool
+	Quality   string
+	Score     int
+	Queued    bool // un téléchargement est en file
+}
+
+type seasonRow struct {
+	Number      int
+	Have, Total int
+	Mon         int // épisodes suivis
+}
+
+type fileRow struct {
+	Name, Path, Quality, Group, Size, Added string
+	Voices, Subs                            []langue
+	Tech                                    []string
+	Score                                   int
+}
+
+type mediaData struct {
+	Fanart      string // grande image en tête de fiche ; vide : affiche et titre
+	M           mediaRow
+	Path        string
+	Overview    string
+	Tmdb        sql.NullInt64
+	Tvdb        sql.NullInt64
+	Imdb        string
+	Seasons     []seasonRow
+	Files       []fileRow
+	Profiles    []addmedia.Profile
+	ProfileID   int
+	CanSearch   bool
+	CanDelete   bool // la suppression peut aussi effacer le dossier du disque
+	FirstSeason int
+	Live        *liveDL
+}
+
+func humanSize(n int64) string {
+	const u = 1024.0
+	f := float64(n)
+	switch {
+	case f >= u*u*u*u:
+		return virgule(fmt.Sprintf("%.2f To", f/(u*u*u*u)))
+	case f >= u*u*u:
+		return virgule(fmt.Sprintf("%.1f Go", f/(u*u*u)))
+	case f >= u*u:
+		return fmt.Sprintf("%.0f Mo", f/(u*u))
+	}
+	return fmt.Sprintf("%d o", n)
+}
+
+// virgule : séparateur décimal français.
+func virgule(s string) string { return strings.Replace(s, ".", ",", 1) }
+
+var statuts = map[string]string{"released": "Sorti", "continuing": "En cours de diffusion", "ended": "Terminée", "announced": "Annoncé", "inCinemas": "En salles", "upcoming": "À venir", "deleted": "Retiré de TMDB", "tba": "Date inconnue"}
+
+var langues = strings.NewReplacer("French", "Français", "English", "Anglais", "Japanese", "Japonais", "German", "Allemand", "Spanish", "Espagnol", "Italian", "Italien", "Korean", "Coréen", "Chinese", "Chinois", "Portuguese", "Portugais", "Russian", "Russe", "Unknown", "Inconnue")
+
+func statut(s string) string {
+	if v, ok := statuts[s]; ok {
+		return v
+	}
+	return s
+}
+
+// langue : un nom, et le drapeau qui le représente (vide : la langue est écrite).
+type langue struct{ Nom, Drapeau string }
+
+var codesDrapeaux = map[string]string{"Français": "fr", "Anglais": "gb", "Japonais": "jp", "Allemand": "de", "Espagnol": "es", "Italien": "it",
+	"Portugais": "pt", "Coréen": "kr", "Chinois": "cn", "Russe": "ru", "Néerlandais": "nl", "Polonais": "pl", "Suédois": "se", "Norvégien": "no",
+	"Danois": "dk", "Finnois": "fi", "Turc": "tr", "Thaï": "th", "Hongrois": "hu", "Roumain": "ro", "Ukrainien": "ua", "Grec": "gr", "Tchèque": "cz"}
+
+func drapeaux(noms []string) (out []langue) {
+	for _, n := range noms {
+		out = append(out, langue{n, codesDrapeaux[n]})
+	}
+	return out
+}
+
+// describe range les caractéristiques d'un fichier en pastilles : voix et sous-titres lus par MediaInfo (à défaut,
+// langues annoncées par la release et indications de son nom), puis résolution et codecs.
+func (f *fileRow) describe(info, languages string) {
+	var m map[string]any
+	_ = json.Unmarshal([]byte(info), &m)
+	str := func(k string) string { v, _ := m[k].(string); return v }
+	voix := grab.TrackLanguages(str("audioLanguages"))
+	if len(voix) == 0 {
+		voix = liste(langues.Replace(languages))
+	}
+	f.Voices, f.Subs = drapeaux(voix), drapeaux(liste(grab.SubtitleLabel(f.Name, str("subtitles"))))
+	for _, k := range []string{"resolution", "videoCodec", "audioCodec"} {
+		if v := str(k); v != "" {
+			f.Tech = append(f.Tech, v)
+		}
+	}
+}
+
+// liste découpe « a, b » (ou un tableau JSON de langues) en éléments ; vide pour un texte vide.
+func liste(s string) (out []string) {
+	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '[' || r == ']' || r == '"' }) {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (s *Server) fail(w http.ResponseWriter, err error) {
+	s.Log.Error("base de données", "err", err)
+	http.Error(w, "erreur interne", http.StatusInternalServerError)
+}
+
+func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	kind := r.URL.Query().Get("type")
+	if kind != "movie" && kind != "series" {
+		kind = "all"
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	qs := r.URL.Query()
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	d := libraryData{Kind: kind, Q: q, Monitor: qs.Get("suivi"), Sort: qs.Get("tri")}
+	where, args := "1=1", []any{}
+	switch d.Monitor {
+	case "oui":
+		where += " AND m.monitored=1"
+	case "non":
+		where += " AND m.monitored=0"
+	}
+	// tri par clic sur l'en-tête d'une colonne : liste blanche de colonnes, sens validé
+	sortCols := []struct{ Key, Label, SQL, First string }{
+		{"titre", "Titre", "m.sort_title", "asc"}, {"annee", "Année", "m.year", "desc"}, {"profil", "Profil", "COALESCE(p.name,'')", "asc"},
+		{"dossier", "Dossier", "COALESCE(NULLIF(m.root_folder,''), m.path)", "asc"},
+		{"fichiers", "Fichiers", "CASE WHEN m.kind='movie' THEN (SELECT COUNT(*) FROM media_file f WHERE f.media_id=m.id) ELSE (SELECT COUNT(*) FROM media_file f WHERE f.media_id=m.id)*1.0/MAX(1,(SELECT COUNT(*) FROM episode e WHERE e.media_id=m.id AND e.season>0)) END", "desc"},
+		{"taille", "Taille", "m.size_on_disk", "desc"}, {"ajout", "Ajouté", "m.added_at", "desc"},
+	}
+	order := "m.sort_title ASC"
+	if d.Sort == "" {
+		d.Sort = "titre"
+	}
+	for _, c := range sortCols {
+		if c.Key != d.Sort {
+			continue
+		}
+		d.Dir = qs.Get("sens")
+		if d.Dir != "asc" && d.Dir != "desc" {
+			d.Dir = c.First
+		}
+		order = c.SQL + " " + strings.ToUpper(d.Dir) + ", m.sort_title ASC"
+	}
+	if d.Dir == "" {
+		d.Sort, d.Dir = "titre", "asc"
+	}
+	for _, c := range sortCols {
+		h := colHead{Label: c.Label}
+		next := c.First
+		if c.Key == d.Sort {
+			h.Dir = d.Dir
+			next = map[string]string{"asc": "desc", "desc": "asc"}[d.Dir]
+		}
+		h.URL = fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s", kind, url.QueryEscape(q), d.Monitor, c.Key, next, parParam(qs.Get("par")))
+		d.Cols = append(d.Cols, h)
+	}
+	if q != "" {
+		where += " AND instr(lower(m.title), lower(?)) > 0"
+		args = append(args, q)
+	}
+	// une seule lecture pour les trois compteurs des onglets (filtres en cours appliqués), puis le filtre de type
+	if err := s.Store.DB.QueryRow("SELECT COALESCE(SUM(m.kind='series'),0), COALESCE(SUM(m.kind='movie'),0) FROM media m WHERE "+where, args...).Scan(&d.NSeries, &d.NMovies); err != nil {
+		s.fail(w, err)
+		return
+	}
+	d.NAll = d.NSeries + d.NMovies
+	d.Count = d.NAll
+	if kind != "all" {
+		d.Count = map[string]int{"series": d.NSeries, "movie": d.NMovies}[kind]
+		where += " AND m.kind = ?"
+		args = append(args, kind)
+	}
+	// éléments par page : liste blanche ; « tout » affiche toute la bibliothèque sur une page
+	d.PerChoices = []string{"50", "100", "200", "500", "tout"}
+	per := pageSize
+	d.Per = strconv.Itoa(pageSize)
+	switch v := qs.Get("par"); v {
+	case "100", "200", "500":
+		per, _ = strconv.Atoi(v)
+		d.Per = v
+	case "tout":
+		per, d.Per = max(1, d.Count), v
+	}
+	d.Pages = max(1, (d.Count+per-1)/per)
+	page = min(page, d.Pages)
+	d.Page = page
+	rows, err := s.Store.DB.Query(`SELECT m.id, m.title, m.year, m.monitored, m.status, m.size_on_disk,
+		COALESCE(p.name,''),
+		CASE m.kind WHEN 'series' THEN (SELECT COUNT(*) FROM episode e WHERE e.media_id = m.id AND e.season > 0 AND e.monitored = 1 AND COALESCE(e.file_src_id,0) <> 0)
+			ELSE (SELECT COUNT(*) FROM media_file f WHERE f.media_id = m.id) END,
+		(SELECT COUNT(*) FROM episode e WHERE e.media_id = m.id AND e.season > 0 AND e.monitored = 1),
+		COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),''), m.kind, m.added_at, COALESCE(m.root_folder,''), COALESCE(m.path,'')
+		FROM media m LEFT JOIN quality_profile p ON p.src_id = m.quality_profile_id AND p.app = CASE m.kind WHEN 'series' THEN 'sonarr' ELSE 'radarr' END
+		WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, append(args, per, (page-1)*per)...)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m mediaRow
+		var size int64
+		var rootFolder, mpath string
+		if err := rows.Scan(&m.ID, &m.Title, &m.Year, &m.Monitored, &m.Status, &size, &m.Profile, &m.Have, &m.Total, &m.Poster, &m.Kind, &m.Added, &rootFolder, &mpath); err != nil {
+			s.fail(w, err)
+			return
+		}
+		if m.Size = "—"; size > 0 {
+			m.Size = humanSize(size)
+		}
+		m.Root = strings.TrimRight(strings.ReplaceAll(rootFolder, "\\", "/"), "/")
+		if m.Root == "" && mpath != "" { // média sans racine enregistrée : le parent de son dossier
+			m.Root = path.Dir(strings.TrimRight(strings.ReplaceAll(mpath, "\\", "/"), "/"))
+		}
+		if len(m.Added) >= 10 {
+			m.Added = fr.ISODate(m.Added[:10])
+		}
+		if m.Kind == "movie" {
+			m.Total = 1
+		}
+		m.Sub = sortValue(m, d.Sort)
+		d.Rows = append(d.Rows, m)
+	}
+	rows.Close()
+	queued := s.inQueue()
+	for i := range d.Rows {
+		d.Rows[i].Queued = queued[d.Rows[i].ID]
+	}
+	link := func(p int) string {
+		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s&page=%d", kind, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir, parParam(d.Per), p)
+	}
+	d.Self = link(page)
+	filtre := func(k string) string {
+		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s", k, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir, parParam(d.Per))
+	}
+	for _, c := range []filterChoice{{Label: "Tout", Value: "all", Count: d.NAll}, {Label: "Films", Value: "movie", Count: d.NMovies}, {Label: "Séries", Value: "series", Count: d.NSeries}} {
+		c.On, c.URL = kind == c.Value, filtre(c.Value)
+		d.Filters = append(d.Filters, c)
+	}
+	if page > 1 {
+		d.Prev = link(page - 1)
+	}
+	if page < d.Pages {
+		d.Next = link(page + 1)
+	}
+	s.render(w, "library", http.StatusOK, view{Title: "Médias", Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Data: d})
+}
+
+// parParam : valeur validée du paramètre « par » pour les liens (vide : 50 par page, la valeur par défaut).
+func parParam(v string) string {
+	switch v {
+	case "100", "200", "500", "tout":
+		return v
+	}
+	return ""
+}
+
+func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	var d mediaData
+	var size int64
+	err = s.Store.DB.QueryRow(`SELECT m.id, m.kind, m.title, m.year, m.monitored, m.status, m.size_on_disk, m.path, m.overview,
+		m.tmdb_id, m.tvdb_id, COALESCE(m.imdb_id,''), COALESCE(p.name,''),
+		COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'')
+		,`+fanartSQL+`
+		FROM media m LEFT JOIN quality_profile p ON p.src_id = m.quality_profile_id AND p.app = CASE m.kind WHEN 'series' THEN 'sonarr' ELSE 'radarr' END WHERE m.id = ?`, id).
+		Scan(&d.M.ID, &d.M.Kind, &d.M.Title, &d.M.Year, &d.M.Monitored, &d.M.Status, &size, &d.Path, &d.Overview,
+			&d.Tmdb, &d.Tvdb, &d.Imdb, &d.M.Profile, &d.M.Poster, &d.Fanart)
+	if err == sql.ErrNoRows {
+		s.notFound(w, r, sess)
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if d.M.Size = "—"; size > 0 {
+		d.M.Size = humanSize(size)
+	}
+
+	if d.M.Kind == "movie" {
+		frows, err := s.Store.DB.Query(`SELECT relative_path, size, quality, release_group, languages, custom_format_score, added_at, media_info
+			FROM media_file WHERE media_id = ? ORDER BY relative_path`, id)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		defer frows.Close()
+		for frows.Next() {
+			var sz int64
+			var f fileRow
+			var info string
+			var languages string
+			if err := frows.Scan(&f.Path, &sz, &f.Quality, &f.Group, &languages, &f.Score, &f.Added, &info); err != nil {
+				s.fail(w, err)
+				return
+			}
+			f.Size, f.Name = humanSize(sz), path.Base(f.Path)
+			f.describe(info, languages)
+			if len(f.Added) >= 10 {
+				f.Added = fr.ISODate(f.Added[:10])
+			}
+			d.Files = append(d.Files, f)
+		}
+	} else {
+		// seuls les totaux de chaque saison sont calculés ici ; les épisodes d'une saison ne sont lus (et envoyés)
+		// que lorsqu'elle est dépliée : voir mediaSeason.
+		srows, err := s.Store.DB.Query(`SELECT e.season, COUNT(*), COALESCE(SUM(e.monitored = 1), 0),
+			COALESCE(SUM(EXISTS(SELECT 1 FROM media_file f WHERE f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0)), 0)
+			FROM episode e WHERE e.media_id = ? GROUP BY e.season ORDER BY e.season DESC`, id)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		defer srows.Close()
+		for srows.Next() {
+			var sr seasonRow
+			if err := srows.Scan(&sr.Number, &sr.Total, &sr.Mon, &sr.Have); err != nil {
+				s.fail(w, err)
+				return
+			}
+			d.Seasons = append(d.Seasons, sr)
+		}
+	}
+	if len(d.Seasons) > 0 {
+		d.FirstSeason = d.Seasons[0].Number
+	}
+	d.Profiles = addmedia.Profiles(s.Store.DB, d.M.Kind)
+	_ = s.Store.DB.QueryRow(`SELECT COALESCE(quality_profile_id,0) FROM media WHERE id=?`, id).Scan(&d.ProfileID)
+	d.CanSearch = s.Search != nil
+	d.Live = summarize(s.liveQueue(r.Context(), id))
+	d.Overview = s.overviewFR(r.Context(), id, d.M.Kind, int(d.Tmdb.Int64), int(d.Tvdb.Int64), d.Overview)
+	d.CanDelete = s.canDelete()
+	s.render(w, "media", http.StatusOK, view{Title: d.M.Title, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+// overviewFR renvoie le résumé en français (TMDB) quand il existe, sinon le résumé déjà connu (anglais pour un média
+// importé de Sonarr ou Radarr). Le résultat est gardé en base : TMDB n'est interrogé qu'à la première visite, puis
+// une fois par mois tant qu'aucun résumé français n'existe.
+func (s *Server) overviewFR(ctx context.Context, id int64, kind string, tmdbID, tvdbID int, fallback string) string {
+	var txt, at string
+	if s.Store.DB.QueryRow(`SELECT overview_fr, overview_fr_at FROM media WHERE id=?`, id).Scan(&txt, &at) != nil {
+		return fallback
+	}
+	if txt != "" {
+		return txt
+	}
+	if t, err := time.Parse(time.RFC3339, at); err == nil && time.Since(t) < 30*24*time.Hour {
+		return fallback
+	}
+	c := s.tmdbClient()
+	if c == nil || (tmdbID <= 0 && tvdbID <= 0) {
+		return fallback
+	}
+	// La page ne attend pas TMDB : le résumé est cherché en arrière-plan (une fois par mois au plus tant qu'il manque)
+	// et s'affichera à la visite suivante. La date est posée tout de suite pour qu'une seule recherche parte.
+	_, _ = s.Store.DB.Exec(`UPDATE media SET overview_fr_at=? WHERE id=?`, time.Now().UTC().Format(time.RFC3339), id)
+	go func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		got, err := c.OverviewFR(cctx, kind, tmdbID, tvdbID)
+		if err != nil {
+			s.Log.Debug("résumé français indisponible", "id", id, "err", err)
+			return
+		}
+		_, _ = s.Store.DB.Exec(`UPDATE media SET overview_fr=? WHERE id=?`, got, id)
+	}()
+	return fallback
+}
+
+// seasonData : les épisodes d'une saison, chargés quand elle est dépliée.
+type seasonData struct {
+	MediaID   int64
+	Title     string
+	CanSearch bool
+	Episodes  []epRow
+}
+
+// mediaSeason rend le tableau des épisodes d'une saison (fragment inséré dans la fiche à l'ouverture de la saison).
+func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, err1 := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	n, err2 := strconv.Atoi(r.PathValue("n"))
+	if err1 != nil || err2 != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	d := seasonData{MediaID: id, CanSearch: s.Search != nil}
+	if s.Store.DB.QueryRow(`SELECT title FROM media WHERE id = ? AND kind = 'series'`, id).Scan(&d.Title) != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	rows, err := s.Store.DB.Query(`SELECT e.number, e.title, e.air_date, e.monitored, COALESCE(f.quality,''), COALESCE(f.custom_format_score,0), f.id IS NOT NULL
+		FROM episode e LEFT JOIN media_file f ON f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0
+		WHERE e.media_id = ? AND e.season = ? ORDER BY e.number`, id, n)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		e := epRow{Season: n}
+		if err := rows.Scan(&e.Number, &e.Title, &e.AirDate, &e.Monitored, &e.Quality, &e.Score, &e.HasFile); err != nil {
+			s.fail(w, err)
+			return
+		}
+		e.AirDate = fr.ISODate(e.AirDate)
+		d.Episodes = append(d.Episodes, e)
+	}
+	rows.Close() // la base n'a qu'une connexion
+	file := s.queued()
+	for i := range d.Episodes {
+		e := &d.Episodes[i]
+		e.Queued = file[fmt.Sprintf("%d:%d", id, n)] || file[fmt.Sprintf("%d:%d:%d", id, n, e.Number)]
+	}
+	s.render(w, "saison", http.StatusOK, view{Title: d.Title + ", saison " + strconv.Itoa(n), Fragment: frag(r), User: sess.UserName, CSRF: sess.CSRF, Crumbs: mediaCrumbs(id, d.Title, "Saison "+strconv.Itoa(n)), Data: d})
+}

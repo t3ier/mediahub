@@ -1,0 +1,245 @@
+// Package match rattache une release (titre analysé) à une série ou un film de la bibliothèque,
+// comme ParsingService de Sonarr 4.0.20.3014 et Radarr 6.4.4.10685.
+//
+// Limites connues : les correspondances de scène (xem/tvdb) que Sonarr télécharge n'existent pas ici ;
+// seuls les titres alternatifs des séries de la bibliothèque sont connus (champ alternateTitles de l'API).
+// Les chiffres romains/arabes de Radarr et les traductions TMDB ne sont pas gérés.
+package match
+
+import (
+	"encoding/json"
+	"strings"
+
+	"mediahub/internal/parser"
+)
+
+// Type indique comment le média a été trouvé.
+type Type string
+
+const (
+	ByTitle Type = "title"
+	ByAlias Type = "alias"
+	ByID    Type = "id"
+)
+
+// Series est une série de la bibliothèque.
+type Series struct {
+	ID        int // identifiant source (Sonarr)
+	Title     string
+	Clean     string
+	Year      int
+	TvdbID    int
+	Runtime   int
+	Alias     map[string]int // titre alternatif nettoyé → saison de scène (-1 : toutes)
+	Arcs      []Arc          // noms d'arcs qui désignent une saison
+	ProfileID int
+	Monitored bool
+	Anime     bool
+	OrigLang  int
+}
+
+// Movie est un film de la bibliothèque.
+type Movie struct {
+	ID            int
+	Title         string
+	Clean         string
+	CleanOriginal string
+	Year          int
+	SecondaryYear int
+	TmdbID        int
+	ImdbID        string
+	Runtime       int
+	AltClean      map[string]bool
+	ProfileID     int
+	Monitored     bool
+	OrigLang      int
+}
+
+// Library regroupe les séries et films rattachables.
+type Library struct {
+	Series []*Series
+	Movies []*Movie
+}
+
+type langField struct {
+	ID int `json:"id"`
+}
+
+// AddSeries ajoute une série à partir du JSON de l'API Sonarr.
+func (l *Library) AddSeries(raw []byte) error {
+	var in struct {
+		ID              int       `json:"id"`
+		Title           string    `json:"title"`
+		CleanTitle      string    `json:"cleanTitle"`
+		Year            int       `json:"year"`
+		TvdbID          int       `json:"tvdbId"`
+		Runtime         int       `json:"runtime"`
+		ProfileID       int       `json:"qualityProfileId"`
+		Monitored       bool      `json:"monitored"`
+		SeriesType      string    `json:"seriesType"`
+		OriginalLang    langField `json:"originalLanguage"`
+		AlternateTitles []struct {
+			Title       string `json:"title"`
+			SceneSeason *int   `json:"sceneSeasonNumber"`
+		} `json:"alternateTitles"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return err
+	}
+	s := &Series{ID: in.ID, Title: in.Title, Clean: in.CleanTitle, Year: in.Year, TvdbID: in.TvdbID, Runtime: in.Runtime,
+		ProfileID: in.ProfileID, Monitored: in.Monitored, Anime: in.SeriesType == "anime", OrigLang: in.OriginalLang.ID,
+		Alias: map[string]int{}}
+	for _, a := range in.AlternateTitles {
+		season := -1
+		if a.SceneSeason != nil {
+			season = *a.SceneSeason
+		}
+		s.Alias[parser.CleanSeriesTitle(a.Title)] = season
+		if phrase, ok := arcOf(in.Title, a.Title); ok && season > 0 {
+			s.Arcs = append(s.Arcs, Arc{phrase, season})
+		}
+	}
+	l.Series = append(l.Series, s)
+	return nil
+}
+
+// AddMovie ajoute un film à partir du JSON de l'API Radarr.
+func (l *Library) AddMovie(raw []byte) error {
+	var in struct {
+		ID              int       `json:"id"`
+		Title           string    `json:"title"`
+		CleanTitle      string    `json:"cleanTitle"`
+		OriginalTitle   string    `json:"originalTitle"`
+		Year            int       `json:"year"`
+		SecondaryYear   int       `json:"secondaryYear"`
+		TmdbID          int       `json:"tmdbId"`
+		ImdbID          string    `json:"imdbId"`
+		Runtime         int       `json:"runtime"`
+		ProfileID       int       `json:"qualityProfileId"`
+		Monitored       bool      `json:"monitored"`
+		OriginalLang    langField `json:"originalLanguage"`
+		AlternateTitles []struct {
+			Title string `json:"title"`
+		} `json:"alternateTitles"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return err
+	}
+	m := &Movie{ID: in.ID, Title: in.Title, Clean: in.CleanTitle, Year: in.Year, SecondaryYear: in.SecondaryYear,
+		TmdbID: in.TmdbID, ImdbID: in.ImdbID, Runtime: in.Runtime, ProfileID: in.ProfileID, Monitored: in.Monitored,
+		OrigLang: in.OriginalLang.ID, AltClean: map[string]bool{}}
+	if in.OriginalTitle != "" {
+		m.CleanOriginal = parser.CleanMovieTitle(in.OriginalTitle)
+	}
+	for _, a := range in.AlternateTitles {
+		m.AltClean[parser.CleanMovieTitle(a.Title)] = true
+	}
+	l.Movies = append(l.Movies, m)
+	return nil
+}
+
+// MatchSeries reproduit ParsingService.FindSeries (sans recherche, sans identifiants externes) :
+// alias de la bibliothèque, puis titre nettoyé, puis titre sans année + année. Un résultat ambigu vaut « inconnu ».
+func (l *Library) MatchSeries(seriesTitle string, titleWithoutYear string, year int) (*Series, Type) {
+	clean := parser.CleanSeriesTitle(seriesTitle)
+	if clean == "" {
+		return nil, ""
+	}
+	var byAlias []*Series
+	for _, s := range l.Series {
+		if _, ok := s.Alias[clean]; ok {
+			byAlias = append(byAlias, s)
+		}
+	}
+	if len(byAlias) == 1 {
+		return byAlias[0], ByAlias
+	}
+	if len(byAlias) > 1 {
+		return nil, ""
+	}
+	var byTitle []*Series
+	for _, s := range l.Series {
+		if s.Clean == strings.ToLower(clean) {
+			byTitle = append(byTitle, s)
+		}
+	}
+	if len(byTitle) == 1 {
+		return byTitle[0], ByTitle
+	}
+	if len(byTitle) > 1 {
+		return nil, ""
+	}
+	if year > 0 {
+		c := strings.ToLower(parser.CleanSeriesTitle(titleWithoutYear))
+		var found []*Series
+		for _, s := range l.Series {
+			if s.Clean == c && s.Year == year {
+				found = append(found, s)
+			}
+		}
+		if len(found) == 1 {
+			return found[0], ByTitle
+		}
+	}
+	return nil, ""
+}
+
+func yearOK(m *Movie, year int) bool {
+	return year <= 1800 || m.Year == year || m.SecondaryYear == year
+}
+
+// MatchMovie reproduit MovieService.FindByTitle : identifiants IMDb/TMDb si fournis, puis titres.
+func (l *Library) MatchMovie(titles []string, year int, imdbID string, tmdbID int) (*Movie, Type) {
+	if imdbID != "" && imdbID != "0" {
+		for _, m := range l.Movies {
+			if m.ImdbID == imdbID && yearOK(m, year) {
+				return m, ByID
+			}
+		}
+	}
+	if tmdbID > 0 {
+		for _, m := range l.Movies {
+			if m.TmdbID == tmdbID && yearOK(m, year) {
+				return m, ByID
+			}
+		}
+	}
+	clean := map[string]bool{}
+	for _, t := range titles {
+		clean[strings.ToLower(parser.CleanMovieTitle(t))] = true
+	}
+	pick := func(pred func(*Movie) bool) (*Movie, bool, bool) {
+		var found []*Movie
+		for _, m := range l.Movies {
+			if yearOK(m, year) && pred(m) {
+				found = append(found, m)
+			}
+		}
+		return func() *Movie {
+			if len(found) == 1 {
+				return found[0]
+			}
+			return nil
+		}(), len(found) > 0, len(found) == 1
+	}
+	if m, any, _ := pick(func(m *Movie) bool { return clean[m.Clean] || (m.CleanOriginal != "" && clean[m.CleanOriginal]) }); any {
+		if m == nil {
+			return nil, ""
+		}
+		return m, ByTitle
+	}
+	if m, any, _ := pick(func(m *Movie) bool {
+		for c := range clean {
+			if m.AltClean[c] {
+				return true
+			}
+		}
+		return false
+	}); any {
+		if m == nil {
+			return nil, ""
+		}
+		return m, ByAlias
+	}
+	return nil, ""
+}

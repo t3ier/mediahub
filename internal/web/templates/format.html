@@ -1,0 +1,24 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">{{.Name}} <span class="muted">({{.Label}})</span></h1>
+<form method="post" action="/reglages/formats/{{.App}}/{{.ID}}" class="pile" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nb" value="{{len .Specs}}">
+
+<section class="card etape" data-etape="Nom">
+ <div class="etape-tete"><div><h2>Nom</h2></div></div>
+ <div class="champ"><label>Nom <input name="nom" value="{{.Name}}" required autocomplete="off"></label></div>
+ <div class="champ"><label><input type="checkbox" name="renommage" value="1"{{if .IncludeRename}} checked{{end}}> Ajouter ce format au nom du fichier au renommage</label><p class="aide">Utile pour retrouver dans le nom du fichier une information comme la langue ou l'édition.</p></div>
+</section>
+
+<section class="card etape" data-etape="Conditions">
+ <div class="etape-tete"><div><h2>Conditions</h2><p class="muted">Toutes les obligatoires, et au moins une des autres.</p></div></div>
+ <div class="table-wrap"><table class="stack table-compacte"><thead><tr><th>Condition</th><th>Valeur recherchée</th><th>Inversée</th><th>Obligatoire</th><th>Retirer</th></tr></thead><tbody>
+{{range .Specs}}<tr><td>{{.Kind}}<span class="detail muted">{{.Name}}</span></td>
+<td class="cellule-pleine">{{if .Editable}}<input aria-label="Valeur : {{.Name}}" name="v_{{.Index}}" value="{{.Value}}" autocomplete="off">{{else}}<strong>{{.Value}}</strong>{{if .Only}} <span class="badge warn" title="Cette source n'existe que pour les {{.Only}} : la condition n'est jamais remplie pour l'autre type de média">{{maj .Only}} seulement</span>{{end}}{{end}}</td>
+<td data-libelle="Inversée"><input type="checkbox" aria-label="Inversée : {{.Name}}" name="n_{{.Index}}" value="1"{{if .Negate}} checked{{end}}></td><td data-libelle="Obligatoire"><input type="checkbox" aria-label="Obligatoire : {{.Name}}" name="r_{{.Index}}" value="1"{{if .Required}} checked{{end}}></td><td data-libelle="Retirer"><input type="checkbox" aria-label="Retirer : {{.Name}}" name="d_{{.Index}}" value="1"></td></tr>{{else}}<tr><td colspan="5">Aucune condition.</td></tr>{{end}}
+ </tbody></table></div>
+ <p class="aide"><strong>Inversée</strong> : la condition est remplie quand la valeur est absente du titre. <strong>Obligatoire</strong> : la release ne correspond pas au format si cette condition n'est pas remplie. <strong>Retirer</strong> : supprime la condition à l'enregistrement.</p>
+ <div class="champ"><label>Ajouter une condition (expression régulière sur le titre) <input name="nouvelle" autocomplete="off" placeholder="Exemple : \bMULTi\b"></label><p class="aide">Laisse vide pour ne rien ajouter. Une expression régulière décrit un motif de texte ; <code>\bMULTi\b</code> repère le mot MULTi.</p></div>
+</section>
+
+<div class="barre-envoi"><a class="btn btn-discret" href="/reglages/formats" data-ferme>Annuler</a><button type="submit">{{icon "valide"}}Enregistrer le format</button></div>
+</form>
+{{end}}{{end}}

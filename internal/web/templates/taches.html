@@ -1,0 +1,24 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Tâches planifiées</h1>
+<div class="card table-wrap"><table class="stack table-statut"><thead><tr><th>Tâche</th><th>État</th><th class="cache-etroit">Fréquence</th><th>Dernier passage</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+{{range .Tasks}}<tr><td><strong>{{.Label}}</strong></td>
+<td class="nowrap">{{if and .Enabled (not .Locked)}}<span class="badge ok">{{icon "ok"}}Active</span>{{else}}<span class="badge">Désactivée</span>{{end}}</td>
+<td class="muted cache-etroit">{{.Every}}</td><td class="cellule-pleine" data-libelle="Passage">{{if .Ran}}<span class="badge {{if .OK}}ok{{else}}err{{end}}">{{if .OK}}{{icon "ok"}}{{else}}{{icon "erreur"}}{{end}}{{.Last}}</span>{{if .Detail}} <span class="muted coupe">{{maj .Detail}}</span>{{end}}{{else}}<span class="muted">jamais</span>{{end}}</td>
+<td class="col-actions"><div class="actions-ligne">
+ {{if not .Locked}}<button type="button" class="btn-icone btn-discret" data-ouvre="tache-{{.Key}}" title="Modifier" aria-label="Modifier {{.Label}}">{{icon "crayon"}}</button>{{end}}
+ <form method="post" action="/systeme/tache" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="tache" value="{{.Key}}"><button class="btn-icone btn-discret" title="Lancer maintenant" aria-label="Lancer {{.Label}} maintenant">{{icon "play"}}</button></form>
+</div></td></tr>{{end}}</tbody></table></div>
+{{range .Tasks}}{{if not .Locked}}
+<dialog id="tache-{{.Key}}" class="fenetre fenetre-petite" aria-labelledby="tache-{{.Key}}-t">
+<form method="post" action="/reglages/taches"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="tache" value="{{.Key}}">
+  <div class="fenetre-tete"><span class="puce accent">{{icon "horloge"}}</span><div><h2 id="tache-{{.Key}}-t">{{.Label}}</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps">
+    <div class="champ"><label><input type="checkbox" name="active" value="1"{{if .Enabled}} checked{{end}}> Lancer cette tâche automatiquement</label></div>
+    {{if eq .Unit "heure"}}<div class="champ"><label>Heure de lancement (0 à 23) <input type="number" name="valeur" value="{{.Value}}" min="0" max="23" required autocomplete="off"></label><p class="aide">Une fois par jour, à cette heure (heure du serveur).</p></div>
+    {{else}}<div class="champ"><label>Toutes les (minutes) <input type="number" name="valeur" value="{{.Value}}" min="1" max="1440" required autocomplete="off"></label><p class="aide">De 1 à 1440 minutes (24 heures).{{if eq .Key "feeds"}} Pas moins de 5 minutes pour les flux, par égard pour les indexeurs.{{end}}</p></div>{{end}}
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+</dialog>
+{{end}}{{end}}
+{{end}}{{end}}

@@ -1,0 +1,37 @@
+{{define "content"}}
+<h1 class="sr-only">Notifications Discord</h1>
+{{if not .Data.Configured}}<div class="card"><p class="warn">Discord n'est pas configuré : aucun message n'est envoyé. Ajoute l'adresse du webhook dans la configuration du serveur.</p></div>{{end}}
+
+<div class="grille grille-2">
+  <div class="card tuile tuile-ligne"><span class="tuile-corps"><span class="tuile-tete">{{icon "horloge"}}<strong>Heures calmes</strong></span><span class="muted">{{if .Data.Prefs.Quiet.Enabled}}De {{.Data.Prefs.Quiet.From}} h à {{.Data.Prefs.Quiet.To}} h{{else}}Désactivées{{end}}</span></span><button type="button" class="btn-secondaire btn-s" data-ouvre="notif-calmes">{{icon "crayon"}}Modifier</button></div>
+</div>
+
+<dialog id="notif-calmes" class="fenetre" aria-labelledby="notif-calmes-t">
+<form method="post" action="/notifications/general" class="etape"><input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="fenetre-tete"><div><h2 id="notif-calmes-t">Heures calmes</h2><p class="muted">Pour ne pas être dérangé la nuit.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps etape">
+    <div class="champ"><label><input type="checkbox" name="quiet" value="1"{{if .Data.Prefs.Quiet.Enabled}} checked{{end}}> Ne pas envoyer de messages pendant une plage horaire</label></div>
+    <div class="grille-champs">
+      <div class="champ"><label>De (heure) <input type="number" name="quiet_from" min="0" max="23" value="{{.Data.Prefs.Quiet.From}}" autocomplete="off"></label></div>
+      <div class="champ"><label>À (heure) <input type="number" name="quiet_to" min="0" max="23" value="{{.Data.Prefs.Quiet.To}}" autocomplete="off"></label></div>
+    </div>
+    <div class="champ"><label><input type="checkbox" name="quiet_errors" value="1"{{if .Data.Prefs.Quiet.AllowErrors}} checked{{end}}> Laisser passer les erreurs</label><p class="aide">Les problèmes graves sont envoyés même pendant les heures calmes.</p></div>
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+</dialog>
+
+{{range .Data.Cats}}
+<section class="section-reglages">
+<h2 class="titre-section">{{.Name}}</h2>
+<div class="card table-wrap"><table class="stack table-alignee table-notifs table-statut">
+  <thead><tr><th>Événement</th><th class="l-court">Actif</th></tr></thead>
+  <tbody>
+  {{range .Events}}{{$id := .Def.ID}}<tr>
+    <td class="cellule-pleine"><strong>{{.Def.Label}}</strong><span class="detail muted">{{.Def.Desc}}</span></td>
+    <td class="nowrap"><form method="post" action="/notifications/evenement" class="inline" data-auto-envoi-form><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="event" value="{{$id}}"><label class="interrupteur" title="{{if .Enabled}}Activée{{else}}Désactivée{{end}}"><input type="checkbox" name="ev.{{$id}}.on" value="1"{{if .Enabled}} checked{{end}} data-auto-envoi aria-label="Activer : {{.Def.Label}}"><span class="piste"></span></label><noscript><button type="submit" class="btn-s">OK</button></noscript></form></td>
+  </tr>{{end}}
+  </tbody></table></div>
+</section>
+{{end}}
+{{end}}

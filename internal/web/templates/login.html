@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="connexion-tete">{{logo}}<h1>Connexion</h1></div>
+<form class="card" method="post" action="/login" autocomplete="on">
+  <input type="hidden" name="login_csrf" value="{{.LoginCSRF}}">
+  <label>Utilisateur <input id="user" name="user" type="text" autocomplete="username" required autofocus></label>
+  <label>Mot de passe <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+  <label><input type="checkbox" name="remember" value="1"> Se souvenir de moi pendant 30 jours</label>
+  <button type="submit">{{icon "valide"}}Se connecter</button>
+</form>
+{{end}}

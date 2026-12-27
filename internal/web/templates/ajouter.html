@@ -1,0 +1,43 @@
+{{define "content"}}
+{{with .Data}}
+{{/* data-partiel="liens" : le choix Série / Film ne recharge que ce bloc */}}
+<div id="ajouter" class="pile" data-partiel="liens">
+<div class="entete"><h1 class="sr-only">Ajouter {{if eq .Kind "movie"}}un film{{else}}une série{{end}}</h1>
+<p class="tabs"><a href="/ajouter?type=series&q={{.Q}}"{{if eq .Kind "series"}} aria-current="page"{{end}}>Série</a><a href="/ajouter?type=movie&q={{.Q}}"{{if eq .Kind "movie"}} aria-current="page"{{end}}>Film</a></p></div>
+{{if .NoKey}}<p class="err">La recherche de nouveaux titres est indisponible : ajoute la clé TMDB dans la configuration du serveur.</p>{{else}}
+{{if not .Q}}<p class="vide">Cherche un film ou une série dans la barre du haut.</p>{{end}}
+{{if .Err}}<p class="err">{{.Err}}</p>{{end}}
+{{if .Hits}}<div class="resultats">{{end}}
+{{range .Hits}}
+<div class="card resultat">
+  {{if .Poster}}<img class="vignette" src="{{poster .Poster 185}}" width="185" height="278" alt="Affiche de {{.Title}}" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-vide">{{iconl "image"}}</span>{{end}}
+  <div class="resultat-corps">
+  <h2>{{.Title}}{{if .Year}} <span class="muted">({{.Year}})</span>{{end}}</h2>
+  {{if and .Original (ne .Original .Title)}}<p class="muted">Titre original : {{.Original}}</p>{{end}}
+  <p class="synopsis">{{.Overview}}</p>
+  {{with index $.Data.Exists .ID}}<p><span class="badge ok">Dans la bibliothèque</span> <a href="/media/{{.}}">ouvrir</a></p>
+  {{else}}
+  <details class="ajout"><summary class="btn btn-secondaire btn-s">Ajouter à la bibliothèque</summary>
+  <form method="post" action="/ajouter">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="type" value="{{$.Data.Kind}}"><input type="hidden" name="tmdb" value="{{.ID}}">
+    <label>Profil de qualité <select name="profil">{{range $.Data.Profiles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label>Dossier racine <select name="racine">{{range $.Data.Roots}}<option>{{.}}</option>{{end}}</select></label>
+    {{if eq $.Data.Kind "series"}}
+    <label>Type <select name="serie_type"><option value="standard">Standard</option><option value="anime">Anime</option><option value="daily">Quotidienne</option></select></label>
+    <label>Épisodes surveillés <select name="episodes"><option value="all">Tous</option><option value="future">À venir seulement</option><option value="none">Aucun</option></select></label>
+    {{else}}
+    <label>Disponibilité minimale <select name="disponibilite"><option value="released">Sorti</option><option value="inCinemas">En salles</option><option value="announced">Annoncé</option></select></label>
+    {{end}}
+    <label><input type="checkbox" name="recherche" value="1" checked> Lancer une recherche après l'ajout</label>
+    <button type="submit">{{icon "ajouter"}}Ajouter</button>
+  </form>
+  </details>
+  {{end}}
+  </div>
+</div>
+{{end}}
+{{if .Hits}}</div>{{end}}
+{{end}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,40 @@
+/* Base : remise à zéro, éléments HTML nus, typographie. Aucune valeur brute : uniquement des jetons.
+   Règle d'or des espacements : aucun élément ne porte de marge. L'écart entre deux éléments vient toujours du
+   conteneur (gap d'une colonne ou d'une ligne flex, d'une grille). Voir docs/CHARTE-GRAPHIQUE.md §4. */
+*, *::before, *::after { box-sizing: border-box; }
+html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; background: var(--fond); -webkit-tap-highlight-color: transparent; }
+body {
+  margin: var(--e0); background: var(--fond); color: var(--texte);
+  font-family: var(--police); font-size: var(--texte-corps); line-height: var(--interligne);
+  font-weight: var(--graisse-normale); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, p, ul, ol, li, dl, dd, figure, pre, form, fieldset { margin: var(--e0); }
+h1, h2, h3, h4 { line-height: var(--interligne-serre); font-weight: var(--graisse-titre); letter-spacing: var(--crenage-titre); text-wrap: balance; scroll-margin-top: var(--e8); }
+h1 { font-size: var(--texte-xl); }
+h2 { font-size: var(--texte-l); font-weight: var(--graisse-forte); }
+h3 { font-size: var(--texte-m); font-weight: var(--graisse-forte); }
+ul, ol { padding-left: var(--e5); }
+a { color: var(--accent); text-decoration: none; transition: color var(--duree-rapide) var(--sortie); }
+p a { text-decoration: underline; } /* un lien dans une phrase se voit sans la couleur */
+@media (hover: hover) { a:hover { text-decoration: underline; text-underline-offset: var(--epaisseur-soulignement); } }
+code, kbd, samp, pre, .mono { font-family: var(--police-mono); font-size: var(--texte-s); }
+button, a, summary, select, input, label { touch-action: manipulation; }
+td, .mono { font-variant-numeric: tabular-nums; }
+select, option { background-color: var(--surface); color: var(--texte); }
+code { background: var(--surface-2); padding: var(--marge-code) var(--e2); border-radius: var(--rayon-s); overflow-wrap: anywhere; }
+kbd { background: var(--surface-2); border: var(--trait) solid var(--bordure-forte); border-radius: var(--rayon-s); padding: 0 var(--e2); font-size: var(--texte-xs); }
+pre { background: var(--surface-2); padding: var(--e3); border-radius: var(--rayon-m); overflow: auto; max-height: var(--haut-code); font-size: var(--texte-xs); line-height: var(--interligne); }
+hr { border: 0; border-top: var(--trait) solid var(--bordure); margin: var(--e0); }
+img { max-width: 100%; height: auto; }
+small { font-size: var(--texte-xs); color: var(--texte-discret); }
+:focus-visible { outline: var(--trait-fort) solid var(--marque); outline-offset: var(--trait-fort); }
+::selection { background: var(--accent-doux); }
+[hidden] { display: none !important; }
+.muted { color: var(--texte-discret); }
+.ok { color: var(--succes); font-weight: var(--graisse-moyenne); }
+.warn { color: var(--attention); font-weight: var(--graisse-moyenne); }
+.err { color: var(--danger); font-weight: var(--graisse-moyenne); }
+.sr-only { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lien-evitement { position: absolute; left: var(--e3); top: calc(var(--e8) * -1); background: var(--fond-accent); color: var(--sur-accent); padding: var(--e2) var(--e4); border-radius: var(--rayon-m); z-index: var(--z-barre); transition: top var(--duree) var(--sortie); }
+.lien-evitement:focus { top: var(--e3); }
+strong, b { font-weight: var(--graisse-forte); } /* jamais plus lourd que le demi-gras d'iOS */

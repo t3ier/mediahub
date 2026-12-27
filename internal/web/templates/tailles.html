@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Tailles de qualité <span class="muted">({{.Label}})</span></h1>
+<p class="tabs"><a href="/reglages/tailles/sonarr"{{if eq .App "sonarr"}} aria-current="page"{{end}}>Séries</a><a href="/reglages/tailles/radarr"{{if eq .App "radarr"}} aria-current="page"{{end}}>Films</a></p>
+<p class="muted">Tailles en Mo par minute.</p>
+<form method="post" action="/reglages/tailles/{{.App}}" class="pile"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<section class="card etape">
+ <div class="etape-tete"><div><h2>Taille par qualité</h2><p class="muted">Hors du minimum et du maximum, la release est refusée. Préférée : la taille visée. Case vide : sans limite.</p></div></div>
+ <div class="table-wrap"><table class="stack table-champs table-compacte table-tailles"><thead><tr><th>Qualité</th><th>Minimum</th><th>Préférée</th><th>Maximum</th></tr></thead><tbody>
+{{range .Rows}}<tr><td>{{.Name}}</td><td data-libelle="Minimum"><input aria-label="Minimum {{.Name}}" name="min_{{.ID}}" value="{{.Min}}" size="7" autocomplete="off"></td><td data-libelle="Préférée"><input aria-label="Préférée {{.Name}}" name="pref_{{.ID}}" value="{{.Preferred}}" placeholder="sans limite" size="7" autocomplete="off"></td><td data-libelle="Maximum"><input aria-label="Maximum {{.Name}}" name="max_{{.ID}}" value="{{.Max}}" placeholder="sans limite" size="7" autocomplete="off"></td></tr>{{end}}</tbody></table></div>
+</section>
+<div class="barre-envoi"><button type="submit">{{icon "valide"}}Enregistrer les tailles</button><a class="btn btn-discret" href="/reglages">Annuler</a></div>
+</form>
+{{end}}{{end}}

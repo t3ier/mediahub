@@ -1,0 +1,10 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Sauvegardes</h1>
+<div class="entete">
+  <form method="post" action="/systeme/sauvegarde" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button>{{icon "sauvegarde"}}Créer une sauvegarde</button></form>
+</div>
+<div class="card table-wrap"><table class="stack"><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+{{range .Backups}}<tr><td class="mono">{{.Name}}</td><td class="nowrap">{{.At}}</td><td class="nowrap muted">{{.Size}}</td><td class="col-actions">
+<form method="post" action="/systeme/restaurer" class="inline" data-confirme="Êtes-vous sûr ? La base est remplacée par cette sauvegarde, puis mediahub redémarre."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}"><button class="btn-secondaire btn-s">{{icon "restaurer"}}Restaurer</button></form></td></tr>
+{{else}}<tr><td colspan="4">Aucune sauvegarde.</td></tr>{{end}}</tbody></table></div>
+{{end}}{{end}}

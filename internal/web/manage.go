@@ -1,0 +1,953 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"mediahub/internal/addmedia"
+	"mediahub/internal/backup"
+	"mediahub/internal/cfgedit"
+	"mediahub/internal/fr"
+	"mediahub/internal/grab"
+	"mediahub/internal/jobs"
+	"mediahub/internal/rename"
+	"mediahub/internal/search"
+	"mediahub/internal/store"
+	"mediahub/internal/tmdb"
+)
+
+// Searcher : recherche et téléchargement manuels (implémenté par jobs.Runner).
+type Searcher interface {
+	Search(ctx context.Context, t search.Target) ([]search.Result, []error)
+	SearchStream(ctx context.Context, t search.Target, emit func([]search.Result, error))
+	Grab(ctx context.Context, r search.Result) error
+	AutoSearch(ctx context.Context, t search.Target) (found, grabbed int, errs []error)
+	SearchMissing(ctx context.Context, limit int, pause time.Duration) (searched, grabbed int, err error)
+}
+
+// frag : la page est demandée pour être affichée dans une fenêtre (contenu seul).
+func frag(r *http.Request) bool { return r.URL.Query().Get("fragment") == "1" }
+
+// toolBack : retour à la fiche du média après une action lancée depuis une fenêtre. reopen rouvre la fenêtre de l'outil
+// (par exemple après une erreur de saisie) ; vide, la fiche s'affiche seule avec le message.
+func toolBack(w http.ResponseWriter, r *http.Request, id int64, reopen, msg string) {
+	to := fmt.Sprintf("/media/%d", id)
+	if reopen != "" {
+		to += "?ouvre=" + url.QueryEscape(fmt.Sprintf("/media/%d/%s", id, reopen))
+	}
+	redirectMsg(w, r, to, msg)
+}
+
+func redirectMsg(w http.ResponseWriter, r *http.Request, to, msg string) {
+	sep := "?"
+	if strings.Contains(to, "?") {
+		sep = "&"
+	}
+	http.Redirect(w, r, to+sep+"m="+url.QueryEscape(msg), http.StatusSeeOther)
+}
+
+// ---------- ajout ----------
+
+type addData struct {
+	Kind, Q  string
+	Hits     []tmdb.Hit
+	Exists   map[int]int64
+	Profiles []addmedia.Profile
+	Roots    []string
+	NoKey    bool
+	Err      string
+}
+
+func (s *Server) tmdbClient() *tmdb.Client {
+	key, err := s.Cfg.TMDBKey()
+	if err != nil || key == "" {
+		return nil
+	}
+	return tmdb.New(key)
+}
+
+func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	kind := r.URL.Query().Get("type")
+	if kind != "movie" {
+		kind = "series"
+	}
+	d := addData{Kind: kind, Q: strings.TrimSpace(r.URL.Query().Get("q")), Exists: map[int]int64{},
+		Profiles: addmedia.Profiles(s.Store.DB, kind), Roots: addmedia.RootsFor(s.Store.DB, kind)}
+	c := s.tmdbClient()
+	if c == nil {
+		d.NoKey = true
+	} else if d.Q != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		hits, err := c.Search(ctx, kind, d.Q)
+		if err != nil {
+			s.Log.Warn("recherche TMDB", "err", err)
+			d.Err = "La recherche TMDB a échoué. Réessaie dans un instant."
+		}
+		d.Hits = hits
+		for _, h := range hits {
+			var id int64
+			if s.Store.DB.QueryRow(`SELECT id FROM media WHERE kind=? AND tmdb_id=?`, kind, h.ID).Scan(&id) == nil {
+				d.Exists[h.ID] = id
+			}
+		}
+	}
+	s.render(w, "ajouter", http.StatusOK, view{Title: "Ajouter", Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+func (s *Server) addSubmit(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	kind := r.PostFormValue("type")
+	tm, _ := strconv.Atoi(r.PostFormValue("tmdb"))
+	prof, _ := strconv.Atoi(r.PostFormValue("profil"))
+	c := s.tmdbClient()
+	back := "/ajouter?type=" + url.QueryEscape(kind)
+	if c == nil || tm <= 0 {
+		redirectMsg(w, r, back, "Clé TMDB absente ou identifiant invalide.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	id, err := addmedia.Add(ctx, s.Store.DB, c, kind, tm, addmedia.Options{
+		ProfileID: prof, RootFolder: r.PostFormValue("racine"), Monitored: true, Monitor: r.PostFormValue("episodes"),
+		SeriesType: r.PostFormValue("serie_type"), MinAvailability: r.PostFormValue("disponibilite"), Now: time.Now()})
+	switch {
+	case err == addmedia.ErrExists:
+		redirectMsg(w, r, back, "Déjà dans la bibliothèque.")
+		return
+	case err != nil:
+		s.Log.Warn("ajout de média", "err", err)
+		redirectMsg(w, r, back, "Ajout impossible : "+err.Error())
+		return
+	}
+	s.logHistory(kind, -tm, "added", "", "ajouté depuis TMDB")
+	msg := "Ajouté."
+	if r.PostFormValue("recherche") != "" && s.Search != nil {
+		if t, ok := s.target(id, 0, nil); ok {
+			s.searchLater([]search.Target{t})
+			msg = "Ajouté ; recherche lancée en arrière-plan."
+		}
+	}
+	redirectMsg(w, r, fmt.Sprintf("/media/%d", id), msg)
+}
+
+// ---------- cible de recherche ----------
+
+func (s *Server) target(mediaID int64, season int, episodes []int) (search.Target, bool) {
+	return search.TargetFor(s.Store.DB, mediaID, season, episodes)
+}
+
+func scope(r *http.Request) (int, []int) {
+	season, _ := strconv.Atoi(r.FormValue("saison"))
+	var eps []int
+	if n, err := strconv.Atoi(r.FormValue("episode")); err == nil && n > 0 {
+		eps = []int{n}
+	}
+	return season, eps
+}
+
+// ---------- recherche interactive ----------
+
+type resRow struct {
+	ID, Title, Indexer, Quality, Size, Seeders, Age string
+	Score, SeedN                                    int
+	SizeB, AgeS                                     int64
+	InfoURL                                         string // page de la release chez l'indexeur
+	Approved                                        bool
+	Reasons                                         []string
+	Warning                                         string // motifs de rejet réunis (info-bulle)
+}
+type searchData struct {
+	MediaID  int64
+	Title    string
+	Scope    string
+	Season   int
+	Episode  int
+	Rows     []resRow
+	Errors   []string
+	Disabled bool
+	Back     string
+}
+
+func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	season, eps := scope(r)
+	t, ok := s.target(id, season, eps)
+	if !ok {
+		s.notFound(w, r, sess)
+		return
+	}
+	d := searchData{MediaID: id, Title: t.Title, Season: season, Back: fmt.Sprintf("/media/%d", id)}
+	switch {
+	case season > 0 && len(eps) == 1:
+		d.Scope, d.Episode = fmt.Sprintf("saison %d, épisode %d", season, eps[0]), eps[0]
+	case season > 0:
+		d.Scope = fmt.Sprintf("saison %d", season)
+	}
+	fragment := r.URL.Query().Get("fragment") == "1" // popup de la fiche : seulement le tableau
+	show := func(v view) {
+		if fragment {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if err := s.tpl["recherche"].ExecuteTemplate(w, "resultats", v); err != nil {
+				s.renderError("recherche", err)
+			}
+			return
+		}
+		s.render(w, "recherche", http.StatusOK, v)
+	}
+	if s.Search == nil {
+		d.Disabled = true
+		show(view{Title: "Recherche", User: sess.UserName, CSRF: sess.CSRF, Crumbs: mediaCrumbs(id, t.Title, "Recherche interactive"), Data: d})
+		return
+	}
+	if fragment { // fenêtre de la fiche : les résultats arrivent au fur et à mesure que les indexeurs répondent
+		s.interactiveStream(w, r, view{Title: "Recherche interactive", User: sess.UserName, CSRF: sess.CSRF, Data: d}, t)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	results, errs := s.Search.Search(ctx, t)
+	for _, e := range errs {
+		d.Errors = append(d.Errors, e.Error())
+	}
+	now := time.Now()
+	s.cache.Put(results, now)
+	for _, x := range results {
+		d.Rows = append(d.Rows, resultRow(x, now))
+	}
+	// par défaut : les acceptées d'abord, puis le meilleur score, puis le plus de seeders
+	sort.SliceStable(d.Rows, func(i, j int) bool {
+		a, b := d.Rows[i], d.Rows[j]
+		if a.Approved != b.Approved {
+			return a.Approved
+		}
+		if a.Score != b.Score {
+			return a.Score > b.Score
+		}
+		return a.SeedN > b.SeedN
+	})
+	show(view{Title: "Recherche interactive", User: sess.UserName, CSRF: sess.CSRF, Crumbs: mediaCrumbs(id, t.Title, "Recherche interactive"), Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+// resultRow : une release trouvée, prête pour l'affichage.
+func resultRow(x search.Result, now time.Time) resRow {
+	row := resRow{ID: x.ID, Title: x.Item.Title, InfoURL: x.Item.InfoURL, Indexer: x.Item.Indexer, Quality: x.Res.Quality, Size: humanSize(x.Item.Size), SizeB: x.Item.Size, Score: x.Res.Score, Approved: x.Res.Approved(), Seeders: "?", SeedN: -1}
+	if x.Item.Seeders != nil {
+		row.Seeders, row.SeedN = strconv.Itoa(*x.Item.Seeders), *x.Item.Seeders
+	}
+	if !x.Item.PublishDate.IsZero() {
+		row.Age, row.AgeS = fr.Duration(now.Sub(x.Item.PublishDate)), int64(now.Sub(x.Item.PublishDate).Seconds())
+	}
+	for _, rj := range x.Res.Rejections {
+		row.Reasons = append(row.Reasons, fr.Rejection(rj.Message))
+	}
+	row.Warning = strings.Join(row.Reasons, "\n")
+	return row
+}
+
+// lotFin sépare les envois d'une réponse diffusée : la coque du tableau, puis chaque lot de lignes ou d'erreur.
+const lotFin = "<!--lot-->"
+
+// interactiveStream répond à la fenêtre de recherche. La coque du tableau part tout de suite, puis chaque indexeur
+// ajoute ses lignes dès qu'il a répondu ; le navigateur les trie à l'arrivée.
+func (s *Server) interactiveStream(w http.ResponseWriter, r *http.Request, v view, t search.Target) {
+	d := v.Data.(searchData)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Accel-Buffering", "no") // un proxy ne doit pas garder la réponse
+	tpl := s.tpl["recherche"]
+	send := func(name string, data any) {
+		if err := tpl.ExecuteTemplate(w, name, data); err != nil {
+			s.renderError("recherche", err)
+			return
+		}
+		_, _ = io.WriteString(w, lotFin)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+	}
+	send("coque", v)
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	s.Search.SearchStream(ctx, t, func(results []search.Result, err error) {
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			send("erreur", err.Error())
+		}
+		if len(results) == 0 {
+			return
+		}
+		now := time.Now()
+		s.cache.Put(results, now)
+		lot := searchData{MediaID: d.MediaID}
+		for _, x := range results {
+			lot.Rows = append(lot.Rows, resultRow(x, now))
+		}
+		send("lignes", view{CSRF: v.CSRF, Data: lot})
+	})
+}
+
+func (s *Server) grabResult(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id := r.PathValue("id")
+	res, ok := s.cache.Get(r.PostFormValue("resultat"), time.Now())
+	back := fmt.Sprintf("/media/%s", id)
+	if !ok || s.Search == nil {
+		redirectMsg(w, r, back, "Résultat expiré : relance la recherche.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	if err := s.Search.Grab(ctx, res); err != nil {
+		redirectMsg(w, r, back, "Téléchargement impossible : "+err.Error())
+		return
+	}
+	redirectMsg(w, r, "/activite", "Téléchargement lancé.")
+}
+
+func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	season, eps := scope(r)
+	back := fmt.Sprintf("/media/%d", id)
+	t, ok := s.target(id, season, eps)
+	if !ok || s.Search == nil {
+		redirectMsg(w, r, back, "Recherche indisponible.")
+		return
+	}
+	if t.Kind == "series" && len(eps) == 0 {
+		// saison ou série entière : packs de saison, puis épisode par épisode, puis comparaison. Trop long pour une requête.
+		s.searchLater([]search.Target{t})
+		redirectMsg(w, r, back, "Recherche lancée en arrière-plan : packs de saison, puis épisode par épisode, puis choix au meilleur score. Les téléchargements apparaîtront dans Activité.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+	found, grabbed, errs := s.Search.AutoSearch(ctx, t)
+	msg := fmt.Sprintf("%d release(s) approuvée(s), %d téléchargement(s) lancé(s).", found, grabbed)
+	if found == 0 {
+		msg = "Aucune release approuvée trouvée."
+	}
+	if len(errs) > 0 {
+		msg += fmt.Sprintf(" %d indexeur(s) en erreur.", len(errs))
+	}
+	redirectMsg(w, r, back, msg)
+}
+
+// searchLater lance des recherches automatiques en arrière-plan, l'une après l'autre (jamais deux lots en même temps,
+// pour ménager les indexeurs).
+func (s *Server) searchLater(targets []search.Target) {
+	go func() {
+		s.bgSearch.Lock()
+		defer s.bgSearch.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		for i, t := range targets {
+			if i > 0 {
+				select {
+				case <-time.After(5 * time.Second):
+				case <-ctx.Done():
+					return
+				}
+			}
+			found, grabbed, errs := s.Search.AutoSearch(ctx, t)
+			s.Log.Info("recherche en arrière-plan", "titre", t.Title, "saison", t.Season, "trouvées", found, "lancées", grabbed, "erreurs", len(errs))
+		}
+	}()
+}
+
+// ---------- modification ----------
+
+func (s *Server) mediaMonitor(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	v := 0
+	if r.PostFormValue("suivi") == "1" {
+		v = 1
+	}
+	db := s.Store.DB
+	switch {
+	case r.PostFormValue("episode") != "":
+		season, _ := strconv.Atoi(r.PostFormValue("saison"))
+		n, _ := strconv.Atoi(r.PostFormValue("episode"))
+		_, _ = db.Exec(`UPDATE episode SET monitored=? WHERE media_id=? AND season=? AND number=?`, v, id, season, n)
+	case r.PostFormValue("saison") != "":
+		season, _ := strconv.Atoi(r.PostFormValue("saison"))
+		_, _ = db.Exec(`UPDATE episode SET monitored=? WHERE media_id=? AND season=?`, v, id, season)
+	default: // un film ou une série est toujours surveillé : seuls une saison ou un épisode se règlent
+		http.Error(w, "saison ou épisode attendu", http.StatusBadRequest)
+		return
+	}
+	if r.Header.Get("X-Requested-With") == "fetch" { // l'écran se met à jour seul : pas de rechargement
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/media/%d", id), http.StatusSeeOther)
+}
+
+func (s *Server) mediaProfile(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	prof, _ := strconv.Atoi(r.PostFormValue("profil"))
+	var kind string
+	if s.Store.DB.QueryRow(`SELECT kind FROM media WHERE id=?`, id).Scan(&kind) != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	var n int
+	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM quality_profile WHERE app=? AND src_id=?`, appOf(kind), prof).Scan(&n)
+	if n == 0 {
+		redirectMsg(w, r, fmt.Sprintf("/media/%d", id), "Profil inconnu.")
+		return
+	}
+	_, _ = s.Store.DB.Exec(`UPDATE media SET quality_profile_id=? WHERE id=?`, prof, id)
+	// le profil est aussi dans le JSON utilisé par le moteur de décision
+	var raw string
+	if s.Store.DB.QueryRow(`SELECT raw FROM media WHERE id=?`, id).Scan(&raw) == nil {
+		var m map[string]any
+		if json.Unmarshal([]byte(raw), &m) == nil {
+			m["qualityProfileId"] = prof
+			if b, err := json.Marshal(m); err == nil {
+				_, _ = s.Store.DB.Exec(`UPDATE media SET raw=? WHERE id=?`, string(b), id)
+			}
+		}
+	}
+	redirectMsg(w, r, fmt.Sprintf("/media/%d", id), "Profil modifié.")
+}
+
+func appOf(kind string) string {
+	if kind == "series" {
+		return "sonarr"
+	}
+	return "radarr"
+}
+
+func (s *Server) mediaDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var kind string
+	if s.Store.DB.QueryRow(`SELECT kind FROM media WHERE id=?`, id).Scan(&kind) != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	back := fmt.Sprintf("/media/%d", id)
+	msg, ok := s.deleteMedia(id, r.PostFormValue("fichiers") == "1")
+	if !ok {
+		redirectMsg(w, r, back, msg)
+		return
+	}
+	redirectMsg(w, r, "/bibliotheque?type="+kind, msg)
+}
+
+// deleteMedia retire un média de mediahub (et, si demandé, supprime définitivement son dossier). ok=false : le média reste,
+// msg dit pourquoi.
+func (s *Server) deleteMedia(id int64, files bool) (msg string, ok bool) {
+	var kind, title, dir string
+	var src int
+	if s.Store.DB.QueryRow(`SELECT kind, title, path, src_id FROM media WHERE id=?`, id).Scan(&kind, &title, &dir, &src) != nil {
+		return "Média introuvable.", false
+	}
+	var active int
+	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND state IN ('grabbed','downloading','completed','quarantine')`, kind, src).Scan(&active)
+	if active > 0 {
+		return "Un téléchargement est en cours : retire-le d'abord (page Activité).", false
+	}
+	msg = "Retiré de mediahub (fichiers conservés)."
+	if files {
+		if !s.canDelete() {
+			return "Suppression des fichiers indisponible : automatisation non configurée.", false
+		}
+		if _, err := os.Stat(dir); err == nil {
+			if !s.ownFolder(id, dir) {
+				return "Ce dossier contient un dossier racine ou un autre média : rien n'a été supprimé.", false
+			}
+			if err := os.RemoveAll(dir); err != nil {
+				return "Suppression du dossier incomplète, le média reste dans mediahub : " + err.Error(), false
+			}
+			msg = "Retiré de mediahub ; le dossier est supprimé définitivement."
+		} else {
+			msg = "Retiré de mediahub (le dossier n'existait pas sur le disque)."
+		}
+	}
+	_, _ = s.Store.DB.Exec(`DELETE FROM media WHERE id=?`, id)
+	// l'affiche du média supprimé quitte le cache tout de suite
+	go func() { _, _ = s.Imgs.Purge(s.Store.DB, 0) }()
+	s.logHistory(kind, src, "media_deleted", title, msg)
+	return msg, true
+}
+
+// ownFolder : dir peut être effacé sans rien emporter d'autre, c'est-à-dire qu'il n'est ni ne contient un dossier
+// racine ou le dossier d'un autre média.
+func (s *Server) ownFolder(id int64, dir string) bool {
+	d := filepath.Clean(dir)
+	if !filepath.IsAbs(d) || filepath.Dir(d) == d {
+		return false
+	}
+	others := addmedia.Roots(s.Store.DB)
+	rows, err := s.Store.DB.Query(`SELECT root_folder FROM media UNION SELECT path FROM media WHERE id<>?`, id)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if rows.Scan(&p) != nil {
+			return false
+		}
+		others = append(others, p)
+	}
+	for _, p := range others {
+		if p == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(d, filepath.Clean(p)); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return false
+		}
+	}
+	return rows.Err() == nil
+}
+
+// libraryBulk applique une action à la sélection de la bibliothèque : rechercher
+// (recherche automatique en arrière-plan : meilleur score pour chaque film ou épisode), supprimer.
+func (s *Server) libraryBulk(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	back := r.PostFormValue("retour")
+	if !strings.HasPrefix(back, "/bibliotheque") {
+		back = "/bibliotheque"
+	}
+	var ids []int64
+	for _, v := range r.PostForm["id"] {
+		if id, err := strconv.ParseInt(v, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		redirectMsg(w, r, back, "Aucun élément sélectionné.")
+		return
+	}
+	switch r.PostFormValue("action") {
+	case "rechercher":
+		if s.Search == nil {
+			redirectMsg(w, r, back, "Recherche indisponible.")
+			return
+		}
+		var targets []search.Target
+		for _, id := range ids {
+			if t, ok := s.target(id, 0, nil); ok {
+				targets = append(targets, t)
+			}
+		}
+		if len(targets) == 0 {
+			redirectMsg(w, r, back, "Aucun élément de la sélection n'est géré par mediahub : rien à rechercher.")
+			return
+		}
+		s.searchLater(targets)
+		msg := fmt.Sprintf("Recherche lancée en arrière-plan pour %d élément(s) : le meilleur score est cherché pour chaque film et chaque épisode. Les téléchargements apparaîtront dans Activité.", len(targets))
+		if n := len(ids) - len(targets); n > 0 {
+			msg += fmt.Sprintf(" %d élément(s) ignoré(s), non gérés par mediahub.", n)
+		}
+		redirectMsg(w, r, back, msg)
+	case "supprimer":
+		done, last := 0, ""
+		for _, id := range ids {
+			msg, ok := s.deleteMedia(id, r.PostFormValue("fichiers") == "1")
+			if ok {
+				done++
+			} else {
+				last = msg
+			}
+		}
+		msg := fmt.Sprintf("%d élément(s) retiré(s) de mediahub.", done)
+		if n := len(ids) - done; n > 0 {
+			msg += fmt.Sprintf(" %d non supprimé(s) : %s", n, last)
+		}
+		redirectMsg(w, r, back, msg)
+	default:
+		redirectMsg(w, r, back, "Action inconnue.")
+	}
+}
+
+// searchMissing lance en arrière-plan la recherche de tous les manquants, un film ou une saison toutes les 5 secondes.
+func (s *Server) searchMissing(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	if s.Search == nil {
+		redirectMsg(w, r, "/activite?onglet=manquants", "Recherche indisponible.")
+		return
+	}
+	if s.missingProgress() != "" {
+		redirectMsg(w, r, "/activite?onglet=manquants", "Une recherche des manquants est déjà en cours.")
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		n, g, err := s.Search.SearchMissing(ctx, math.MaxInt32, 5*time.Second)
+		s.Log.Info("recherche des manquants", "cibles", n, "téléchargements", g, "err", err)
+	}()
+	redirectMsg(w, r, "/activite?onglet=manquants", "Recherche lancée sur tous les manquants. Les téléchargements apparaîtront dans la file.")
+}
+
+// missingProgress : « 12 / 160 » pendant une recherche des manquants, sinon vide. Un avancement qui n'a pas bougé depuis
+// un quart d'heure vient d'un service redémarré : il est ignoré.
+func (s *Server) missingProgress() string {
+	v, _, _ := s.Store.Setting(jobs.MissingProgressKey)
+	var fait, total int
+	var at int64
+	if n, _ := fmt.Sscanf(v, "%d/%d/%d", &fait, &total, &at); n != 3 || time.Since(time.Unix(at, 0)) > 15*time.Minute {
+		return ""
+	}
+	return fmt.Sprintf("%d / %d", fait, total)
+}
+
+// ---------- renommage ----------
+
+// renameGroup : les fichiers d'un même dossier (une saison). Le dossier est dit une fois, les lignes ne montrent que
+// le nom du fichier.
+type renameGroup struct {
+	Old, New string // dossier actuel et dossier d'arrivée, relatifs au dossier du média ("" : le dossier du média)
+	Files    []rename.Move
+}
+
+func renameGroups(moves []rename.Move) []renameGroup {
+	dir := func(p string) string {
+		if d := path.Dir(p); d != "." {
+			return d
+		}
+		return ""
+	}
+	var out []renameGroup
+	idx := map[[2]string]int{}
+	for _, m := range moves {
+		k := [2]string{dir(m.Old), dir(m.New)}
+		if m.New == "" {
+			k[1] = k[0]
+		}
+		i, ok := idx[k]
+		if !ok {
+			i = len(out)
+			idx[k] = i
+			out = append(out, renameGroup{Old: k[0], New: k[1]})
+		}
+		m.Old = path.Base(m.Old)
+		if m.New != "" {
+			m.New = path.Base(m.New)
+		}
+		out[i].Files = append(out[i].Files, m)
+	}
+	return out
+}
+
+func (s *Server) renameApply(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	n, errs := rename.Apply(s.Store.DB, id)
+	var kind, title string
+	_ = s.Store.DB.QueryRow(`SELECT kind, title FROM media WHERE id=?`, id).Scan(&kind, &title)
+	s.logHistory(kind, 0, "renamed", title, fmt.Sprintf("%d fichier(s) renommé(s), %d erreur(s)", n, len(errs)))
+	for _, e := range errs {
+		s.Log.Warn("renommage", "err", e)
+	}
+	msg := fmt.Sprintf("%d fichier(s) renommé(s).", n)
+	if len(errs) > 0 {
+		msg += fmt.Sprintf(" %d erreur(s), voir les journaux.", len(errs))
+	}
+	toolBack(w, r, id, "fichiers", msg)
+}
+
+// ---------- import manuel ----------
+
+type importEntry struct {
+	Path, Name, Size, When string
+	Dir                    bool
+}
+type importData struct {
+	MediaID int64
+	Title   string
+	Entries []importEntry
+	Roots   []string
+	Enabled bool
+}
+
+func (s *Server) importRoots() []string {
+	var out []string
+	for _, r := range s.Cfg.Automation.ImportRoots {
+		if p, err := filepath.EvalSymlinks(r); err == nil {
+			out = append(out, filepath.Clean(p))
+		}
+	}
+	return out
+}
+
+// insideRoots : le chemin (symlinks résolus) est strictement sous un des dossiers d'import.
+func (s *Server) insideRoots(p string) (string, bool) {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", false
+	}
+	real = filepath.Clean(real)
+	for _, r := range s.importRoots() {
+		if real != r && strings.HasPrefix(real, r+string(filepath.Separator)) {
+			return real, true
+		}
+	}
+	return "", false
+}
+
+func (s *Server) importPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var title string
+	if s.Store.DB.QueryRow(`SELECT title FROM media WHERE id=?`, id).Scan(&title) != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	d := importData{MediaID: id, Title: title, Roots: s.Cfg.Automation.ImportRoots}
+	d.Enabled = s.Auto != nil && s.Auto() != nil && s.Auto().ImportMode == "live"
+	type ent struct {
+		e importEntry
+		t time.Time
+	}
+	var list []ent
+	for _, root := range s.importRoots() {
+		des, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, de := range des {
+			info, err := de.Info()
+			if err != nil || strings.HasPrefix(de.Name(), ".") {
+				continue
+			}
+			e := importEntry{Path: filepath.Join(root, de.Name()), Name: de.Name(), Dir: de.IsDir(), When: fr.Short(info.ModTime())}
+			if !de.IsDir() {
+				e.Size = humanSize(info.Size())
+			}
+			list = append(list, ent{e, info.ModTime()})
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].t.After(list[j].t) })
+	for i, x := range list {
+		if i >= 100 {
+			break
+		}
+		d.Entries = append(d.Entries, x.e)
+	}
+	s.render(w, "importer", http.StatusOK, view{Title: "Import manuel", Fragment: frag(r), User: sess.UserName, CSRF: sess.CSRF, Crumbs: mediaCrumbs(d.MediaID, d.Title, "Import manuel"), Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+func (s *Server) importRun(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	back := fmt.Sprintf("/media/%d?ouvre=%s", id, url.QueryEscape(fmt.Sprintf("/media/%d/importer", id)))
+	var kind string
+	var src int
+	if s.Store.DB.QueryRow(`SELECT kind, src_id FROM media WHERE id=?`, id).Scan(&kind, &src) != nil {
+		s.notFound(w, r, sess)
+		return
+	}
+	real, ok := s.insideRoots(r.PostFormValue("chemin"))
+	if !ok {
+		redirectMsg(w, r, back, "Chemin refusé : il doit être dans un dossier de téléchargement configuré.")
+		return
+	}
+	var svc *grab.Service
+	if s.Auto != nil {
+		svc = s.Auto()
+	}
+	if svc == nil {
+		redirectMsg(w, r, back, "Automatisation non configurée.")
+		return
+	}
+	state, detail, err := svc.ManualImport(r.Context(), kind, src, real, time.Now())
+	switch {
+	case err != nil:
+		redirectMsg(w, r, back, "Import impossible : "+err.Error())
+	case state == "imported":
+		redirectMsg(w, r, fmt.Sprintf("/media/%d", id), "Importé : "+detail)
+	default:
+		redirectMsg(w, r, back, "Import non fait ("+label(stateLabels, state)+") : "+detail)
+	}
+}
+
+// ---------- dossiers racines ----------
+
+type rootRow struct {
+	Path    string
+	Used    int
+	Missing bool
+	Slug    string
+}
+type rootsData struct {
+	Storage []storageGroup
+	Roots   []rootRow
+}
+
+func (s *Server) roots(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	d := rootsData{Storage: s.storageGroups()}
+	for i, p := range addmedia.Roots(s.Store.DB) {
+		row := rootRow{Path: p, Used: cfgedit.RootUsage(s.Store.DB, p), Slug: strconv.Itoa(i)}
+		if _, err := os.Stat(p); err != nil {
+			row.Missing = true
+		}
+		d.Roots = append(d.Roots, row)
+	}
+	s.render(w, "dossiers", http.StatusOK, view{Title: "Dossiers racines", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+// rootCheck : le dossier doit exister sur le serveur (mediahub ne crée jamais un dossier racine tout seul).
+func rootCheck(p string) error {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return fmt.Errorf("le dossier %s n'existe pas sur le serveur (ou n'est pas monté) : crée-le d'abord", p)
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("%s n'est pas un dossier", p)
+	}
+	return nil
+}
+
+func (s *Server) rootAdd(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	p := strings.TrimSpace(r.PostFormValue("chemin"))
+	if err := rootCheck(p); err != nil {
+		redirectMsg(w, r, "/dossiers", "Non ajouté : "+err.Error())
+		return
+	}
+	if err := s.mutate("dossier racine ajouté : "+p, func() (e error) { _, e = cfgedit.AddRoot(s.Store.DB, p); return }); err != nil {
+		redirectMsg(w, r, "/dossiers", "Non ajouté : "+err.Error())
+		return
+	}
+	redirectMsg(w, r, "/dossiers", "Dossier racine ajouté.")
+}
+
+func (s *Server) rootUpdate(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	old, p := r.PostFormValue("ancien"), strings.TrimSpace(r.PostFormValue("chemin"))
+	if err := rootCheck(p); err != nil {
+		redirectMsg(w, r, "/dossiers", "Non modifié : "+err.Error())
+		return
+	}
+	var n int
+	err := s.mutate("dossier racine modifié : "+old+" → "+p, func() (e error) { _, n, e = cfgedit.UpdateRoot(s.Store.DB, old, p); return })
+	if err != nil {
+		redirectMsg(w, r, "/dossiers", "Non modifié : "+err.Error())
+		return
+	}
+	redirectMsg(w, r, "/dossiers", fmt.Sprintf("Dossier racine modifié. %d média(s) suivent le nouveau chemin ; aucun fichier n'a été déplacé.", n))
+}
+
+func (s *Server) rootDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	p := r.PostFormValue("chemin")
+	if err := s.mutate("dossier racine retiré : "+p, func() error { return cfgedit.DeleteRoot(s.Store.DB, p) }); err != nil {
+		redirectMsg(w, r, "/dossiers", "Non supprimé : "+err.Error())
+		return
+	}
+	redirectMsg(w, r, "/dossiers", "Dossier racine retiré de mediahub. Rien n'a été supprimé sur le disque.")
+}
+
+// ---------- système : tâches, sauvegardes, journaux ----------
+
+type taskRow struct {
+	Key, Label, Every, Last, Detail string
+	Unit                            string // « minutes » ou « heure »
+	Value                           int
+	OK, Ran, Enabled, Locked        bool
+}
+type backupRow struct{ Name, At, Size string }
+type systemData struct {
+	Tasks   []taskRow
+	Backups []backupRow
+}
+
+// system : une des trois pages d'entretien (tâches, sauvegardes, journal), toutes rangées dans les réglages.
+func (s *Server) system(page, title string) func(http.ResponseWriter, *http.Request, *store.Session) {
+	return func(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+		s.systemRender(w, r, sess, page, title)
+	}
+}
+
+func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *store.Session, page, title string) {
+	d := systemData{}
+	jobsList, _ := s.Store.Jobs()
+	byName := map[string]store.JobRun{}
+	for _, j := range jobsList {
+		byName[j.Name] = j
+	}
+	for _, t := range jobs.Tasks {
+		st := jobs.LoadTask(s.Store, s.Cfg, t.Key)
+		row := taskRow{Key: t.Key, Label: t.Label, Every: jobs.Every(t, st), Unit: t.Unit, Enabled: st.Enabled, Value: st.Value}
+		if t.Key == "feeds" && !s.Cfg.Feeds.Enabled {
+			row.Every, row.Locked = "désactivée dans la configuration du serveur", true
+		}
+		if t.Key == "update" && s.Cfg.Update.Repo == "" {
+			row.Every, row.Locked = "désactivée : aucun dépôt GitHub configuré", true
+		}
+		if t.Key == "missing" && !jobs.AutoSearchOn(s.Store) {
+			row.Every, row.Locked = "désactivée dans les Réglages (recherche automatique)", true
+		}
+		if j, ok := byName[t.Job]; ok {
+			row.Ran, row.OK, row.Detail = true, j.OK, abrege(j.Detail)
+			row.Last = fr.DateTime(j.At)
+		}
+		d.Tasks = append(d.Tasks, row)
+	}
+	_ = backup.Prune(s.Cfg.Backup.Dir) // jamais plus de 7 sauvegardes
+	for _, b := range backup.List(s.Cfg.Backup.Dir) {
+		d.Backups = append(d.Backups, backupRow{b.Name, fr.DateTime(b.At), humanSize(b.Size)})
+	}
+	s.render(w, page, http.StatusOK, view{Title: title, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+func (s *Server) runTask(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	key := r.PostFormValue("tache")
+	if s.Tasks == nil {
+		redirectMsg(w, r, "/reglages/taches", "Tâches indisponibles.")
+		return
+	}
+	if err := s.Tasks(r.Context(), key); err != nil {
+		redirectMsg(w, r, "/reglages/taches", "Échec : "+err.Error())
+		return
+	}
+	s.logHistory("system", 0, "task_run", key, "lancée à la main")
+	redirectMsg(w, r, "/reglages/taches", "Tâche lancée.")
+}
+
+// taskSave enregistre l'activation et la fréquence (ou l'heure) d'une tâche planifiée.
+func (s *Server) taskSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	key := r.PostFormValue("tache")
+	st := jobs.TaskState{Enabled: r.PostFormValue("active") == "1", Value: atoi(r.PostFormValue("valeur"))}
+	if err := jobs.SaveTask(s.Store, key, st); err != nil {
+		redirectMsg(w, r, "/reglages/taches", "Non enregistré : "+err.Error())
+		return
+	}
+	s.logHistory("system", 0, "task_edit", key, fmt.Sprintf("active=%v valeur=%d", st.Enabled, st.Value))
+	redirectMsg(w, r, "/reglages/taches", "Tâche enregistrée.")
+}
+
+func (s *Server) backupNow(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	if _, err := backup.Run(s.Store.DB, s.Cfg.Backup.Dir, s.Cfg.Backup.Keep*10, time.Now()); err != nil {
+		redirectMsg(w, r, "/reglages/sauvegardes", "Sauvegarde en échec : "+err.Error())
+		return
+	}
+	redirectMsg(w, r, "/reglages/sauvegardes", "Sauvegarde créée et vérifiée.")
+}
+
+func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	if s.Restart == nil {
+		redirectMsg(w, r, "/reglages/sauvegardes", "Restauration indisponible dans ce mode.")
+		return
+	}
+	// sauvegarde de sécurité de l'état actuel, puis restauration au prochain démarrage
+	if _, err := backup.Run(s.Store.DB, s.Cfg.Backup.Dir, s.Cfg.Backup.Keep*10, time.Now()); err != nil {
+		redirectMsg(w, r, "/reglages/sauvegardes", "Restauration annulée, sauvegarde de sécurité impossible : "+err.Error())
+		return
+	}
+	if err := backup.Stage(s.Cfg.Backup.Dir, s.Cfg.DataDir, r.PostFormValue("nom")); err != nil {
+		redirectMsg(w, r, "/reglages/sauvegardes", "Restauration annulée : "+err.Error())
+		return
+	}
+	s.logHistory("system", 0, "restore", r.PostFormValue("nom"), "restauration demandée")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="12;url=/"><p>Restauration en cours : mediahub redémarre, retour automatique dans quelques secondes…</p>`)
+	go func() { time.Sleep(500 * time.Millisecond); s.Restart() }()
+}

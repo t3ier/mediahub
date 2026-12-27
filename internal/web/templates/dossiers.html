@@ -1,0 +1,52 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Dossiers racines</h1>
+<div class="entete">
+<button type="button" data-ouvre="racine-ajout">{{icon "ajouter"}}Ajouter un dossier</button></div>
+<div class="card table-wrap"><table class="stack table-alignee table-statut">
+  <thead><tr><th>Dossier</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>{{range .Roots}}<tr>
+    <td class="cellule-nom"><span class="mono tronque" title="{{.Path}}">{{.Path}}</span>{{if .Missing}}<span class="detail"><span class="badge err">{{icon "erreur"}}Introuvable sur le serveur</span></span>{{end}}</td>
+    <td class="nowrap">{{if .Used}}<span class="badge info">{{.Used}} média{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted">aucun média</span>{{end}}</td>
+    <td class="col-actions"><div class="actions-ligne">
+      <button type="button" class="btn-icone btn-discret" data-ouvre="racine-{{.Slug}}" title="Modifier" aria-label="Modifier {{.Path}}">{{icon "crayon"}}</button>
+      {{if not .Used}}<form method="post" action="/dossiers/supprimer" class="inline" data-confirme="Retirer {{.Path}} des dossiers racines ? Rien n'est supprimé sur le disque."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="chemin" value="{{.Path}}"><button class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer {{.Path}}">{{icon "corbeille"}}</button></form>{{end}}
+    </div></td>
+  </tr>{{else}}<tr><td colspan="3">Aucun dossier racine.</td></tr>{{end}}</tbody>
+</table></div>
+<p class="aide">Un dossier utilisé par des médias ne peut pas être retiré : déplace d'abord ces médias (fiche du média, « Fichiers et dossier »), ou modifie le chemin du dossier.</p>
+{{range .Roots}}
+<dialog id="racine-{{.Slug}}" class="fenetre fenetre-petite" aria-labelledby="racine-{{.Slug}}-t">
+<form method="post" action="/dossiers/modifier"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ancien" value="{{.Path}}">
+  <div class="fenetre-tete"><span class="puce accent">{{icon "dossier"}}</span><div><h2 id="racine-{{.Slug}}-t">Modifier le dossier</h2><p class="muted mono">{{.Path}}</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps">
+    <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" value="{{.Path}}" required autocomplete="off"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p>
+    <p class="aide">Le nouveau dossier doit déjà exister. {{if .Used}}Les {{.Used}} média(s) rangés ici suivront le nouveau chemin dans mediahub, mais <strong>aucun fichier n'est déplacé</strong> : fais-le toi-même sur le serveur (dossier renommé ou remonté ailleurs).{{else}}Aucun média n'utilise ce dossier.{{end}}</p></div>
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+</dialog>
+{{end}}
+<dialog id="racine-ajout" class="fenetre fenetre-petite" aria-labelledby="racine-ajout-t">
+<form method="post" action="/dossiers/ajouter"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <div class="fenetre-tete"><span class="puce accent">{{icon "ajouter"}}</span><div><h2 id="racine-ajout-t">Ajouter un dossier racine</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps">
+    <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" required autocomplete="off" placeholder="/data/media/series"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p><p class="aide">Le dossier doit déjà exister sur le serveur : mediahub ne le crée pas.</p></div>
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+</form>
+</dialog>
+<dialog id="parcourir" class="fenetre fenetre-petite" aria-labelledby="parcourir-t">
+<div class="fenetre-tete"><span class="puce accent">{{icon "dossier"}}</span><div><h2 id="parcourir-t">Choisir un dossier</h2><p class="muted">Dossiers du serveur mediahub.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps" data-parcours-corps></div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="button" data-choisir="" disabled>{{icon "valide"}}Choisir ce dossier</button></div>
+</dialog>
+
+<dialog id="aide-ecriture" class="fenetre fenetre-petite" aria-labelledby="aide-ecriture-t">
+<div class="fenetre-tete"><span class="puce warn">{{icon "alerte"}}</span><div><h2 id="aide-ecriture-t">Autoriser l'écriture</h2><p class="muted">À faire sur le serveur, en SSH.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps" data-aide-corps></div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Fermer</button></div>
+</dialog>
+
+<h2 class="titre-section">Espace occupé</h2>
+<div class="card">{{template "stockage" .Storage}}</div>
+{{end}}{{end}}

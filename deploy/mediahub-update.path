@@ -1,0 +1,9 @@
+[Unit]
+Description=mediahub - demande de mise à jour déposée par l'interface
+
+[Path]
+PathExists=/var/lib/mediahub/update.request
+Unit=mediahub-update.service
+
+[Install]
+WantedBy=multi-user.target

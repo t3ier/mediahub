@@ -1,0 +1,9 @@
+[Unit]
+Description=mediahub - installation d'une mise à jour
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/mediahub/update.sh
+TimeoutStartSec=900

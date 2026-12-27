@@ -1,0 +1,155 @@
+# Charte graphique et technique de l'interface mediahub
+
+Version du 27/12/2026. Ce document est **la** référence : il décrit l'état réel de l'interface, pas son historique. Une règle qui change se corrige à sa place, on n'ajoute pas de section « révision ». Ce qu'une machine peut vérifier l'est par `go test ./internal/web` (§10).
+
+L'interface s'inspire de Netflix, en clair comme en sombre : l'image d'abord (grandes images de fond, grilles et rangées d'affiches), fonds neutres, angles presque droits, une seule couleur de marque (le rouge), peu de texte. Elle garde les règles de lisibilité et de toucher d'iOS. L'inspiration s'arrête au style : ni nom, ni logo, ni police de Netflix.
+
+Pour ajouter une page ou un composant : partir d'une page existante et n'utiliser que les classes et jetons existants. S'il manque quelque chose, créer d'abord le jeton (`tokens.css`), puis le composant (`components.css`).
+
+## 1. Principes
+
+1. **L'image d'abord** : affiches et images de fond portent les écrans ; le texte se limite à ce qui sert à décider. La couleur n'apparaît que pour une raison : un état (vert, orange, rouge, bleu) ou la marque. Ce qui se touche est à l'encre du thème.
+2. **Un seul endroit pour décider** : toute couleur, taille, longueur, durée ou ombre est un jeton de `static/css/tokens.css`. Aucune valeur en dur dans un composant ou un gabarit, aucun style en ligne, aucun `.style.` en JavaScript.
+3. **Téléphone d'abord** : la mise en page de base est celle du téléphone ; les écrans plus larges l'enrichissent.
+4. **Rendu serveur, JavaScript en amélioration** : les pages fonctionnent sans JavaScript ; un script sans dépendance ajoute le confort.
+5. **Rapide par construction** : peu d'octets, peu de requêtes, rien de bloquant.
+
+## 2. Typographie
+
+**Police** : celle du système (`-apple-system`, soit SF Pro sur les appareils Apple), *Geist* ailleurs. Chasse fixe (noms de release, chemins, journaux) : SF Mono, sinon *Geist Mono*. Les deux fichiers Geist sont auto-hébergés en WOFF2, `font-display: swap`.
+
+| Style d'Apple | Jeton | Téléphone | Ordinateur | ≥ 1280 px | navigation en haut |
+|---|---|---|---|---|
+| Grand titre | `--texte-xxl` | 34 px | 28 px | titre de la page (téléphone), titre d'une fiche |
+| Titre 3 | `--texte-xl` | 22 px | 20 px | titre de section |
+| Titre de carte | `--texte-l` | 17 px | 17 px | titre d'une carte, d'un réglage |
+| Corps | `--texte-corps` | 17 px | 14 px | texte courant |
+| Sous-titre | `--texte-m` | 15 px | 14 px | information secondaire |
+| Note | `--texte-s` | 13 px | 13 px | descriptions, boutons compacts, tableaux |
+| Légende | `--texte-xs` | 12 px | 12 px | pastilles, intertitres |
+| Onglet | `--texte-onglet` | 11 px | 11 px | nom d'un onglet de la barre du bas |
+
+Graisses 400, 500 et 600 ; grands titres et titres de section en 700, avec un crénage resserré. Un champ de saisie fait au moins 16 px sur un écran tactile (sinon iOS zoome).
+
+## 3. Couleurs et formes
+
+Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → **sémantiques** → composants. Le thème suit le système (une seule définition par jeton avec `light-dark()`) ; le bouton de bascule force `data-theme`.
+
+- **Fonds** : blanc et surfaces gris très clair `#f3f3f3` en clair ; noir charbon `#141414` et surfaces `#1f1f1f` en sombre.
+- **Contrôles neutres** : boutons, liens, onglet courant, cases et compteurs sont à l'encre du thème (`--accent` = noir en clair, blanc en sombre). Le bouton principal est un fond encre avec texte inverse (`--sur-accent`). Un lien dans une phrase est souligné.
+- **Rouge de la marque** (`--marque`, `#e50914`) : uniquement le logo, les barres de progression, l'onglet courant sur ordinateur et le contour de focus. **Pas de dégradé** de couleur ; les seuls dégradés sont les voiles posés sur les images. Le graphique de charge a ses trois couleurs de série (`--serie-1` à `--serie-3`), validées pour le daltonisme.
+- **Suppression** : `--fond-danger` reste foncé dans les deux thèmes, avec un texte blanc (`--sur-danger`).
+- **États**, un sens chacun, jamais décoratifs : vert = présent ou réussi, orange = manquant ou attention, rouge = échec ou suppression, bleu = information. L'interrupteur allumé est vert, comme sur iOS.
+- **Contraste** WCAG AA : 4,5:1 pour tout texte, 3:1 pour le contour d'un champ (vérifié par test dans les deux thèmes).
+- **Rayons** : angles presque droits : 3 (`--rayon-s`), 4 (`--rayon-m` : boutons, champs, affiches), 6 (`--rayon-l` : cartes), 8 px (`--rayon-xl`). Le rond (`--rayon-rond`) reste aux interrupteurs, barres de progression et compteurs. Aucun bouton n'a d'ombre.
+- **Ombres** : seulement sur ce qui flotte (listes ouvertes, fenêtres). Une carte n'a ni cadre ni ombre : sa teinte la détache.
+- **Texte sur une image** : toujours blanc (`--sur-image`) sur un voile sombre (`--voile-image`), dans les deux thèmes.
+- **Espacement** : grille de 4 px, `--e1`…`--e8` (4, 8, 12, 16, 24, 32, 48, 64). Marge de page 16 px sur téléphone, 24 px au-delà.
+- **Mouvement** : 120, 200 et 320 ms ; `prefers-reduced-motion` respecté.
+
+## 4. Espacement et alignement
+
+1. **Aucun élément ne porte de marge.** L'écart est décidé par le conteneur, avec `gap`.
+2. **Tout conteneur est un flex ou une grille avec un `gap` de l'échelle.** Le sélecteur « `> * + *` » est interdit.
+3. **Marges tolérées** : `var(--e0)`, `auto`, et les rares cas où `gap` est impossible, avec le commentaire `/* exception : raison */` sur la ligne.
+4. **Pas de `!important`** (hors `[hidden]` et mouvement réduit).
+5. **Pas de cadre dans un cadre** : un seul conteneur par groupe (pas de carte dans une fenêtre, pas de second cercle autour d'un numéro d'étape).
+6. **Texte trop long** : rogné par `text-overflow: ellipsis`, avec le texte complet en `title`. Ce qui doit se lire en entier passe à la ligne (`coupe`).
+7. **Aucun défilement horizontal** de la page. Seules exceptions : une rangée d'onglets (`.defile-x`) les rangées d'affiches et le carrousel de l'accueil.
+
+## 5. Boutons et contrôles
+
+- **Trois niveaux** : *plein* (encre) pour l'action principale, une seule par groupe ; *gris* (`btn-secondaire` : fond gris, texte encre) pour les autres ; *simple* (`btn-discret`) pour « Annuler ». Une suppression est en rouge (`btn-danger` plein, ou teinté avec `texte-danger`).
+- **Libellé de bouton** : 15 px demi-gras sur téléphone, 13 px pour un bouton compact.
+- **Un bouton d'action porte un symbole et un texte** (`{{icon "x"}}Verbe`). Exceptions : « Annuler » (texte seul) ; les listes « Filtrer », « Trier » et les `select` (texte seul) ; fermer, retour et actions d'une ligne de tableau sur grand écran (symbole seul, avec `title` et `aria-label`).
+- **Libellé d'action** : un verbe à l'infinitif. Quand le long ne tient pas, un libellé court distinct (`libelle-court`, `data-court`) est permis : un mot entier, jamais une abréviation, le libellé complet restant en `title`.
+- **Pieds de fenêtre** : toujours visibles. Sur téléphone les boutons se partagent la largeur ; à partir de la deuxième étape d'un formulaire, « Précédent » remplace « Annuler » (la croix reste).
+- **Listes** (`select`, `details.menu-tri`) : grises, à la largeur de leur contenu ; les menus se ferment au clic ailleurs et à Échap.
+- **Voir tout** : quand une carte ne montre qu'un extrait, le lien « Voir tout » (simple, chevron) est à droite de son titre, sur la même ligne. Jamais de bouton sous la liste.
+- **Cibles** ≥ 44 px sur téléphone et écran tactile ; focus visible ; jamais de `outline: none`.
+- **Appui** : tout élément touchable change de fond à l'appui, avec des angles arrondis qui débordent un peu du contenu.
+- **Icônes** : un seul sprite SVG (`img/icones.svg`, tracés Lucide), en `currentColor`. Zéro emoji. Tout symbole seul a un `title`.
+- **Infobulles** : au survol et au clavier seulement, jamais au doigt. Aucune information indispensable n'en dépend.
+
+## 6. Composants
+
+- **Carte** (`.card`) : un groupe, surface unie sans cadre. Une tuile (`.tuile`) a un en-tête sur une ligne (icône et titre).
+- **Listes et tableaux** : en-tête discret, **aucun trait entre les lignes** : c'est l'espace qui sépare (ligne d'au moins 44 px). Sur téléphone, une même hiérarchie partout : titre au corps, information au sous-titre, date et détail en note. Le titre d'une ligne est à la couleur du texte (c'est la ligne qui se touche). Sous 640 px, `table.stack` devient des lignes empilées avec leurs boutons gris en bas ; un état ou un interrupteur reste à droite du nom (`table-statut`) ; sous un titre à affiche, le texte s'aligne sur le titre (`avec-affiche`).
+- **Tableaux jumeaux** d'une page : `table-alignee` et mêmes largeurs de colonne.
+- **Affiches** (`.affiches`, `.affiche`) : grille (Médias) ou rangée qui défile (accueil). Format 2:3, titre et une ligne de détail dessous (la valeur sur laquelle on trie) ; une pastille seulement si un fichier manque ou arrive. Sans affiche, un fond neutre. Au survol, l'affiche grossit légèrement.
+- **Image de tête** (`.heros`) : accueil et fiche, à fond perdu. Titre **en haut à gauche** (`--texte-xl`) sur un voile sombre, bouton en bas sur un second voile, dans les deux thèmes. Sans image de fond, la fiche montre l'affiche centrée.
+- **Carrousel** (accueil) : six images au plus (prochaines sorties puis bibliothèque), défilement au doigt, points pour choisir, avance seul toutes les 7 secondes jusqu'au premier toucher ; immobile si les animations sont réduites.
+- **Sélection multiple** (bibliothèque) : les cases n'apparaissent qu'après « Sélectionner » (ou dès qu'une affiche est cochée). Les actions **restent épinglées sous la recherche** pendant le défilement ; jamais de barre flottante en bas. La suppression et la restauration demandent « Êtes-vous sûr ? », sans rien à saisir. En mode sélection, toucher une affiche la coche.
+- **Peu de texte** : pas de paragraphe d'introduction sous un titre, ni d'aide qui répète le libellé. Les Réglages sont une liste par groupe (Téléchargements, Bibliothèque, Système, Apparence et session) : une ligne par réglage, icône, nom, puis chevron, interrupteur ou bouton, sans description ni trait de séparation.
+- **Page ou fenêtre** : un profil ou un format s'ouvre en page, avec retour ; « Fichiers » et « Import manuel » s'ouvrent en fenêtre venant du bas ; la fenêtre sert aussi aux actions courtes (dupliquer, supprimer, confirmer, résoudre) et à la recherche de releases, dont les résultats arrivent au fur et à mesure.
+- **Boutons sur téléphone** : rectangulaires dès qu'ils portent un libellé ; ronds seulement sans texte.
+- **Fiche** : image de tête ; actions (sur téléphone, parts égales avec symbole au-dessus) ; résumé ; qualité, voix, sous-titres et identifiants en pastilles ; un seul « Détails » replié (nom du fichier, score, taille, date, groupe, profil, dossier).
+- **Téléchargement arrêté** (quarantaine ou échec) : un bouton « Résoudre » dans la file ouvre la raison, les fichiers reçus et les choix (importer les épisodes reconnus, chercher une autre version, réessayer, retirer).
+- **Téléchargements** : la barre de progression suffit, ni pourcentage, ni débit, ni temps restant. Épisode au format S01E01, à droite du titre. Sans téléchargement, la carte le dit.
+- **Cases à cocher** : angles de 4 px ; un rond se lit comme un bouton radio.
+- **Fenêtres** : `.fenetre-tete / -corps / -pied` ; sur téléphone, une feuille qui monte du bas, 80 % de l'écran au plus. Un formulaire long est découpé en trois ou quatre étapes. Une confirmation reprend le verbe de l'action.
+- **Fichiers et dossier** : d'abord le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers et le déplacement du dossier sont repliés.
+- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release (qualité et taille en tête, nom ensuite, bouton rond à droite). Les motifs de rejet se déplient au toucher : jamais dans une infobulle seule.
+- **Dossiers racines** : communs à tous les types de média.
+
+## 7. Mise en page et navigation
+
+| Écran | Largeur | Disposition |
+|---|---|---|
+| Téléphone | < 640 px | une colonne, grand titre, barre d'onglets en bas |
+| Tablette | 640–1279 px | navigation en haut ; sous 1024 px les colonnes secondaires s'effacent (`.cache-etroit`) |
+| Ordinateur | ≥ 1280 px | navigation latérale avec libellés |
+
+- **Navigation** : Accueil, Médias, Agenda, Activité, Réglages. L'ajout d'un média passe par la recherche.
+- **Barre d'onglets (téléphone)** : pleine largeur, collée en bas, unie, avec une ligne fine au-dessus ; l'onglet courant est à l'encre et en gras, les autres en gris.
+- **Barre du haut (à partir de 640 px)** : logo, liens en texte, recherche à droite ; l'onglet courant est souligné en rouge.
+- **Recherche** : sur téléphone, à côté du logo, collée au défilement.
+- **Repères** : sur ordinateur, un fil d'Ariane sous la barre sert de titre (masqué quand une image de tête s'affiche). Sur téléphone, pas de fil : un grand titre, et un bouton de retour sur les sous-pages.
+- **Listes longues** : au-delà de 50 lignes, pagination. Seule exception : l'Agenda.
+- **Accueil** : image de tête (prochaine sortie, sinon un média de la bibliothèque qui change chaque jour), lien « manquants » s'il y en a, rangées Prochaines sorties, films et séries (ordre différent chaque jour), puis Stockage. Ni téléchargements en cours ni « derniers arrivés ».
+- **Agenda** : pas de carte englobante. La date sert de séparateur (« Jeudi 07/01/2027 » à gauche, « Dans 12 jours » à droite), suivie des sorties du jour ; titre puis épisode à sa droite ; une pastille seulement pour « Présent » ou « Manquant ».
+- **Activité** : un seul graphique de charge avec sa légende, échelle en pourcentage à gauche et débit à droite ; au survol ou au toucher, un trait, un point sur chaque courbe et une infobulle alignée (couleur, nom, valeur). La file se cherche, se filtre et se trie sur une seule ligne. Pas d'onglet Journal. Les échecs identiques de l'historique sont regroupés (« 5 fois ») ; « Supprimer les échecs » les efface.
+- **Recherche interactive** : deux listes « Afficher » et « Trier » au-dessus des résultats ; sur téléphone, les motifs de rejet ont leur propre ligne, leur bouton ne bouge pas quand on l'ouvre.
+- **Agenda** : intertitres de période (Aujourd'hui, Cette semaine, Ce mois-ci, puis le mois), date en grand à gauche, grande vignette et titre.
+
+## 8. Chargement, performance et images
+
+- **Squelettes** pour ce qui arrive après l'affichage, place réservée d'avance. Barre de progression fine pour les navigations longues (jamais pour un lien qui ouvre une fenêtre).
+- **Mise à jour immédiate** de l'écran pour les actions réversibles, avec retour arrière si le serveur refuse ; jamais pour une suppression.
+- **Fichiers statiques** à nom empreinté, gardés un an (`immutable`), compressés en gzip. Les pages sont `no-store`. Budgets : CSS ≤ 30 Ko et JavaScript ≤ 20 Ko compressés.
+- **Appels sortants** : toujours avec un délai maximal ; les appels TMDB identiques et simultanés n'en font qu'un.
+- **Traces** : en-tête `Server-Timing` ; OpenTelemetry désactivé tant qu'aucun collecteur n'est configuré.
+- **Images** : affiches (92, 185, 342 px) et images de fond (780, 1280 px) récupérées par le serveur, redimensionnées et mises en cache ; `width`, `height`, `alt` et `loading` obligatoires. Formats SVG et WebP ; seule exception, les icônes d'application `img/app-*.png` exigées par iOS et Android.
+- **Application installable** : sur iOS, Partager › Sur l'écran d'accueil. Pas de service worker : une page restée ouverte compare son `data-build` à `/healthz` et se recharge si le serveur a changé.
+
+## 9. Contenu et langue
+
+Tout en français, tutoiement, dates `JJ/MM/AAAA`, heure sur 24 h. Tout texte affiché commence par une majuscule (fonction `maj` pour les valeurs venues du code). Ni point d'exclamation, ni jargon, ni nom de réglage technique dans un message. Les erreurs sont dites en français avec ce qu'il faut faire.
+
+**Notifications Discord** : un seul modèle pour toutes. Le titre commence par **un seul** emoji de couleur, sans symbole à côté : 🟢 ajout, ⬆️ mise à niveau, 🔴 torrent retiré, sinon ✅ réussite, ⚠️ attention, ❌ échec, ⬇️ téléchargement lancé, ℹ️ information. Puis les informations clés séparées par un tiret simple « - » (dans le titre aussi), sans indexeur sur un ajout, les langues en drapeaux, et la raison en une phrase s'il y a un problème. La ligne « type » disparaît quand le symbole le dit déjà. Jamais de caractère `` ` `` (il s'affiche tel quel dans l'aperçu du téléphone), pas de nom de release, de chemin ni d'identifiant technique.
+
+## 10. Vérification automatique
+
+`go test ./internal/web` (`charte_test.go`) échoue en cas de : style en ligne ; couleur ou longueur en dur hors `tokens.css` ; marge non justifiée, `!important` ou « `> * + *` » ; bouton icône sans `title` et `aria-label` ; `<label for>` ; contraste sous le seuil ; plus de deux familles de polices embarquées ; image ni SVG ni WebP ou sans dimensions ; budget dépassé ; champ sans `autocomplete` ou bouton destructif non signalé ; `outline: none` ; texte sous 12 px ou champ sous 16 px ; « · » ou flèche décorative dans un gabarit ; tuile, marque, tableaux jumeaux, tri ou bloc dépliable hors règle.
+
+Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures à 320, 390 et 1280 px, en clair et en sombre, sans débordement horizontal.
+
+## Décisions du 27/12/2026
+
+- **Interrupteur** (Material 3) : rail arrondi contouré et petite pastille à l'arrêt ; en marche, rail rouge de la marque, pastille agrandie et cochée.
+- **Carrousel d'accueil** : toute l'affiche est le lien, sans bouton ni infobulle ; une image à la fois, en fondu enchaîné (jamais de défilement), léger zoom, suivante après 7 s et en boucle, au balayage aussi ; points resserrés sur l'image. Mouvement réduit : ni zoom ni passage automatique.
+- **Listes de tri** : le critère actif porte un chevron qui donne le sens.
+- **Langues** (fiche) : drapeaux nommés par infobulle ; une langue sans drapeau reste écrite.
+- **Fenêtre au contenu long** (Fichiers, Import manuel, recherche) : sa hauteur est fixée dès l'ouverture (`data-haute`).
+- **Ambiance** : l'image du carrousel et de la fiche éclaire la page, très floutée et discrète (plus marquée en sombre). Absente en mode économie de données.
+- **Fiche sur grand écran** : affiche en portrait à gauche, le reste à droite.
+- **Colonnes d'Activité** : redimensionnables à la souris ; largeurs oubliées au rechargement.
+- **Tableaux d'Activité** : une donnée par colonne (Source et Qualité séparées) ; aucune colonne plus étroite que son titre ; « Résoudre » est une icône à infobulle.
+- **Mise à jour** : une ligne des Réglages (Système). « À jour », ou un bouton « Installer vX.Y.Z » confirmé ; pendant l'installation la page attend et se recharge.
+- **Pas de fil d'Ariane** : le titre de la page sur toutes les tailles, le retour sur téléphone.
+- **Images en tête** : collées à la barre du haut, fondues dans la page en haut et en bas.
+- **Fiche** : l'en-tête dit l'année et le statut, ni le type ni la taille.
+- **Épisodes sur téléphone** : titre puis date et qualité à gauche, trois actions rondes à droite, comme l'en-tête d'une saison.
+- **File d'attente sur grand écran** : État et Progression en colonnes distinctes, la barre remplit la sienne ; cellules centrées sur une même ligne.
+- **Rangée d'outils** : champ, listes et boutons de même hauteur.
+- **Infobulles** : jamais pour redire un texte visible ; sur un texte rogné, seulement quand il l'est (`data-bulle-rogne`).

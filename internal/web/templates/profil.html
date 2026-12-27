@@ -1,0 +1,31 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">{{.Name}} <span class="muted">({{.Label}})</span></h1>
+<form method="post" action="/reglages/profils/{{.App}}/{{.ID}}" class="pile" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}">
+
+<section class="card etape" data-etape="Nom et qualités">
+ <div class="etape-tete"><div><h2>Nom et qualités acceptées</h2><p class="muted">Qualités acceptées, de la meilleure à la moins bonne.</p></div></div>
+ <div class="champ"><label>Nom <input name="nom" value="{{.Name}}" required autocomplete="off"></label></div>
+ <div class="liste-cases">{{range .Items}}<input type="hidden" name="tous_q" value="{{.ID}}"><label><input type="checkbox" name="q_{{.ID}}" value="1"{{if .Allowed}} checked{{end}}> {{.Name}}</label>{{end}}</div>
+</section>
+
+<section class="card etape" data-etape="Mises à niveau">
+ <div class="etape-tete"><div><h2>Mises à niveau</h2></div></div>
+ <div class="champ"><label><input type="checkbox" name="upgrade" value="1"{{if .UpgradeAllowed}} checked{{end}}> Autoriser les mises à niveau</label><p class="aide">Si tu décoches, le premier fichier importé est conservé.</p></div>
+ <div class="champ"><label>Qualité à atteindre
+  <select name="seuil" autocomplete="off">{{range .Items}}{{if .Allowed}}<option value="{{.ID}}"{{if eq .ID $.Data.Cutoff}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+  <p class="aide">Dès qu'un fichier a cette qualité (ou mieux), mediahub arrête de chercher une meilleure qualité. La liste reprend les qualités acceptées à l'ouverture du profil : enregistre d'abord si tu viens d'en cocher une nouvelle.</p></div>
+ <div class="grille-champs">
+  <div class="champ"><label>Score minimum <input type="number" name="score_min" value="{{.MinScore}}" autocomplete="off"></label><p class="aide">Une release dont le score total est en dessous est refusée.</p></div>
+  <div class="champ"><label>Score à atteindre <input type="number" name="score_seuil" value="{{.CutoffScore}}" autocomplete="off"></label><p class="aide">Au-delà de ce score, mediahub arrête de chercher mieux.</p></div>
+  <div class="champ"><label>Écart minimal pour remplacer <input type="number" name="score_diff" value="{{.MinUpgrade}}" autocomplete="off"></label><p class="aide">Points d'avance qu'une release doit avoir pour remplacer le fichier en place. Négatif : une baisse est tolérée.</p></div>
+ </div>
+</section>
+
+<section class="card etape" data-etape="Points des formats">
+ <div class="etape-tete"><div><h2>Points donnés par chaque format personnalisé</h2><p class="muted">Positif : favorisé. Négatif : pénalisé. 0 : ignoré.</p></div></div>
+ {{if .Scores}}<div class="grille-points">{{range .Scores}}<label><span title="{{.Name}}">{{.Name}}</span><input type="number" name="f_{{.ID}}" value="{{.Score}}" autocomplete="off"></label>{{end}}</div>{{else}}<p class="muted">Aucun format personnalisé.</p>{{end}}
+</section>
+
+<div class="barre-envoi"><a class="btn btn-discret" href="/reglages/profils" data-ferme>Annuler</a><button type="submit">{{icon "valide"}}Enregistrer le profil</button></div>
+</form>
+{{end}}{{end}}

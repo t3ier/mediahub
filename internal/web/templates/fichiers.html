@@ -1,0 +1,26 @@
+{{define "content"}}{{with .Data}}
+<h1 class="sr-only">Fichiers et dossier</h1>
+{{if .Groups}}<section class="renommage">
+<h2 class="titre-section">Renommer</h2>
+<ul class="avant-apres">{{range .Groups}}
+  {{if and .New (ne .Old .New)}}<li><p><span class="badge">Avant</span><span class="muted">Dossier {{if .Old}}{{.Old}}{{else}}du média{{end}}</span></p><p><span class="badge ok">Après</span><span>Dossier {{.New}}</span></p></li>{{end}}
+  {{range .Files}}<li><p><span class="badge">Avant</span><span class="muted">{{.Old}}</span></p>{{if .Conflict}}<p><span class="badge warn">Gardé</span><span class="warn">{{.Conflict}}</span></p>{{else}}<p><span class="badge ok">Après</span><span>{{.New}}</span></p>{{end}}</li>{{end}}{{end}}
+</ul>
+{{if .Ready}}<form method="post" action="/media/{{.MediaID}}/renommer" class="barre-fixe"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "crayon"}}Renommer {{.Ready}} fichier{{if gt .Ready 1}}s{{end}}</button></form>{{end}}
+</section>{{else if .Files}}<p class="ligne-serree"><span class="badge ok">{{icon "ok"}}Noms conformes</span></p>{{end}}
+<details class="card repli"{{if le (len .Files) 3}} open{{end}}><summary>Fichiers <span class="compte">{{len .Files}}</span></summary>
+<ul class="liste-fichiers">{{range .Files}}<li><div><span class="nom">{{.Name}}</span><span class="muted">{{if .Folder}}{{.Folder}}, {{end}}{{.Quality}}, {{.Size}}</span>{{if not .Present}}<span class="badge err">{{icon "erreur"}}Absent du disque</span>{{end}}</div>
+{{if $.Data.CanDelete}}<form method="post" action="/media/{{$.Data.MediaID}}/fichier/supprimer" class="inline" data-confirme="Supprimer définitivement ce fichier et ses sous-titres du disque ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="fichier" value="{{.ID}}"><button class="btn-icone btn-discret danger" title="Supprimer le fichier" aria-label="Supprimer le fichier">{{icon "corbeille"}}</button></form>{{end}}</li>
+{{else}}<li>Aucun fichier.</li>{{end}}</ul>
+<p class="aide">Un fichier supprimé est effacé définitivement du disque.</p>
+</details>
+<details class="card repli"><summary>Déplacer le dossier</summary>
+<p class="muted coupe">Dossier actuel : <code>{{.Dir}}</code>. Sur le même disque les fichiers sont déplacés, sinon copiés puis l'ancien dossier supprimé. Refusé si la destination existe.</p>
+<form method="post" action="/media/{{.MediaID}}/deplacer"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<div class="grille-champs">
+<div class="champ"><label>Dossier racine <select name="racine" autocomplete="off">{{range .Roots}}<option value="{{.}}"{{if eq . $.Data.Root}} selected{{end}}>{{.}}</option>{{end}}</select></label></div>
+<div class="champ"><label>Nom du dossier <input name="dossier" value="{{.Folder}}" autocomplete="off"></label></div>
+</div>
+<div class="barre-envoi"><a class="btn btn-discret" href="/media/{{.MediaID}}" data-ferme>Annuler</a><button type="submit">{{icon "dossier"}}Déplacer</button></div></form>
+</details>
+{{end}}{{end}}

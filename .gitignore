@@ -1,0 +1,22 @@
+/bin/
+/dist/
+*.db
+*.db-wal
+*.db-shm
+config.yaml
+update.env
+testdata/private/
+*.exe
+.dev/
+.claude/
+
+# Outils et rapports personnels, hors du dépôt
+.agents/
+.codex/
+.unslop-anything/
+skills-lock.json
+.github/skills/
+.github/agents/
+.github/hooks/
+audit-apple-design.md
+visiteurs-rapport/

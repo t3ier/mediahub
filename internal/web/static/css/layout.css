@@ -1,0 +1,86 @@
+/* Mise en page : navigation, barre du haut, contenu, grilles. Smartphone d'abord, puis portable (≥ 640), puis grand écran (≥ 1280). */
+.app { min-height: var(--pleine-hauteur); display: block; }
+
+/* Navigation façon plateforme vidéo. Smartphone : barre pleine largeur collée en bas, 5 icônes nommées ; l'onglet courant
+   est en encre et en gras, les autres en gris. À partir de 640 px : barre en haut, liens en texte, recherche à droite. */
+.nav {
+  position: fixed; inset: auto 0 0 0; z-index: var(--z-nav); display: flex; align-items: center; justify-content: space-between; gap: var(--e1);
+  background: var(--fond); border-top: var(--trait) solid var(--bordure);
+  padding: var(--e1) max(var(--e1), env(safe-area-inset-right)) max(var(--e1), env(safe-area-inset-bottom)) max(var(--e1), env(safe-area-inset-left));
+}
+.nav .nav-marque { display: none; }
+.nav a {
+  user-select: none; -webkit-user-select: none;
+  position: relative; flex: 1 1 auto; height: var(--haut-onglet); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e1);
+  min-height: var(--haut-tactile); padding: var(--e1); color: var(--texte-discret); font-size: var(--texte-onglet); font-weight: var(--graisse-moyenne);
+  line-height: var(--interligne-serre); border-radius: var(--rayon-m); text-decoration: none; transition: color var(--duree) var(--sortie);
+}
+.nav a > span { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav a > .icone { width: var(--taille-icone-nav); height: var(--taille-icone-nav); }
+/* Le survol n'existe qu'avec une souris ; au toucher, :active puis .appui (posée par le script) répondent tout de suite. */
+@media (hover: hover) { .nav a:hover { color: var(--texte); text-decoration: none; } }
+.nav a:active, .nav a.appui { background: var(--surface); color: var(--texte); transition: none; }
+.nav a[aria-current="page"] { color: var(--texte); font-weight: var(--graisse-titre); transition: none; }
+
+/* Barre du haut (smartphone) : logo et recherche collés en haut, sur un fond uni. */
+.contenu > .barre-haut {
+  position: sticky; top: var(--e0); z-index: var(--z-nav); display: flex; align-items: center; justify-content: center; gap: var(--e3);
+  margin: calc(var(--pad) * -1) calc(var(--pad) * -1) var(--e0); /* exception : la barre occupe toute la largeur, par-dessus le padding du contenu */
+  padding: var(--e3) var(--pad); background: var(--fond);
+}
+.marque-mobile { display: inline-flex; flex: none; }
+.retour-tel { flex: none; }
+.titre-tel { font-size: var(--texte-xxl); font-weight: var(--graisse-titre); letter-spacing: var(--crenage-titre); overflow-wrap: anywhere; }
+.recherche-globale { position: relative; flex: 1; width: 100%; max-width: var(--larg-recherche); }
+.recherche-globale input { min-height: var(--haut-controle); border-color: transparent; padding-inline: var(--e4); background: var(--surface-2); }
+
+/* Contenu : une seule règle d'espacement vertical (--e4) entre les blocs, aucune marge sur les blocs eux-mêmes */
+.contenu {
+  --pad: var(--e4);
+  width: 100%; min-width: 0; min-height: var(--pleine-hauteur); padding: var(--pad); padding-bottom: calc(var(--haut-nav-basse) + var(--e4) + env(safe-area-inset-bottom));
+  max-width: var(--larg-max); margin: var(--e0) auto; display: flex; flex-direction: column; gap: var(--e4);
+}
+.entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e3); }
+/* filtre et nombre par page : côte à côte, jamais l'un sous l'autre */
+.entete-filtres { flex-wrap: nowrap; justify-content: flex-start; }
+.pile { display: flex; flex-direction: column; gap: var(--e4); }
+.ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.ligne-serree { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.grille { display: grid; gap: var(--e4); grid-template-columns: repeat(auto-fill, minmax(var(--larg-colonne), 1fr)); }
+.grille-2 { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.grille-3 { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.grille-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e3); }
+.contenu.connexion { max-width: var(--larg-dialogue); padding-top: var(--e8); padding-bottom: var(--e5); align-items: stretch; }
+.connexion h1 { text-align: center; }
+
+@media (min-width: 640px) {
+  .contenu { --pad: var(--e5); padding-bottom: var(--e5); min-height: calc(var(--pleine-hauteur) - var(--haut-nav-haute)); }
+  .marque-mobile, .barre-haut > .retour-tel { display: none; }
+  .nav a:active, .nav a.appui { background: transparent; }
+  .nav {
+    position: sticky; inset: 0 0 auto 0; height: var(--haut-nav-haute); justify-content: flex-start; gap: var(--e1);
+    border-top: 0; border-bottom: var(--trait) solid var(--bordure); padding: var(--e0) var(--e5);
+  }
+  .nav .nav-marque { display: flex; align-items: center; gap: var(--e2); padding-right: var(--e3); color: var(--texte); font-size: var(--texte-l); font-weight: var(--graisse-titre); letter-spacing: var(--crenage-titre); }
+  .nav a { flex: none; height: 100%; flex-direction: row; font-size: var(--texte-s); padding: var(--e0) var(--e2); border-radius: var(--e0); border-block: var(--trait-fort) solid transparent; }
+  .nav a > .icone, .nav .nav-marque > span { display: none; }
+  .nav a[aria-current="page"] { border-bottom-color: var(--marque); }
+  /* La recherche se loge à droite de la barre ; la ligne sous la barre ne garde que le fil d'Ariane, quand il y en a un. */
+  .contenu > .barre-haut { position: static; justify-content: flex-start; margin: var(--e0); padding: var(--e0); background: none; }
+  .contenu > .barre-haut { display: contents; }
+  .barre-haut > .recherche-globale { position: fixed; top: calc((var(--haut-nav-haute) - var(--haut-controle)) / 2); right: var(--e5); z-index: var(--z-barre); width: var(--larg-recherche-nav); }
+  .grille-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grille-3 { grid-template-columns: repeat(auto-fit, minmax(var(--larg-carte), 1fr)); }
+}
+@media (min-width: 900px) {
+  .nav { gap: var(--e3); }
+  .nav .nav-marque > span { display: inline; }
+}
+
+/* Deux cartes côte à côte (à partir de 900 px) : même hauteur. La carte .carte-suit ne fixe pas la hauteur de la ligne :
+   elle prend celle de sa voisine et son contenu (.suit) défile s'il est plus long. */
+@media (min-width: 900px) {
+  .grille-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .carte-suit > .suit { flex: 1 1 0; min-height: calc(var(--haut-ligne-fil) * var(--lignes-visibles)); overflow-y: auto; scrollbar-width: thin; }
+}
+

@@ -1,0 +1,360 @@
+package importer
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+
+	"mediahub/internal/naming"
+	"mediahub/internal/parser"
+)
+
+// EpisodeRef désigne un épisode de la table de mediahub.
+type EpisodeRef struct {
+	Season, Number, Absolute int
+	Title                    string
+}
+
+type EpisodeInput struct {
+	ContentPath string
+	SeriesDir   string                                      // dossier de la série (chemin enregistré, jamais recalculé)
+	Wanted      []EpisodeRef                                // épisodes visés par le téléchargement
+	Known       func(season, number int) (EpisodeRef, bool) // table des épisodes de la série
+	KnownAbs    func(absolute int) (EpisodeRef, bool)       // idem par numéro absolu (animes) ; peut être nil
+	// Renumber traduit la numérotation d'un fichier (saison, numéros, numéros absolus) vers celle de la bibliothèque,
+	// pour un arc nommé ; ok=false : le nom est lu tel quel. Peut être nil.
+	Renumber  func(season int, eps, abs []int) (int, []int, bool)
+	Series    naming.Series
+	Naming    naming.Config
+	KeepNames bool                                      // les épisodes ne sont pas renommés (réglage « Renommer les épisodes » décoché)
+	File      naming.File                               // qualité, groupe, formats ; Extension, SceneName et MediaInfo sont remplis par fichier
+	MediaInfo func(path, scene string) naming.MediaInfo // nil : pas de relevé
+	Existing  map[[2]int][]string                       // fichiers actuels par (saison, épisode), chemins absolus
+	// Covers : épisodes rattachés à chaque fichier actuel (chemin absolu). Un fichier qui porte aussi un épisode que
+	// l'import ne fournit pas est gardé. Peut être nil.
+	Covers     map[string][][2]int
+	StagingDir string
+	MinBytes   int64
+	DryRun     bool
+	// SkipUnknown : les vidéos impossibles à rattacher sont laissées de côté au lieu de mettre tout le téléchargement en quarantaine.
+	SkipUnknown bool
+}
+
+// Placement : un fichier vidéo importé (ou à importer) et les épisodes qu'il couvre.
+type Placement struct {
+	Src, Dest string
+	Episodes  []EpisodeRef
+	Linked    bool
+	Already   bool
+	Subs      []string
+	Replaced  []string // anciens fichiers supprimés (ou à supprimer, en simulation)
+}
+
+type EpisodeResult struct {
+	Placed  []Placement
+	Skipped []string // vidéos du téléchargement qui ne concernent aucun épisode visé
+}
+
+func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
+
+// planEpisodes identifie chaque vidéo et calcule sa destination. Toute ambiguïté renvoie *ErrQuarantine
+// avant la moindre écriture.
+func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
+	wanted := map[[2]int]bool{}
+	seasons := map[int]bool{}
+	for _, w := range in.Wanted {
+		wanted[[2]int{w.Season, w.Number}] = true
+		seasons[w.Season] = true
+	}
+	if bad := dangerous(files); bad != "" {
+		return nil, &ErrQuarantine{Reason: "fichier exécutable dans le téléchargement : " + bad}
+	}
+	var vids []file
+	hasArchive := false
+	for _, f := range files {
+		ext := strings.ToLower(filepath.Ext(f.path))
+		if ext == ".rar" || ext == ".zip" || ext == ".7z" {
+			hasArchive = true
+		}
+		if !isSample(f.path) && f.size >= in.MinBytes && videoExtOf(f.path) != "" {
+			vids = append(vids, f)
+		}
+	}
+	if len(vids) == 0 {
+		if hasArchive {
+			return nil, &ErrQuarantine{Reason: "archive (.rar/.zip/.7z) non gérée"}
+		}
+		return nil, ErrNoVideo
+	}
+	res := &EpisodeResult{}
+	covered := map[[2]int]string{}
+	for _, v := range vids {
+		name := filepath.Base(v.path)
+		info := parser.ParseEpisode(name)
+		if info != nil && in.Renumber != nil && !info.FullSeason {
+			if s, eps, ok := in.Renumber(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
+				info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false
+			}
+		}
+		switch {
+		case info == nil:
+			return nil, &ErrQuarantine{Reason: "épisode non identifié : " + name}
+		case (info.IsAbsoluteNumbering || len(info.AbsoluteEpisodeNumbers) > 0) && len(info.EpisodeNumbers) == 0 && !info.FullSeason:
+			if in.KnownAbs == nil || !in.Series.Anime {
+				return nil, &ErrQuarantine{Reason: "numérotation absolue sur une série non anime : " + name}
+			}
+			var eps []EpisodeRef
+			for _, a := range info.AbsoluteEpisodeNumbers {
+				e, ok := in.KnownAbs(a)
+				if !ok {
+					return nil, &ErrQuarantine{Reason: fmt.Sprintf("épisode absolu %d inconnu (%s)", a, name)}
+				}
+				eps = append(eps, e)
+			}
+			sort.Slice(eps, func(i, j int) bool { return eps[i].Absolute < eps[j].Absolute })
+			if eps[0].Season != eps[len(eps)-1].Season {
+				return nil, &ErrQuarantine{Reason: "fichier couvrant plusieurs saisons : " + name}
+			}
+			info.SeasonNumber = eps[0].Season
+			info.EpisodeNumbers = nil
+			for _, e := range eps {
+				info.EpisodeNumbers = append(info.EpisodeNumbers, e.Number)
+			}
+			info.IsAbsoluteNumbering = false
+			info.AbsoluteEpisodeNumbers = nil
+		case info.FullSeason || info.IsMultiSeason || info.IsDaily || len(info.EpisodeNumbers) == 0:
+			return nil, &ErrQuarantine{Reason: "fichier non rattachable à des épisodes précis : " + name}
+		}
+		season := info.SeasonNumber
+		if season == 0 && !info.Special && len(seasons) == 1 {
+			for s := range seasons {
+				season = s
+			}
+		}
+		var eps []EpisodeRef
+		var unknown []int
+		for _, n := range info.EpisodeNumbers {
+			if e, ok := in.Known(season, n); ok {
+				eps = append(eps, e)
+			} else {
+				unknown = append(unknown, n)
+			}
+		}
+		sort.Slice(eps, func(i, j int) bool { return eps[i].Number < eps[j].Number })
+		any := false
+		for _, e := range eps {
+			if wanted[[2]int{e.Season, e.Number}] {
+				any = true
+			}
+		}
+		if !any { // ne concerne aucun épisode visé (y compris un épisode inconnu d'un pack) : ignoré
+			res.Skipped = append(res.Skipped, name)
+			continue
+		}
+		if len(unknown) > 0 {
+			return nil, &ErrQuarantine{Reason: fmt.Sprintf("épisode S%02dE%02d absent de la liste des épisodes (%s)", season, unknown[0], name)}
+		}
+		for _, e := range eps {
+			k := [2]int{e.Season, e.Number}
+			if other, dup := covered[k]; dup {
+				return nil, &ErrQuarantine{Reason: fmt.Sprintf("S%02dE%02d fourni par deux fichiers (%s, %s)", e.Season, e.Number, other, name)}
+			}
+			covered[k] = name
+		}
+		if in.Series.Anime && strings.Contains(strings.ToLower(in.Naming.AnimeEpisodeFormat), "absolute") {
+			for _, e := range eps {
+				if e.Absolute == 0 {
+					return nil, &ErrQuarantine{Reason: fmt.Sprintf("numéro absolu inconnu pour S%02dE%02d (%s)", e.Season, e.Number, name)}
+				}
+			}
+		}
+		f := in.File
+		scene, ext := stemExt(v.path)
+		f.Extension = strings.ToLower(ext)
+		f.SceneName = scene
+		if in.MediaInfo != nil {
+			f.MediaInfo = in.MediaInfo(v.path, f.SceneName)
+		}
+		ne := make([]naming.Episode, len(eps))
+		for i, e := range eps {
+			ne[i] = naming.Episode{Season: e.Season, Number: e.Number, Absolute: e.Absolute, Title: e.Title}
+		}
+		rel, err := in.Naming.Build(in.Series, ne, f)
+		if err != nil {
+			return nil, fmt.Errorf("nommage de %s: %w", name, err)
+		}
+		if in.KeepNames { // « ne pas renommer » : nom de la release, dans le dossier de saison prévu
+			rel = path.Dir(rel) + "/" + f.SceneName + f.Extension
+		}
+		p := Placement{Src: v.path, Dest: filepath.Join(in.SeriesDir, filepath.FromSlash(rel)), Episodes: eps}
+		if dst, err := os.Stat(p.Dest); err == nil {
+			src, _ := os.Stat(v.path)
+			if !os.SameFile(src, dst) {
+				return nil, &ErrQuarantine{Reason: "un fichier différent de même nom existe déjà : " + filepath.Base(p.Dest), SameName: true}
+			}
+			p.Already = true
+		}
+		seen := map[string]bool{}
+		for _, e := range eps {
+			for _, old := range in.Existing[[2]int{e.Season, e.Number}] {
+				if old != p.Dest && !seen[old] {
+					seen[old] = true
+					p.Replaced = append(p.Replaced, old)
+				}
+			}
+		}
+		res.Placed = append(res.Placed, p)
+	}
+	if len(res.Placed) == 0 {
+		return nil, &ErrQuarantine{Reason: "aucune vidéo du téléchargement ne correspond aux épisodes demandés"}
+	}
+	// un ancien fichier multi-épisodes dont un épisode n'est pas fourni n'est pas remplacé : il reste
+	for i := range res.Placed {
+		p := &res.Placed[i]
+		p.Replaced = slices.DeleteFunc(p.Replaced, func(old string) bool {
+			return slices.ContainsFunc(in.Covers[old], func(k [2]int) bool { _, ok := covered[k]; return !ok })
+		})
+	}
+	return res, nil
+}
+
+// subtitleDest : un sous-titre suit sa vidéo (« Nom.fr.srt » → « <nouveau nom>.fr.srt »).
+func subtitleDest(srt, videoSrc, videoDest string, single bool) string {
+	b := filepath.Base(srt)
+	vb := stem(filepath.Base(videoSrc))
+	if strings.HasPrefix(strings.ToLower(b), strings.ToLower(vb)) {
+		return stem(videoDest) + b[len(vb):]
+	}
+	if single {
+		return stem(videoDest) + ".srt"
+	}
+	return ""
+}
+
+// identified écarte les vidéos qui, à elles seules, mettraient le téléchargement en quarantaine. S'il n'en reste aucune,
+// la première raison est renvoyée : ce n'est pas un téléchargement sans vidéo.
+func identified(in EpisodeInput, files []file) (keep []file, ignored []string, err error) {
+	var first error
+	kept := 0
+	for _, f := range files {
+		if !isSample(f.path) && f.size >= in.MinBytes && videoExtOf(f.path) != "" {
+			var q *ErrQuarantine
+			if _, e := planEpisodes(in, []file{f}); errors.As(e, &q) {
+				if first == nil {
+					first = e
+				}
+				ignored = append(ignored, filepath.Base(f.path))
+				continue
+			}
+			kept++
+		}
+		keep = append(keep, f)
+	}
+	if kept == 0 && first != nil {
+		return nil, nil, first
+	}
+	return keep, ignored, nil
+}
+
+// ImportEpisodes importe les vidéos d'un téléchargement d'épisodes ou de saison. Planification complète
+// avant toute écriture ; mêmes garanties que ImportMovie (hardlink, jamais d'écrasement, suppression des anciens après coup, idempotence).
+func ImportEpisodes(in EpisodeInput) (*EpisodeResult, error) {
+	if !in.DryRun {
+		for _, olds := range in.Existing {
+			recoverAside(olds)
+		}
+	}
+	files, err := walk(in.ContentPath)
+	if err != nil {
+		return nil, fmt.Errorf("lecture du téléchargement: %w", err)
+	}
+	var ignored []string
+	if in.SkipUnknown {
+		files, ignored, err = identified(in, files)
+		if err != nil {
+			return nil, err
+		}
+	}
+	res, err := planEpisodes(in, files)
+	if res != nil {
+		res.Skipped = append(res.Skipped, ignored...)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// tous les anciens sont mis de côté avant le premier import : un échec sur un seul fichier les rend tous
+	var srcs, dests, replaced []string
+	for _, p := range res.Placed {
+		srcs, dests, replaced = append(srcs, p.Src), append(dests, p.Dest), append(replaced, p.Replaced...)
+	}
+	var olds oldFiles
+	if !in.DryRun {
+		if olds, err = setAside(replaced, srcs, dests); err != nil {
+			return nil, fmt.Errorf("remplacement des anciens fichiers: %w", err)
+		}
+		defer olds.restore()
+	}
+	for i := range res.Placed {
+		p := &res.Placed[i]
+		var srts []file
+		for _, f := range files {
+			if strings.ToLower(filepath.Ext(f.path)) == ".srt" && !isSample(f.path) {
+				srts = append(srts, f)
+			}
+		}
+		if in.DryRun {
+			for _, s := range srts {
+				if d := subtitleDest(s.path, p.Src, p.Dest, len(res.Placed) == 1); d != "" {
+					p.Subs = append(p.Subs, d)
+				}
+			}
+			continue
+		}
+		if !p.Already {
+			if err := os.MkdirAll(filepath.Dir(p.Dest), 0o775); err != nil {
+				return res, err
+			}
+			linked, err := place(p.Src, p.Dest, in.StagingDir)
+			if err != nil {
+				return res, err
+			}
+			p.Linked = linked
+		}
+		for _, s := range srts {
+			d := subtitleDest(s.path, p.Src, p.Dest, len(res.Placed) == 1)
+			if d == "" {
+				continue
+			}
+			if _, err := os.Lstat(d); err == nil {
+				continue
+			}
+			if _, err := place(s.path, d, in.StagingDir); err == nil {
+				p.Subs = append(p.Subs, d)
+			}
+		}
+	}
+	if in.DryRun {
+		return res, nil
+	}
+	// Remplacement seulement après la réussite de tous les imports.
+	removed, err := olds.remove(dests)
+	if err != nil {
+		return res, err
+	}
+	for i := range res.Placed { // chaque fichier supprimé n'est compté qu'une fois
+		p := &res.Placed[i]
+		var gone []string
+		for _, old := range p.Replaced {
+			if j := slices.Index(removed, old); j >= 0 {
+				gone, removed = append(gone, old), slices.Delete(removed, j, j+1)
+			}
+		}
+		p.Replaced = gone
+	}
+	return res, nil
+}
