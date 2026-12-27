@@ -43,6 +43,8 @@ type EpisodeInput struct {
 	DryRun     bool
 	// SkipUnknown : les vidéos impossibles à rattacher sont laissées de côté au lieu de mettre tout le téléchargement en quarantaine.
 	SkipUnknown bool
+	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
+	SameName func(old string) bool
 }
 
 // Placement : un fichier vidéo importé (ou à importer) et les épisodes qu'il couvre.
@@ -50,6 +52,7 @@ type Placement struct {
 	Src, Dest string
 	Episodes  []EpisodeRef
 	Linked    bool
+	Over      bool // remplace un fichier de même nom
 	Already   bool
 	Subs      []string
 	Replaced  []string // anciens fichiers supprimés (ou à supprimer, en simulation)
@@ -65,6 +68,7 @@ func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(nam
 // planEpisodes identifie chaque vidéo et calcule sa destination. Toute ambiguïté renvoie *ErrQuarantine
 // avant la moindre écriture.
 func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
+	kept := 0 // vidéos laissées : le fichier en place est au moins aussi bon
 	wanted := map[[2]int]bool{}
 	seasons := map[int]bool{}
 	for _, w := range in.Wanted {
@@ -194,10 +198,19 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 		p := Placement{Src: v.path, Dest: filepath.Join(in.SeriesDir, filepath.FromSlash(rel)), Episodes: eps}
 		if dst, err := os.Stat(p.Dest); err == nil {
 			src, _ := os.Stat(v.path)
-			if !os.SameFile(src, dst) {
+			switch {
+			case os.SameFile(src, dst):
+				p.Already = true
+			case in.SameName != nil && replaces(in, eps, p.Dest):
+				if !in.SameName(p.Dest) { // le fichier en place est au moins aussi bon : cette vidéo est laissée
+					res.Skipped, kept = append(res.Skipped, name), kept+1
+					continue
+				}
+				p.Over = true
+				p.Replaced = append(p.Replaced, p.Dest)
+			default:
 				return nil, &ErrQuarantine{Reason: "un fichier différent de même nom existe déjà : " + filepath.Base(p.Dest), SameName: true}
 			}
-			p.Already = true
 		}
 		seen := map[string]bool{}
 		for _, e := range eps {
@@ -210,6 +223,9 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 		}
 		res.Placed = append(res.Placed, p)
 	}
+	if len(res.Placed) == 0 && kept > 0 {
+		return nil, ErrKept
+	}
 	if len(res.Placed) == 0 {
 		return nil, &ErrQuarantine{Reason: "aucune vidéo du téléchargement ne correspond aux épisodes demandés"}
 	}
@@ -221,6 +237,16 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 		})
 	}
 	return res, nil
+}
+
+// replaces : dest est le fichier actuel d'un de ces épisodes.
+func replaces(in EpisodeInput, eps []EpisodeRef, dest string) bool {
+	for _, e := range eps {
+		if slices.Contains(in.Existing[[2]int{e.Season, e.Number}], dest) {
+			return true
+		}
+	}
+	return false
 }
 
 // subtitleDest : un sous-titre suit sa vidéo (« Nom.fr.srt » → « <nouveau nom>.fr.srt »).
@@ -299,6 +325,25 @@ func ImportEpisodes(in EpisodeInput) (*EpisodeResult, error) {
 		}
 		defer olds.restore()
 	}
+	// les anciens de même nom sont écartés à part (une destination n'est jamais touchée par setAside)
+	var over []string
+	for _, p := range res.Placed {
+		if p.Over {
+			over = append(over, p.Dest)
+		}
+	}
+	var under oldFiles
+	done := false
+	if !in.DryRun {
+		if under, err = setAside(over, srcs, nil); err != nil {
+			return nil, fmt.Errorf("remplacement des anciens fichiers: %w", err)
+		}
+		defer func() {
+			if !done {
+				under.discard()
+			}
+		}()
+	}
 	for i := range res.Placed {
 		p := &res.Placed[i]
 		var srts []file
@@ -342,10 +387,11 @@ func ImportEpisodes(in EpisodeInput) (*EpisodeResult, error) {
 		return res, nil
 	}
 	// Remplacement seulement après la réussite de tous les imports.
-	removed, err := olds.remove(dests)
+	removed, err := append(olds, under...).remove(dests)
 	if err != nil {
 		return res, err
 	}
+	done = true
 	for i := range res.Placed { // chaque fichier supprimé n'est compté qu'une fois
 		p := &res.Placed[i]
 		var gone []string

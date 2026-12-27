@@ -182,6 +182,10 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	if s.MinVideoBytes > 0 {
 		in.MinBytes = s.MinVideoBytes
 	}
+	in.SameName = func(old string) bool {
+		rel, err := filepath.Rel(mpath, old)
+		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
+	}
 	if s.Probe != nil {
 		in.MediaInfo = func(path, scene string) naming.MediaInfo {
 			mi, err := s.Probe(path, scene)
@@ -221,6 +225,8 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		s.event(now, kind, media, "quarantine", title, q.Reason)
 		s.emit("manual_interaction", kind, media, title, fld("reason", "Raison", q.Reason))
 		return nil
+	case errors.Is(err, importer.ErrKept):
+		return s.dropKept(id, kind, media, title, now)
 	case errors.Is(err, importer.ErrNoVideo):
 		s.fail(now, id, kind, media, title, "", "", "aucune vidéo exploitable dans le téléchargement")
 		return nil

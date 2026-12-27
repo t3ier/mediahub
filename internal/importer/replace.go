@@ -103,6 +103,19 @@ func (o oldFiles) restore() {
 	}
 }
 
+// discard abandonne un remplacement sous le même nom : le nouveau fichier posé est retiré, l'ancien reprend sa place.
+func (o oldFiles) discard() {
+	for _, f := range o {
+		if _, err := os.Lstat(f.tmp); err == nil && f.tmp != f.orig {
+			_ = os.Remove(f.orig)
+			_ = os.Rename(f.tmp, f.orig)
+		}
+	}
+}
+
+// ErrKept : le fichier en place, de même nom, est au moins aussi bon ; rien n'est importé.
+var ErrKept = errors.New("un fichier au moins aussi bon est déjà en place")
+
 // remove supprime définitivement les anciens fichiers, seulement si toutes les destinations sont bien là. Renvoie les
 // chemins supprimés ; un fichier qui résiste reprend son nom.
 func (o oldFiles) remove(dests []string) ([]string, error) {

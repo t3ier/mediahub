@@ -6,6 +6,7 @@
 package importer
 
 import (
+	"slices"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +34,8 @@ var MinFreeBytes uint64 = 100 << 20
 var ErrNoVideo = errors.New("aucune vidéo dans le téléchargement")
 
 type MovieInput struct {
+	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
+	SameName func(old string) bool
 	ContentPath string   // fichier ou dossier téléchargé
 	MovieDir    string   // dossier du film dans la bibliothèque
 	OldFiles    []string // fichiers vidéo actuels du film (chemins absolus), remplacés par l'import
@@ -159,11 +162,18 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 		return b
 	}
 	res := &MovieResult{Dest: filepath.Join(in.MovieDir, newStem+ext)}
+	var over []string // fichier en place de même nom, à remplacer
 
 	if dst, err := os.Stat(res.Dest); err == nil {
 		src, _ := os.Stat(vid.path)
 		if os.SameFile(src, dst) {
 			res.Already = true // même inode : déjà importé
+		} else if in.SameName != nil && slices.Contains(in.OldFiles, res.Dest) && dst.Size() != src.Size() {
+			// même nom que le fichier du film qu'on remplace : le meilleur des deux reste
+			if !in.SameName(res.Dest) {
+				return nil, ErrKept
+			}
+			over = []string{res.Dest}
 		} else if dst.Size() == src.Size() {
 			// même nom et même taille mais autre fichier : on ne l'écrase pas, quarantaine.
 			return nil, &ErrQuarantine{Reason: "un fichier de même nom existe déjà dans la bibliothèque"}
@@ -192,6 +202,17 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 		return nil, fmt.Errorf("remplacement de l'ancien fichier: %w", err)
 	}
 	defer olds.restore()
+	// l'ancien fichier de même nom est écarté à part (une destination n'est jamais touchée par setAside)
+	under, err := setAside(over, []string{vid.path}, nil)
+	if err != nil {
+		return nil, fmt.Errorf("remplacement de l'ancien fichier: %w", err)
+	}
+	done := false
+	defer func() {
+		if !done {
+			under.discard()
+		}
+	}()
 
 	if !res.Already {
 		if err := os.MkdirAll(in.MovieDir, 0o775); err != nil {
@@ -216,9 +237,10 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 		}
 	}
 	// Remplacement : seulement après la réussite de l'import du nouveau fichier.
-	if res.Replaced, err = olds.remove([]string{res.Dest}); err != nil {
+	if res.Replaced, err = append(olds, under...).remove([]string{res.Dest}); err != nil {
 		return nil, err
 	}
+	done = true
 	return res, nil
 }
 

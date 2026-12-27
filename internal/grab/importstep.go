@@ -70,6 +70,10 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if s.MinVideoBytes > 0 {
 		in.MinBytes = s.MinVideoBytes
 	}
+	in.SameName = func(old string) bool {
+		rel, err := filepath.Rel(mpath, old)
+		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
+	}
 	if mc := rename.LoadMovieConfig(s.DB); mc.Rename { // réglage « Renommer les films » (Réglages › Nommage des fichiers)
 		in.Name = func(video string) string { return s.movieName(mc, mediaID, video, title, quality, formats) }
 	}
@@ -81,6 +85,8 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		s.event(now, kind, media, "quarantine", title, q.Reason)
 		s.emit("manual_interaction", kind, media, title, fld("reason", "Raison", q.Reason))
 		return nil
+	case errors.Is(err, importer.ErrKept):
+		return s.dropKept(id, kind, media, title, now)
 	case errors.Is(err, importer.ErrNoVideo):
 		s.fail(now, id, kind, media, title, "", "", "aucune vidéo exploitable dans le téléchargement")
 		return nil

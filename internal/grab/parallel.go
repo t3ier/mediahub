@@ -136,6 +136,26 @@ func (s *Service) superseded(id, other int, kind string, media int) bool {
 	return s.beats(s.ranked(kind, media, q1, s1), s.ranked(kind, media, q2, s2))
 }
 
+// replacesFile : le téléchargement surclasse le fichier de la bibliothèque à ce chemin.
+func (s *Service) replacesFile(mediaID int64, rel, kind string, media, qualityID, score int) bool {
+	var q, sc int
+	if s.DB.QueryRow(`SELECT COALESCE(json_extract(raw,'$.quality.quality.id'),0), custom_format_score FROM media_file WHERE media_id=? AND relative_path=?`,
+		mediaID, rel).Scan(&q, &sc) != nil {
+		return false
+	}
+	return s.beats(s.ranked(kind, media, qualityID, score), s.ranked(kind, media, q, sc))
+}
+
+// dropKept termine un téléchargement qui n'apporte rien : suivi comme importé, le torrent finit son partage.
+func (s *Service) dropKept(id int, kind string, media int, title string, now time.Time) error {
+	const why = "non importé : un fichier au moins aussi bon est déjà en place"
+	if _, err := s.DB.Exec(`UPDATE download SET state='imported', imported_at=?, detail=? WHERE id=?`, now.UTC().Format(time.RFC3339), why, id); err != nil {
+		return err
+	}
+	s.event(now, kind, media, "duplicate_skipped", title, why)
+	return nil
+}
+
 // dropSuperseded sort le téléchargement de la file sans rien importer. Le torrent reste dans qBittorrent : le
 // supprimer couperait son partage.
 func (s *Service) dropSuperseded(id int, kind string, media int, title string, now time.Time) error {
