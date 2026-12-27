@@ -50,7 +50,7 @@ func VolumeProblem(path string) string {
 	base := fmt.Sprintf("/sys/dev/block/%d:%d/", maj, min)
 	for _, p := range []string{base + "device/state", base + "../device/state"} { // disque entier, ou partition
 		if b, err := os.ReadFile(p); err == nil {
-			if s := strings.TrimSpace(string(b)); s != "running" && s != "" {
+			if s := strings.TrimSpace(string(b)); s != "running" && s != "live" && s != "" { // « live » : état d'un disque NVMe sain
 				return "disque hors ligne (erreurs d'entrée/sortie)"
 			}
 			break
