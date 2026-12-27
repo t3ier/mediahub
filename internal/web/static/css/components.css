@@ -497,7 +497,7 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Réglages : une liste par groupe, une ligne par réglage. */
 .card.reglages { gap: var(--e0); padding: var(--e1) var(--e0); max-width: var(--larg-recherche); }
 .reglage { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e4); color: var(--texte); }
-.reglage > input.champ-court { flex: none; width: var(--larg-champ-point); text-align: right; }
+.reglage > input.champ-court { flex: none; width: var(--larg-champ-deux); padding-inline: var(--e2); text-align: center; }
 .reglage > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .reglage > span ~ span { flex: none; } /* l’état (« À jour ») reste à droite */
 @media (hover: hover) { a.reglage:hover { text-decoration: none; background: var(--surface-survol); } }

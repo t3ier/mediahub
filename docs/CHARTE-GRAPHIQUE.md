@@ -169,7 +169,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Téléchargements parallèles** : une release meilleure que celle en cours se télécharge à côté ; seul le meilleur fichier est gardé, l’autre sort d’Activité sans être supprimé de qBittorrent.
 - **Médias** : « Sélectionner » précède « Filtrer » et le tri, sur la même ligne.
 - **Bouton en cours d’envoi** : seul le texte est masqué, la roue reste visible.
-- **Espace disque** : part à garder libre réglable (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
+- **Avertissement stockage** : part à garder libre réglable (deux chiffres) (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
 - **File d’attente sur téléphone** : lignes fixes (média, état, avancement, indexeur · qualité · taille · ancienneté, actions de même largeur) ; l’indexeur est toujours visible.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
 - **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.

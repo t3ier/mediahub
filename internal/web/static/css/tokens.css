@@ -163,6 +163,7 @@
   --larg-col-large: 16rem;
   --larg-point: 15rem;
   --larg-champ-point: 6.5rem;
+  --larg-champ-deux: 4.5em; /* un nombre à deux chiffres, flèches comprises */
   --larg-affiche-fiche: 11rem;
   --larg-affiche-pc: clamp(14rem, 22vw, 19rem);
   --larg-release: 28rem;
