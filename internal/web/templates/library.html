@@ -43,7 +43,7 @@
   {{range .Rows}}<li class="affiche">
     <a class="affiche-lien" href="/media/{{.ID}}" title="{{.Title}}">
       <span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}
-      {{if or .Queued (not (and .Total (eq .Have .Total)))}}<span class="badge {{if .Queued}}info{{else if .Have}}warn{{else}}err{{end}}" title="{{if .Queued}}Téléchargement en cours : {{end}}fichiers présents sur fichiers attendus">{{if .Queued}}{{icon "telechargement"}}{{end}}{{.Have}} / {{.Total}}</span>{{end}}</span>
+      <span class="badge {{if .Queued}}info{{else if and .Total (eq .Have .Total)}}ok{{else if .Have}}warn{{else}}err{{end}}" title="{{if .Queued}}Téléchargement en cours : {{end}}fichiers présents sur fichiers attendus">{{if .Queued}}{{icon "telechargement"}}{{end}}{{.Have}} / {{.Total}}</span></span>
       <span class="affiche-nom">{{.Title}}</span><span class="affiche-detail" title="{{.Root}}">{{.Sub}}</span></a>
     <label class="affiche-coche"><input type="checkbox" form="lot" name="id" value="{{.ID}}" aria-label="Sélectionner {{.Title}}"></label>
   </li>{{end}}
