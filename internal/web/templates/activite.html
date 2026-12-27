@@ -46,7 +46,7 @@
   <tr>
     <td class="cellule-media"><div class="file-media">{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
       <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">{{.Scope}}</span>{{end}}</div>
-      <span class="mono tronque muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span></div></div></td>
+      {{if .InfoURL}}<a class="mono tronque release muted" data-bulle-rogne href="{{.InfoURL}}" target="_blank" rel="noopener noreferrer" title="{{.Title}}">{{.Title}}</a>{{else}}<span class="mono tronque release muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span>{{end}}</div></div></td>
     <td class="cellule-source muted"><span class="tronque" data-bulle-rogne title="{{.Indexer}}">{{.Indexer}}</span></td>
     <td class="cellule-qualite">{{if .Quality}}<span class="badge">{{.Quality}}</span>{{end}}</td>
     <td class="nowrap cellule-etat"><span class="badge {{.Class}}" title="{{.Detail}}">{{if .Icon}}{{icon .Icon}}{{end}}{{maj .StateLabel}}</span></td>

@@ -155,3 +155,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Infobulles** : jamais pour redire un texte visible ; sur un texte rogné, seulement quand il l'est (`data-bulle-rogne`).
 - **Carrousel sur grand écran** : d'un bord à l'autre de la fenêtre, trois quarts de sa hauteur au plus.
 - **Fiche sur grand écran** : l'affiche reste alignée en haut quand un volet se déplie.
+- **Sélectionner (téléphone)** : une case à cocher, alignée avec Filtrer, Trier et « par page » sur une seule ligne.
+- **Carrousel** : le survol de la souris n'arrête pas le défilement (il occupe toute la largeur).
+- **File d'attente** : triée par avancement, le plus avancé d'abord ; sur grand écran le nom de la release n'est pas rogné.
+- **Nom de release** : sur grand écran, lien vers la page du torrent (nouvel onglet) quand l'indexeur la donne ; souligné au survol.

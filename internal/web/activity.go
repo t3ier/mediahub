@@ -25,8 +25,9 @@ type dlRow struct {
 	Ago, Class, Icon                            string
 	Actionable                                  bool
 	Hash                                        string
-	Paused                                      bool // torrent arrêté dans qBittorrent
-	HasPct                                      bool // avancement en direct connu (qBittorrent a répondu)
+	Paused                                      bool   // torrent arrêté dans qBittorrent
+	HasPct                                      bool   // avancement en direct connu (qBittorrent a répondu)
+	InfoURL                                     string // page de la release chez l'indexeur
 	Pct                                         int
 	Speed                                       string
 	Wait                                        int       // qBittorrent ne télécharge pas : 1 sans source, 2 recherche des informations, 3 en file
@@ -140,7 +141,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 	var srcs []int
 	switch tab {
 	case "file":
-		rows, err := db.Query(`SELECT d.id, d.kind, d.title, d.state, d.detail, d.indexer, d.quality, d.size, d.grabbed_at, d.season, d.episodes, d.seasons, d.media_src_id, d.info_hash,
+		rows, err := db.Query(`SELECT d.id, d.kind, d.title, d.state, d.detail, d.indexer, d.quality, d.size, d.grabbed_at, d.season, d.episodes, d.seasons, d.media_src_id, d.info_hash, d.info_url,
 			COALESCE((SELECT title FROM media m WHERE m.kind=d.kind AND m.src_id=d.media_src_id),'(média supprimé)')
 			FROM download d WHERE d.state IN ('grabbed','downloading','completed','quarantine','failed','dry_run') ORDER BY d.id DESC`)
 		if err != nil {
@@ -154,7 +155,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			var at, eps, seasons string
 			var season *int
 			var msrc int
-			if rows.Scan(&x.ID, &x.Kind, &x.Title, &x.State, &x.Detail, &x.Indexer, &x.Quality, &size, &at, &season, &eps, &seasons, &msrc, &x.Hash, &x.Target) != nil {
+			if rows.Scan(&x.ID, &x.Kind, &x.Title, &x.State, &x.Detail, &x.Indexer, &x.Quality, &size, &at, &season, &eps, &seasons, &msrc, &x.Hash, &x.InfoURL, &x.Target) != nil {
 				continue
 			}
 			x.StateLabel = label(stateLabels, x.State)
@@ -575,7 +576,7 @@ func stateRank(x dlRow) int {
 	return 6
 }
 
-// sortQueue trie la file d'attente selon ?tri= et ?sens= (défaut : les plus récents d'abord) et renvoie les liens des
+// sortQueue trie la file d'attente selon ?tri= et ?sens= (défaut : les plus avancés d'abord) et renvoie les liens des
 // en-têtes de tri. Le tri se fait ici et non en SQL : l'avancement vient de qBittorrent, pas de la base.
 func sortQueue(rows []dlRow, qs url.Values) ([]colHead, string) {
 	key, dir := qs.Get("tri"), qs.Get("sens")
@@ -589,7 +590,7 @@ func sortQueue(rows []dlRow, qs url.Values) ([]colHead, string) {
 		}
 	}
 	if !known {
-		key, dir = "etat", "asc"
+		key, dir = "avancement", "desc"
 	}
 	less := map[string]func(a, b dlRow) int{
 		"date": func(a, b dlRow) int { return a.At.Compare(b.At) },

@@ -1106,3 +1106,18 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   .carrousel-piste > .heros { aspect-ratio: auto; height: var(--haut-carrousel); margin-inline: var(--e0); }
   .carrousel-piste .heros-texte { padding-inline: max(var(--e5), calc((100% - var(--larg-max)) / 2 + var(--e5))); } /* le titre reste aligné sur la page */
 }
+/* « Sélectionner » : un bouton sur grand écran ; sur téléphone une simple case, sur la même ligne que les listes. */
+.choisir > input { position: absolute; opacity: 0; }
+.choisir:has(> input:focus-visible) { outline: var(--trait-fort) solid var(--marque); }
+@media (max-width: 639px) {
+  .entete.entete-filtres { flex-wrap: nowrap; gap: var(--e2); }
+  .entete-filtres > details, .entete-filtres > form { min-width: 0; }
+  label.btn.choisir, label.btn.choisir:has(:checked) { justify-content: flex-end; min-width: var(--haut-tactile); margin-inline-start: auto; padding-inline: var(--e0); background: transparent; }
+  .choisir > input { position: static; opacity: 1; width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
+  .choisir > span { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); }
+}
+/* Grand écran : le nom de la release se lit en entier, sur plusieurs lignes au besoin. */
+@media (min-width: 640px) { .file-texte > .mono.release { max-width: none; white-space: normal; overflow-wrap: anywhere; } }
+/* Lien vers la page du torrent : souligné au survol ; sur téléphone, inactif pour ne pas quitter l'application d'un doigt maladroit. */
+@media (hover: hover) { a.release:hover { text-decoration: underline; } }
+@media (max-width: 639px) { a.release { pointer-events: none; } }

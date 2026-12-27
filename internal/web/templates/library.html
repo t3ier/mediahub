@@ -18,7 +18,7 @@
     <noscript><button type="submit">Afficher</button></noscript>
   </form>
 {{end}}
-  {{if .Rows}}<label class="btn btn-secondaire btn-s choisir"><input type="checkbox" class="sr-only" data-choisir>Sélectionner</label>{{end}}
+  {{if .Rows}}<label class="btn btn-secondaire btn-s choisir"><input type="checkbox" data-choisir><span>Sélectionner</span></label>{{end}}
 </div>
 {{if .Q}}<p class="ligne-serree"><span class="badge info">Titre contenant « {{.Q}} »</span><a href="/bibliotheque?type={{.Kind}}">Effacer la recherche</a></p>{{end}}
 {{if .Rows}}

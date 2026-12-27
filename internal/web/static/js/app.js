@@ -383,9 +383,7 @@
       if (n > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) montre(courante + (dx < 0 ? 1 : -1)); else attend();
     }, { passive: true });
     piste.addEventListener("touchcancel", function () { depart = null; attend(); }, { passive: true });
-    if (matchMedia("(hover: hover)").matches) c.addEventListener("mouseenter", function () { clearTimeout(minuteur); });
-    c.addEventListener("mouseleave", attend);
-    c.addEventListener("focusin", function () { clearTimeout(minuteur); });
+    c.addEventListener("focusin", function (e) { if (e.target.matches(":focus-visible")) clearTimeout(minuteur); }); // au clavier seulement
     c.addEventListener("focusout", attend);
     diapos[0].classList.remove("actif");
     void piste.offsetWidth; // état de départ calculé, le zoom de la première image peut démarrer

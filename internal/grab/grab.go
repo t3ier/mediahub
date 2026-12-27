@@ -362,9 +362,9 @@ func (s *Service) grab(ctx context.Context, c observe.Candidate, now time.Time, 
 	if s.Mode == ModeDryRun {
 		state = "dry_run"
 	}
-	res, err := s.DB.Exec(`INSERT INTO download(kind,media_src_id,season,seasons,episodes,title,indexer,info_hash,category,quality,quality_id,formats,languages,score,size,seed_minutes,state,release_id,grabbed_at,after_id)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, kind, media, seasonOf(c), seasonsOf(c), episodesOf(c), c.Item.Title, c.Item.Indexer, hash, category, c.Result.Quality,
-		c.Result.QualityID, ints(c.Result.Formats), ints(c.Result.Languages), c.Result.Score, c.Item.Size, s.SeedMinutes[c.Item.Indexer], state, c.ReleaseID, now.UTC().Format(time.RFC3339), after)
+	res, err := s.DB.Exec(`INSERT INTO download(kind,media_src_id,season,seasons,episodes,title,indexer,info_hash,category,quality,quality_id,formats,languages,score,size,seed_minutes,state,release_id,grabbed_at,after_id,info_url)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, kind, media, seasonOf(c), seasonsOf(c), episodesOf(c), c.Item.Title, c.Item.Indexer, hash, category, c.Result.Quality,
+		c.Result.QualityID, ints(c.Result.Formats), ints(c.Result.Languages), c.Result.Score, c.Item.Size, s.SeedMinutes[c.Item.Indexer], state, c.ReleaseID, now.UTC().Format(time.RFC3339), after, c.Item.InfoURL)
 	if err != nil {
 		return false, err
 	}
