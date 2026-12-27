@@ -168,6 +168,17 @@ func Build(old []Old, nu []tmdb.Episode) *Plan {
 			for k := range rest {
 				assign(rest[k], rc[k], "ordre")
 			}
+		default:
+			// autant d'épisodes ce jour-là d'un côté que de l'autre : non. Le titre identique décide, avant que la passe
+			// ±1 jour ne donne à l'un l'épisode du lendemain qui revient à l'autre.
+			for _, oi := range olds {
+				for _, c := range cands {
+					if !used[c] && norm(old[oi].Title) != "" && norm(old[oi].Title) == norm(nu[c].Title) {
+						assign(oi, c, "titre")
+						break
+					}
+				}
+			}
 		}
 	}
 	// passe 2 : ±1 jour (fuseaux horaires), uniquement si le candidat est unique
