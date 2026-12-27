@@ -486,3 +486,5 @@ func TestMediaDeleteWithFiles(t *testing.T) {
 		t.Fatalf("médias restants : %d", n)
 	}
 }
+
+func (f *fakeSearcher) CheckUpdate(context.Context) error { return nil }

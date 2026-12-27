@@ -173,3 +173,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
 - **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.
 - **Recherche des manquants** : tout est cherché d’une traite, jusqu’à la réserve de disque ; notification « Espace disque manquant » (une par jour au plus).
+- **Réglages, mise à jour** : l’état (« À jour ») est aligné à droite, suivi du bouton « Vérifier » (bouton secondaire compact).

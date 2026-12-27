@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"mediahub/internal/notify"
@@ -28,6 +29,18 @@ func (r *Runner) checkUpdate(ctx context.Context, now time.Time) {
 			return
 		}
 	}
+	_ = r.fetchUpdate(ctx, now)
+}
+
+// CheckUpdate : la recherche de mise à jour demandée à la main (bouton « Vérifier »).
+func (r *Runner) CheckUpdate(ctx context.Context) error {
+	if r.Cfg.Update.Repo == "" {
+		return errors.New("aucun dépôt configuré")
+	}
+	return r.fetchUpdate(ctx, r.now())
+}
+
+func (r *Runner) fetchUpdate(ctx context.Context, now time.Time) error {
 	_ = r.Store.SetSetting("update.last_run", now.UTC().Format(time.RFC3339))
 	token, err := r.Cfg.UpdateToken()
 	if err == nil {
@@ -45,9 +58,10 @@ func (r *Runner) checkUpdate(ctx context.Context, now time.Time) {
 				}
 			}
 			_ = r.Store.RecordJob("update", true, detail)
-			return
+			return nil
 		}
 	}
 	r.Log.Warn("recherche de mise à jour", "err", err)
 	_ = r.Store.RecordJob("update", false, err.Error())
+	return err
 }

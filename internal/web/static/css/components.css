@@ -499,6 +499,7 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 .reglage { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e4); color: var(--texte); }
 .reglage > input.champ-court { flex: none; width: var(--larg-champ-point); text-align: right; }
 .reglage > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reglage > span ~ span { flex: none; } /* l’état (« À jour ») reste à droite */
 @media (hover: hover) { a.reglage:hover { text-decoration: none; background: var(--surface-survol); } }
 a.reglage:active { background: var(--surface-survol); }
 .puce-l { width: var(--taille-puce-l); height: var(--taille-puce-l); }

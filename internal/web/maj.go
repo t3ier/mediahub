@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -34,6 +35,25 @@ func (s *Server) majState() (m majData) {
 		}
 	}
 	return m
+}
+
+// majCheck cherche tout de suite une nouvelle version.
+func (s *Server) majCheck(w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	if s.Search == nil {
+		redirectMsg(w, r, "/reglages", "Vérification impossible pour le moment.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if err := s.Search.CheckUpdate(ctx); err != nil {
+		redirectMsg(w, r, "/reglages", "Vérification impossible : "+err.Error())
+		return
+	}
+	if m := s.majState(); m.Latest != "" {
+		redirectMsg(w, r, "/reglages", "Version "+m.Latest+" disponible.")
+		return
+	}
+	redirectMsg(w, r, "/reglages", "mediahub est à jour.")
 }
 
 // majInstall demande l'installation de la dernière version.

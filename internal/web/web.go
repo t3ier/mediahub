@@ -204,6 +204,7 @@ func (s *Server) Handler() http.Handler {
 		http.Redirect(w, r, "/reglages", http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("POST /reglages/mise-a-jour", s.authed(s.majInstall))
+	mux.HandleFunc("POST /reglages/verifier-maj", s.authed(s.majCheck))
 	mux.HandleFunc("GET /reglages/taches", s.authed(s.system("taches", "Tâches planifiées")))
 	mux.HandleFunc("GET /reglages/sauvegardes", s.authed(s.system("sauvegardes", "Sauvegardes")))
 	mux.HandleFunc("GET /reglages/journal", func(w http.ResponseWriter, r *http.Request) { // l'ancienne page du journal n'existe plus

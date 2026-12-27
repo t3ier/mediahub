@@ -35,6 +35,7 @@ type Searcher interface {
 	Grab(ctx context.Context, r search.Result) error
 	AutoSearch(ctx context.Context, t search.Target) (found, grabbed int, errs []error)
 	SearchMissing(ctx context.Context, limit int, pause time.Duration) (searched, grabbed int, err error)
+	CheckUpdate(ctx context.Context) error
 }
 
 // frag : la page est demandée pour être affichée dans une fenêtre (contenu seul).
