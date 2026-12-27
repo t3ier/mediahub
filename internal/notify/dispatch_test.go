@@ -125,10 +125,10 @@ func TestBuildAndEmit(t *testing.T) {
 func TestPastilles(t *testing.T) {
 	ev, _ := Def("import")
 	m := Message{Event: ev.ID, Label: "Série · Ajout", Title: "Dune - S01E03", Fields: []Field{
-		{Key: "quality", Value: "WEBDL-1080p"}, {Key: "indexer", Value: "G3MINI"},
+		{Key: "quality", Value: "WEBDL-1080p"}, {Key: "indexer", Value: "INDEXEUR"},
 		{Key: "languages", Value: "Français"}, {Key: "subtitles", Value: "Français"}}}
 	got := Build(ev, m)["embeds"].([]any)[0].(map[string]any)["description"]
-	want := "WEBDL\u20111080p - G3MINI\nAudio\u00a0🇫🇷 - Sous\u2011titres\u00a0🇫🇷"
+	want := "WEBDL\u20111080p - INDEXEUR\nAudio\u00a0🇫🇷 - Sous\u2011titres\u00a0🇫🇷"
 	if got != want {
 		t.Fatalf("description = %q", got)
 	}
