@@ -1001,9 +1001,10 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
 .carrousel-piste > .heros { grid-area: 1 / 1; min-width: 0; margin: var(--e0); opacity: 0; visibility: hidden; transition: opacity var(--duree-fondu) linear, visibility var(--duree-fondu) linear; }
 .carrousel-piste > .heros.actif { opacity: 1; visibility: visible; }
 .heros-lien { position: absolute; inset: 0; z-index: 2; }
-.heros.actif > img { animation: zoom var(--duree-diapo) linear both; will-change: transform; }
-@keyframes zoom { to { transform: scale(1.1); } }
-@media (prefers-reduced-motion: reduce) { .heros.actif > img { animation: none; } }
+/* Zoom lent de l'image affichée ; en partant elle garde sa taille le temps du fondu, puis revient sans qu'on le voie. */
+.carrousel-piste .heros > img { transition: transform 0s linear var(--duree-fondu); }
+.carrousel-piste .heros.actif > img { transform: scale(1.1); transition: transform var(--duree-diapo) linear; }
+@media (prefers-reduced-motion: reduce) { .carrousel-piste .heros.actif > img { transform: none; } }
 .carrousel-points { position: absolute; inset: auto 0 var(--e0); z-index: 3; display: flex; justify-content: center; }
 .carrousel-points > button.carrousel-point { width: auto; min-width: 0; height: var(--haut-tactile); min-height: 0; padding: var(--e0) var(--e1); border: 0; background: transparent; color: var(--texte); }
 .carrousel-point::before { content: ""; width: var(--e2); height: var(--e2); border-radius: var(--rayon-rond); background: currentColor; opacity: 0.35; transition: width var(--duree-lente) var(--sortie); }
@@ -1071,11 +1072,11 @@ table.colonnes-figees { table-layout: fixed; }
 table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-overflow: ellipsis; max-width: none; min-width: 0; }
 /* Épisodes sur téléphone : titre et date à gauche, les trois actions à droite, comme l'en-tête d'une saison. */
 @media (max-width: 639px) {
-  table.stack.episodes tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "num titre titre actions" "num date etat actions"; align-items: center; column-gap: var(--e2); }
+  table.stack.episodes tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num titre actions" "num date actions" "num etat actions"; align-items: center; column-gap: var(--e2); }
   table.stack.episodes td { padding: var(--e0); min-width: 0; }
   table.stack.episodes td.ep-num { grid-area: num; }
   table.stack.episodes td.ep-titre { grid-area: titre; }
-  table.stack.episodes td.ep-date { grid-area: date; font-size: var(--texte-s); }
+  table.stack.episodes td.ep-date { grid-area: date; font-size: var(--texte-s); justify-self: start; }
   table.stack.episodes td.ep-etat { grid-area: etat; justify-self: start; white-space: nowrap; }
   table.stack.episodes td.ep-etat .badge { white-space: nowrap; }
   table.stack.episodes td.col-actions { grid-area: actions; width: auto; }
@@ -1084,7 +1085,7 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   table.stack.episodes td.col-actions form, table.stack.episodes td.col-actions a { flex: none; }
   table.stack.episodes td.col-actions .btn-icone[title]::after { content: none; }
   table.stack.episodes td.col-actions .btn-icone { width: var(--haut-tactile); }
-  table.stack.episodes .actions-ligne { flex-wrap: nowrap; gap: var(--e2); }
+  table.stack.episodes .actions-ligne { flex-wrap: nowrap; gap: var(--e1); }
 }
 /* Une rangée d'outils : champ de recherche, listes et boutons ont la même hauteur. */
 .barre-file input[type=search], .barre-file .btn, .barre-file button, .ligne-serree input[type=search], .ligne-serree select, .ligne-serree .btn, .ligne-serree > button { height: var(--haut-controle); min-height: var(--haut-controle); }

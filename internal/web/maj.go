@@ -2,11 +2,14 @@ package web
 
 import (
 	"net/http"
+	"time"
 
 	"mediahub/internal/jobs"
 	"mediahub/internal/store"
 	"mediahub/internal/update"
 )
+
+const majMax = 20 * time.Minute
 
 // majData : ce que la ligne « Mise à jour » des Réglages affiche.
 type majData struct {
@@ -22,10 +25,11 @@ func (s *Server) majState() (m majData) {
 	}
 	st := update.ReadStatus()
 	m.CanInstall = update.Installed()
-	m.Running = st.State == "running" || update.Pending(s.Cfg.DataDir)
+	// Une installation interrompue (coupure, délai dépassé) ne bloque pas le bouton indéfiniment.
+	m.Running = st.State == "running" && time.Since(st.At) < majMax || update.Pending(s.Cfg.DataDir, majMax)
 	if latest, _, _ := s.Store.Setting(jobs.UpdateLatestKey); update.Newer(latest, s.Version) {
 		m.Latest = latest
-		if st.State == "failed" && st.Tag == latest {
+		if st.State == "failed" && (st.Tag == latest || st.Tag == "") { // sans version : réglage ou jeton en cause
 			m.Failed = st.Message
 		}
 	}

@@ -387,6 +387,8 @@
     c.addEventListener("mouseleave", attend);
     c.addEventListener("focusin", function () { clearTimeout(minuteur); });
     c.addEventListener("focusout", attend);
+    diapos[0].classList.remove("actif");
+    void piste.offsetWidth; // état de départ calculé, le zoom de la première image peut démarrer
     montre(0);
   })();
 

@@ -39,7 +39,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Contrôles neutres** : boutons, liens, onglet courant, cases et compteurs sont à l'encre du thème (`--accent` = noir en clair, blanc en sombre). Le bouton principal est un fond encre avec texte inverse (`--sur-accent`). Un lien dans une phrase est souligné.
 - **Rouge de la marque** (`--marque`, `#e50914`) : uniquement le logo, les barres de progression, l'onglet courant sur ordinateur et le contour de focus. **Pas de dégradé** de couleur ; les seuls dégradés sont les voiles posés sur les images. Le graphique de charge a ses trois couleurs de série (`--serie-1` à `--serie-3`), validées pour le daltonisme.
 - **Suppression** : `--fond-danger` reste foncé dans les deux thèmes, avec un texte blanc (`--sur-danger`).
-- **États**, un sens chacun, jamais décoratifs : vert = présent ou réussi, orange = manquant ou attention, rouge = échec ou suppression, bleu = information. L'interrupteur allumé est vert, comme sur iOS.
+- **États**, un sens chacun, jamais décoratifs : vert = présent ou réussi, orange = manquant ou attention, rouge = échec ou suppression, bleu = information. L'interrupteur allumé est rouge de la marque.
 - **Contraste** WCAG AA : 4,5:1 pour tout texte, 3:1 pour le contour d'un champ (vérifié par test dans les deux thèmes).
 - **Rayons** : angles presque droits : 3 (`--rayon-s`), 4 (`--rayon-m` : boutons, champs, affiches), 6 (`--rayon-l` : cartes), 8 px (`--rayon-xl`). Le rond (`--rayon-rond`) reste aux interrupteurs, barres de progression et compteurs. Aucun bouton n'a d'ombre.
 - **Ombres** : seulement sur ce qui flotte (listes ouvertes, fenêtres). Une carte n'a ni cadre ni ombre : sa teinte la détache.
@@ -104,7 +104,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Barre d'onglets (téléphone)** : pleine largeur, collée en bas, unie, avec une ligne fine au-dessus ; l'onglet courant est à l'encre et en gras, les autres en gris.
 - **Barre du haut (à partir de 640 px)** : logo, liens en texte, recherche à droite ; l'onglet courant est souligné en rouge.
 - **Recherche** : sur téléphone, à côté du logo, collée au défilement.
-- **Repères** : sur ordinateur, un fil d'Ariane sous la barre sert de titre (masqué quand une image de tête s'affiche). Sur téléphone, pas de fil : un grand titre, et un bouton de retour sur les sous-pages.
+- **Repères** : un grand titre sur chaque page (sauf quand une image de tête s'affiche), et un bouton de retour sur les sous-pages au téléphone.
 - **Listes longues** : au-delà de 50 lignes, pagination. Seule exception : l'Agenda.
 - **Accueil** : image de tête (prochaine sortie, sinon un média de la bibliothèque qui change chaque jour), lien « manquants » s'il y en a, rangées Prochaines sorties, films et séries (ordre différent chaque jour), puis Stockage. Ni téléchargements en cours ni « derniers arrivés ».
 - **Agenda** : pas de carte englobante. La date sert de séparateur (« Jeudi 07/01/2027 » à gauche, « Dans 12 jours » à droite), suivie des sorties du jour ; titre puis épisode à sa droite ; une pastille seulement pour « Présent » ou « Manquant ».

@@ -20,6 +20,7 @@ API="${MEDIAHUB_API:-https://api.github.com}"
 ASSET="mediahub_linux_amd64"
 
 tag=""
+fini=1
 status() { # état message — lu par mediahub pour l'afficher
   mkdir -p "$STATE_DIR"
   jq -n --arg s "$1" --arg t "$tag" --arg m "$2" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -27,13 +28,17 @@ status() { # état message — lu par mediahub pour l'afficher
   chmod 0644 "$STATE_DIR/status.json.new"
   mv -f "$STATE_DIR/status.json.new" "$STATE_DIR/status.json"
 }
-die() { echo "ERREUR: $*" >&2; status failed "$*"; exit 1; }
+die() { echo "ERREUR: $*" >&2; fini=1; status failed "$*"; exit 1; }
 
 [ "$(id -u)" = 0 ] || { echo "à exécuter en root" >&2; exit 1; }
 # La demande est retirée d'abord : sinon l'unité .path relancerait le service en boucle.
 rm -f -- "$DATA/update.request"
 for c in curl jq sha256sum systemctl runuser; do command -v "$c" >/dev/null || { echo "commande requise absente : $c" >&2; exit 1; }; done
 tag="${1:-}"
+fini=0
+# Toute sortie sans conclusion (erreur imprévue, délai dépassé) laisse un échec, jamais « en cours ».
+trap '[ "$fini" = 1 ] || status failed "mise à jour interrompue (journalctl -u mediahub-update)"' EXIT
+trap 'exit 1' TERM INT
 status running "Téléchargement"
 [ -r "$ENV_FILE" ] || die "fichier $ENV_FILE introuvable"
 [ "$(stat -c %a "$ENV_FILE")" = "600" ] || die "$ENV_FILE doit être en mode 600"
@@ -70,7 +75,7 @@ as_service() { runuser -u "$user" -- "$@"; }
 current_bin="$BASE/current/mediahub"
 prev="$(readlink -f "$BASE/current" 2>/dev/null || true)"
 prev_version="$(health)"
-if [ "$prev_version" = "$tag" ]; then status ok "Déjà à jour"; exit 0; fi
+if [ "$prev_version" = "$tag" ]; then fini=1; status ok "Déjà à jour"; exit 0; fi
 
 dir="$BASE/releases/$tag"
 mkdir -p "$dir"
@@ -96,6 +101,7 @@ status running "Installation"
 ln -sfn "$dir" "$BASE/current.new" && mv -Tf "$BASE/current.new" "$BASE/current"
 systemctl restart "$SERVICE" || true
 if wait_version "$tag"; then
+  fini=1
   status ok "Mise à jour réussie"
   echo "Mise à jour réussie : $tag"
   exit 0

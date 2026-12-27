@@ -136,8 +136,8 @@ func Request(dataDir string) error {
 	return os.WriteFile(filepath.Join(dataDir, RequestFile), []byte(strings.TrimSpace(time.Now().UTC().Format(time.RFC3339))+"\n"), 0o640)
 }
 
-// Pending : la demande n'a pas encore été prise en charge.
-func Pending(dataDir string) bool {
-	_, err := os.Stat(filepath.Join(dataDir, RequestFile))
-	return err == nil
+// Pending : la demande, plus jeune que max, n'a pas encore été prise en charge.
+func Pending(dataDir string, max time.Duration) bool {
+	fi, err := os.Stat(filepath.Join(dataDir, RequestFile))
+	return err == nil && time.Since(fi.ModTime()) < max
 }
