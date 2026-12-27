@@ -125,6 +125,7 @@ type mediaData struct {
 	M           mediaRow
 	Path        string
 	Overview    string
+	Extrait     string // début de la description quand elle dépasse 250 caractères
 	Tmdb        sql.NullInt64
 	Tvdb        sql.NullInt64
 	Imdb        string
@@ -446,6 +447,7 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	d.CanSearch = s.Search != nil
 	d.Live = summarize(s.liveQueue(r.Context(), id))
 	d.Overview = s.overviewFR(r.Context(), id, d.M.Kind, int(d.Tmdb.Int64), int(d.Tvdb.Int64), d.Overview)
+	d.Extrait = extrait(d.Overview, 250)
 	d.CanDelete = s.canDelete()
 	s.render(w, "media", http.StatusOK, view{Title: d.M.Title, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
 }
@@ -540,4 +542,17 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 		e.Queued = file[fmt.Sprintf("%d:%d", id, n)] || file[fmt.Sprintf("%d:%d:%d", id, n, e.Number)]
 	}
 	s.render(w, "saison", http.StatusOK, view{Title: d.Title + ", saison " + strconv.Itoa(n), Fragment: frag(r), User: sess.UserName, CSRF: sess.CSRF, Crumbs: mediaCrumbs(id, d.Title, "Saison "+strconv.Itoa(n)), Data: d})
+}
+
+// extrait : les max premiers caractères de texte, coupés entre deux mots ; "" si tout tient.
+func extrait(texte string, max int) string {
+	r := []rune(texte)
+	if len(r) <= max {
+		return ""
+	}
+	cut := string(r[:max])
+	if i := strings.LastIndexByte(cut, ' '); i > len(cut)/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;:.") + "…"
 }

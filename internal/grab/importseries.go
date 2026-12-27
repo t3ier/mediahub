@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -122,6 +123,15 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		if (!seasonN.Valid || int(seasonN.Int64) == k[0]) && (len(packSeasons) == 0 || contains(packSeasons, k[0])) && (len(nums) == 0 || contains(nums, k[1])) {
 			wanted = append(wanted, importer.EpisodeRef{Season: e.season, Number: e.number, Absolute: e.absolute, Title: e.title})
 		}
+	}
+	// un épisode déjà servi mieux entre-temps n'est pas remplacé ; s'il ne reste rien, rien n'est importé
+	aimed := len(wanted)
+	wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
+		src := known[[2]int{w.Season, w.Number}].fileSrc
+		return src < 0 && s.superseded(id, int(-src/1000), kind, media)
+	})
+	if aimed > 0 && len(wanted) == 0 {
+		return s.dropSuperseded(id, kind, media, title, now)
 	}
 	// fichiers actuels des épisodes visés
 	existing := map[[2]int][]string{}

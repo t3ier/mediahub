@@ -45,6 +45,10 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if err := s.DB.QueryRow(`SELECT id, path FROM media WHERE kind='movie' AND src_id=?`, media).Scan(&mediaID, &mpath); err != nil {
 		return fmt.Errorf("import %s: média introuvable", title)
 	}
+	var current int
+	if s.DB.QueryRow(`SELECT src_id FROM media_file WHERE media_id=? AND src_id<0 LIMIT 1`, mediaID).Scan(&current) == nil && s.superseded(id, -current, kind, media) {
+		return s.dropSuperseded(id, kind, media, title, now)
+	}
 	var old []string
 	rows, err := s.DB.Query(`SELECT relative_path FROM media_file WHERE media_id=?`, mediaID)
 	if err != nil {

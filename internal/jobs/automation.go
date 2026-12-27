@@ -7,6 +7,7 @@ import (
 	"mediahub/internal/search"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"mediahub/internal/decide"
@@ -46,6 +47,15 @@ func (r *Runner) service() *grab.Service {
 		SavePath:   a.SavePath,
 		StagingDir: strings.TrimRight(a.LibraryRoot, "/") + "/.mediahub-staging",
 		Emit:       func(m notify.Message) { r.emit(context.Background(), m) },
+	}
+	var env *decide.Env // chargé seulement si une comparaison de qualités est nécessaire
+	var once sync.Once
+	svc.QualityIndex = func(c observe.Candidate) int {
+		once.Do(func() { env, _ = observe.LoadEnv(r.Store.DB) })
+		if env == nil {
+			return 0
+		}
+		return qualityRank(env, c.Result)
 	}
 	svc.Probe = func(path, scene string) (*mediainfo.Info, error) {
 		return mediainfo.Read(context.Background(), path, scene)

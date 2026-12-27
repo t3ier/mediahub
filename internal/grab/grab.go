@@ -223,13 +223,6 @@ func (s *Service) eligible(c observe.Candidate) string {
 	if why := s.overlap(c); why != "" {
 		return why
 	}
-	if kind == "movie" {
-		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind='movie' AND media_src_id=? AND state IN ('grabbed','downloading','completed','quarantine')`,
-			c.Result.MediaID).Scan(&n)
-		if n > 0 {
-			return "un téléchargement est déjà en cours pour ce film"
-		}
-	}
 	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM blocklist WHERE kind=? AND media_src_id=? AND indexer=? AND title=?`,
 		kind, c.Result.MediaID, c.Item.Indexer, c.Item.Title).Scan(&n)
 	if n > 0 {
@@ -621,71 +614,6 @@ func episodesOf(c observe.Candidate) string {
 		return ""
 	}
 	return ints(c.Result.Episodes)
-}
-
-// overlap : un téléchargement en cours couvre déjà ce film, ou au moins un de ces épisodes.
-func (s *Service) overlap(c observe.Candidate) string {
-	const live = `state IN ('grabbed','downloading','completed','quarantine')`
-	if c.Result.Kind == "movie" {
-		var n int
-		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind='movie' AND media_src_id=? AND `+live, c.Result.MediaID).Scan(&n)
-		if n > 0 {
-			return "un téléchargement est déjà en cours pour ce film"
-		}
-		return ""
-	}
-	// packs de plusieurs saisons en cours, et saisons que ce candidat couvre
-	mine := c.Result.Seasons
-	if len(mine) == 0 {
-		mine = []int{c.Result.Season}
-	}
-	if mr, err := s.DB.Query(`SELECT seasons FROM download WHERE kind='series' AND media_src_id=? AND seasons<>'' AND `+live, c.Result.MediaID); err == nil {
-		for mr.Next() {
-			var js string
-			var have []int
-			if mr.Scan(&js) == nil && json.Unmarshal([]byte(js), &have) == nil {
-				for _, n := range mine {
-					if contains(have, n) {
-						mr.Close()
-						return "un pack de plusieurs saisons en cours couvre déjà cette saison"
-					}
-				}
-			}
-		}
-		mr.Close()
-	}
-	if len(c.Result.Seasons) > 0 {
-		for _, n := range c.Result.Seasons {
-			var k int
-			_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind='series' AND media_src_id=? AND season=? AND `+live, c.Result.MediaID, n).Scan(&k)
-			if k > 0 {
-				return fmt.Sprintf("un téléchargement de la saison %d est déjà en cours", n)
-			}
-		}
-		return ""
-	}
-	rows, err := s.DB.Query(`SELECT episodes FROM download WHERE kind='series' AND media_src_id=? AND season=? AND `+live, c.Result.MediaID, c.Result.Season)
-	if err != nil {
-		return ""
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var eps string
-		if rows.Scan(&eps) != nil {
-			continue
-		}
-		var have []int
-		_ = json.Unmarshal([]byte(eps), &have)
-		if len(have) == 0 || len(c.Result.Episodes) == 0 {
-			return "un téléchargement de cette saison est déjà en cours"
-		}
-		for _, e := range c.Result.Episodes {
-			if contains(have, e) {
-				return "un téléchargement couvre déjà ces épisodes"
-			}
-		}
-	}
-	return ""
 }
 
 // ManualGrab envoie une release choisie par l'utilisateur. Garde-fous conservés : mode live, média possédé par

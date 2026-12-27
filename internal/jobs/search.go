@@ -162,15 +162,13 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 		raw    string
 	}
 	var targets []tgt
+	// Un téléchargement en cours n'écarte pas la cible : une release meilleure peut paraître entre-temps.
 	rows, err := r.Store.DB.Query(`SELECT m.id, 0, m.raw FROM media m WHERE m.kind='movie' AND m.monitored=1
 			AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
-			AND NOT EXISTS (SELECT 1 FROM download d WHERE d.kind='movie' AND d.media_src_id=m.src_id AND d.state IN ('grabbed','downloading','completed'))
 		UNION ALL
 		SELECT DISTINCT m.id, e.season, '' FROM episode e JOIN media m ON m.id=e.media_id
 			WHERE m.kind='series' AND m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0
 			AND e.air_date<>'' AND e.air_date<=?
-			AND NOT EXISTS (SELECT 1 FROM download d WHERE d.kind='series' AND d.media_src_id=m.src_id AND d.state IN ('grabbed','downloading','completed')
-				AND (d.season IS NULL OR d.season=0 OR d.season=e.season))
 		ORDER BY 1, 2`, today)
 	if err != nil {
 		return 0, 0, err

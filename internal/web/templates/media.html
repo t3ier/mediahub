@@ -18,7 +18,8 @@
     <a class="btn btn-secondaire btn-s cache-tel" href="/media/{{.M.ID}}/importer" data-fenetre data-haute data-titre="Import manuel" title="Import manuel" data-bulle-rogne>{{icon "importe"}}<span class="libelle-tres-large">Import manuel</span><span class="libelle-court">Import</span></a>
     <button type="button" class="btn-secondaire btn-s texte-danger" data-ouvre="fiche-suppr" title="Supprimer" data-bulle-rogne>{{icon "corbeille"}}<span class="libelle-tres-large">Supprimer</span><span class="libelle-court">Supprimer</span></button>
   </div>
-{{if .Overview}}<p class="synopsis">{{.Overview}}</p>{{end}}
+{{if .Extrait}}<details class="synopsis replie"><summary><span class="replie-debut">{{.Extrait}}</span> <span class="bascule">Afficher la suite</span><span class="masquer">Masquer</span></summary><p>{{.Overview}}</p></details>
+{{else if .Overview}}<p class="synopsis">{{.Overview}}</p>{{end}}
 <dl class="meta">
   {{if eq .M.Kind "movie"}}{{range .Files}}<dt>Qualité</dt><dd class="pastilles"><span class="badge">{{.Quality}}</span>{{range .Tech}}<span class="badge">{{.}}</span>{{end}}</dd>
   {{if .Voices}}<dt>Voix</dt><dd class="pastilles">{{range .Voices}}{{if .Drapeau}}<span class="drapeau" title="{{.Nom}}">{{drapeau .Drapeau .Nom}}</span>{{else}}<span class="badge">{{.Nom}}</span>{{end}}{{end}}</dd>{{end}}

@@ -21,7 +21,8 @@ import (
 )
 
 type Runner struct {
-	missingMu sync.Mutex // un seul passage de recherche des manquants à la fois
+	probeSkip map[int64]bool // fichiers dont les pistes sont illisibles (lu et écrit par Tick seulement)
+	missingMu sync.Mutex     // un seul passage de recherche des manquants à la fois
 	Cfg       *config.Config
 	Store     *store.Store
 	Notify    *notify.Discord
@@ -74,6 +75,7 @@ func (r *Runner) Tick(ctx context.Context) {
 	r.dailyBackup(now)
 	r.observe(ctx, now)
 	r.track(ctx, now)
+	r.probeFiles()
 	r.refreshEpisodes(ctx, now)
 	r.maintainPosters(ctx, now)
 	r.ensureRoots(now)
@@ -82,6 +84,18 @@ func (r *Runner) Tick(ctx context.Context) {
 	if err := r.Store.PurgeSessions(); err != nil {
 		r.Log.Warn("purge des sessions", "err", err)
 	}
+}
+
+// probeFiles rattrape les pistes audio et sous-titres manquants, deux fichiers par passage.
+func (r *Runner) probeFiles() {
+	svc := r.service()
+	if svc == nil {
+		return
+	}
+	if r.probeSkip == nil {
+		r.probeSkip = map[int64]bool{}
+	}
+	svc.BackfillInfo(2, r.probeSkip)
 }
 
 func (r *Runner) dailyBackup(now time.Time) {

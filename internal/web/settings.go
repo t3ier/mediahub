@@ -8,6 +8,7 @@ import (
 	"mediahub/internal/observe"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -91,6 +92,31 @@ type profItem struct {
 	Name    string
 	Allowed bool
 }
+type profGroupe struct {
+	Titre string
+	Items []profItem
+}
+
+// parDefinition range les qualités de la 4K à la SD, sans changer leur ordre de préférence à l'intérieur d'un groupe.
+func parDefinition(items []profItem) []profGroupe {
+	groupes := []profGroupe{{Titre: "4K (2160p)"}, {Titre: "1080p"}, {Titre: "720p"}, {Titre: "SD (480p et moins)"}, {Titre: "Autres"}}
+	for _, it := range items {
+		i := 4
+		switch n := it.Name; {
+		case strings.Contains(n, "2160"):
+			i = 0
+		case strings.Contains(n, "1080"):
+			i = 1
+		case strings.Contains(n, "720"):
+			i = 2
+		case strings.Contains(n, "480"), strings.Contains(n, "576"), n == "SDTV", n == "DVD", n == "DVD-R":
+			i = 3
+		}
+		groupes[i].Items = append(groupes[i].Items, it)
+	}
+	return slices.DeleteFunc(groupes, func(g profGroupe) bool { return len(g.Items) == 0 })
+}
+
 type profScore struct {
 	ID    int
 	Name  string
@@ -104,6 +130,7 @@ type profEdit struct {
 	Cutoff                            int
 	CutoffScore, MinScore, MinUpgrade int
 	Items                             []profItem
+	Groupes                           []profGroupe // les mêmes qualités, rangées par définition
 	Scores                            []profScore
 }
 
@@ -132,6 +159,7 @@ func (s *Server) profileForm(w http.ResponseWriter, r *http.Request, sess *store
 		}
 		d.Items = append(d.Items, pi)
 	}
+	d.Groupes = parDefinition(d.Items)
 	fi, _ := o["formatItems"].([]any)
 	for _, x := range fi {
 		m, _ := x.(map[string]any)

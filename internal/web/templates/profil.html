@@ -3,9 +3,9 @@
 <form method="post" action="/reglages/profils/{{.App}}/{{.ID}}" class="pile" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}">
 
 <section class="card etape" data-etape="Nom et qualités">
- <div class="etape-tete"><div><h2>Nom et qualités acceptées</h2><p class="muted">Qualités acceptées, de la meilleure à la moins bonne.</p></div></div>
+ <div class="etape-tete"><div><h2>Nom et qualités acceptées</h2><p class="muted">Rangées par définition ; dans chaque groupe, de la préférée à la moins préférée.</p></div></div>
  <div class="champ"><label>Nom <input name="nom" value="{{.Name}}" required autocomplete="off"></label></div>
- <div class="liste-cases">{{range .Items}}<input type="hidden" name="tous_q" value="{{.ID}}"><label><input type="checkbox" name="q_{{.ID}}" value="1"{{if .Allowed}} checked{{end}}> {{.Name}}</label>{{end}}</div>
+ {{range .Groupes}}<div class="groupe-qualite"><h3>{{.Titre}}</h3><div class="liste-cases">{{range .Items}}<input type="hidden" name="tous_q" value="{{.ID}}"><label><input type="checkbox" name="q_{{.ID}}" value="1"{{if .Allowed}} checked{{end}}> {{.Name}}</label>{{end}}</div></div>{{end}}
 </section>
 
 <section class="card etape" data-etape="Mises à niveau">
