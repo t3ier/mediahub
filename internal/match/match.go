@@ -8,6 +8,8 @@ package match
 
 import (
 	"encoding/json"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"mediahub/internal/parser"
@@ -138,6 +140,13 @@ func (l *Library) AddMovie(raw []byte) error {
 	return nil
 }
 
+var trailingYear = regexp.MustCompile(`^(.+?)[\s._(\[-]+((?:19|20)\d{2})[)\]]?$`)
+
+func atoi(v string) int {
+	n, _ := strconv.Atoi(v)
+	return n
+}
+
 // MatchSeries reproduit ParsingService.FindSeries (sans recherche, sans identifiants externes) :
 // alias de la bibliothèque, puis titre nettoyé, puis titre sans année + année. Un résultat ambigu vaut « inconnu ».
 func (l *Library) MatchSeries(seriesTitle string, titleWithoutYear string, year int) (*Series, Type) {
@@ -168,6 +177,12 @@ func (l *Library) MatchSeries(seriesTitle string, titleWithoutYear string, year 
 	}
 	if len(byTitle) > 1 {
 		return nil, ""
+	}
+	// « House of the Dragon 2022 » : l'année suit le titre, sans que l'appelant l'ait séparée.
+	if year == 0 {
+		if m := trailingYear.FindStringSubmatch(seriesTitle); m != nil {
+			titleWithoutYear, year = m[1], atoi(m[2])
+		}
 	}
 	if year > 0 {
 		c := strings.ToLower(parser.CleanSeriesTitle(titleWithoutYear))
