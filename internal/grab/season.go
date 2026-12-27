@@ -28,10 +28,18 @@ func (s *Service) rank(c observe.Candidate) int {
 	return s.QualityIndex(c)
 }
 
-// beats : a remplace avantageusement b. Jamais de baisse de score ni de qualité ; au moins l'un des deux progresse.
+// beats : a remplace avantageusement b. Jamais de baisse de qualité. Entre deux indexeurs de priorités différentes, le
+// préféré l'emporte à qualité égale et l'autre seulement avec une meilleure qualité ; à priorité égale, ni le score ni la
+// qualité ne baissent et au moins l'un des deux progresse.
 func (s *Service) beats(a, b observe.Candidate) bool {
 	ra, rb := s.rank(a), s.rank(b)
-	if ra < rb || a.Result.Score < b.Result.Score {
+	if ra < rb {
+		return false
+	}
+	if pa, pb := s.prio(a), s.prio(b); pa != pb {
+		return pa < pb || ra > rb && a.Result.Score >= b.Result.Score
+	}
+	if a.Result.Score < b.Result.Score {
 		return false
 	}
 	return a.Result.Score > b.Result.Score || ra > rb

@@ -476,3 +476,23 @@ func SeedMinutes(db *sql.DB) map[string]int {
 	}
 	return out
 }
+
+// Priorities renvoie, par indexeur, la priorité réglée (1 passe en premier). La liste des séries, celle que montre
+// l'écran Indexeurs, l'emporte sur celle des films.
+func Priorities(db *sql.DB) map[string]int {
+	out := map[string]int{}
+	for _, app := range []string{"radarr", "sonarr"} {
+		var raw string
+		var list []struct {
+			Name     string `json:"name"`
+			Priority int    `json:"priority"`
+		}
+		if db.QueryRow(`SELECT json FROM arr_config WHERE app=? AND name='indexer'`, app).Scan(&raw) != nil || json.Unmarshal([]byte(raw), &list) != nil {
+			continue
+		}
+		for _, i := range list {
+			out[i.Name] = i.Priority
+		}
+	}
+	return out
+}

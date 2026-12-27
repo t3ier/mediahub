@@ -50,6 +50,8 @@ type Service struct {
 	Categories map[string]string
 	// SeedMinutes : indexeur → durée de seed minimale en minutes (0 ou absent : jamais retiré automatiquement).
 	SeedMinutes map[string]int
+	// Priority : indexeur → priorité réglée (1 passe en premier ; absent : 25).
+	Priority map[string]int
 	// QualityIndex classe la qualité d'une décision dans son profil (plus grand = meilleur).
 	QualityIndex func(c observe.Candidate) int
 	// SavePath est le dossier de téléchargement transmis à qBittorrent (vide : défaut de la catégorie).
@@ -290,12 +292,23 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 	return grabbed, errs
 }
 
-// better : meilleure qualité du profil d'abord, puis meilleur score de formats, puis plus de seeders.
+// prio : la priorité de l'indexeur de la release (plus petit = préféré).
+func (s *Service) prio(c observe.Candidate) int {
+	if p, ok := s.Priority[c.Item.Indexer]; ok && p > 0 {
+		return p
+	}
+	return 25
+}
+
+// better : meilleure qualité du profil d'abord, puis indexeur prioritaire, puis meilleur score de formats, puis seeders.
 func (s *Service) better(a, b observe.Candidate) bool {
 	if s.QualityIndex != nil {
 		if qa, qb := s.QualityIndex(a), s.QualityIndex(b); qa != qb {
 			return qa > qb
 		}
+	}
+	if pa, pb := s.prio(a), s.prio(b); pa != pb {
+		return pa < pb
 	}
 	if a.Result.Score != b.Result.Score {
 		return a.Result.Score > b.Result.Score

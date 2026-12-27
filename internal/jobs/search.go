@@ -85,6 +85,7 @@ func (r *Runner) Grab(ctx context.Context, res search.Result) error {
 		return errors.New("téléchargement impossible : " + pb)
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
+	svc.Priority = observe.Priorities(r.Store.DB)
 	return svc.ManualGrab(ctx, observe.Candidate{Item: res.Item, Result: res.Res, ReleaseID: res.ReleaseID}, r.now())
 }
 
@@ -363,6 +364,7 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 		return found, 0, append(errs, err)
 	}
 	svc.SeedMinutes = observe.SeedMinutes(db)
+	svc.Priority = observe.Priorities(db)
 	svc.QualityIndex = func(c observe.Candidate) int { return qualityRank(env, c.Result) }
 	grabbed, es := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range es {

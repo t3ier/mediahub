@@ -165,3 +165,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Épisode** : un clic sur son titre déplie qualité, score, voix, sous-titres, taille, date et fichier.
 - **Sélectionner (téléphone)** : la case tient dans un bouton carré de la hauteur des listes ; elle ne change ni de taille ni de place une fois cochée.
 - **Pastille d'affiche** : toujours présente ; vert = complet, orange = partiel, rouge = rien, bleu = en file.
+- **Indexeurs** : entre deux releases, la qualité du profil décide, puis la priorité de l’indexeur (1 passe en premier), puis le score.

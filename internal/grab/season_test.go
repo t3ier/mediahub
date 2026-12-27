@@ -106,3 +106,29 @@ func TestSeasonPlan(t *testing.T) {
 		t.Fatalf("une qualité inférieure ne doit pas remplacer le pack : %+v", p)
 	}
 }
+
+// La priorité de l'indexeur passe avant le score : à qualité égale, des épisodes mieux notés d'un indexeur moins
+// prioritaire ne remplacent pas le pack de l'indexeur préféré ; une meilleure qualité, si.
+func TestIndexerPriorityBeforeScore(t *testing.T) {
+	e, _ := seriesEnv(t)
+	e.svc.Priority = map[string]int{"Prefere": 2, "Public": 3}
+	e.svc.QualityIndex = func(c observe.Candidate) int { return c.Result.QualityID }
+	from := func(indexer string, c observe.Candidate, quality int) observe.Candidate {
+		c.Item.Indexer, c.Result.QualityID = indexer, quality
+		return c
+	}
+	pack := from("Prefere", scored(e.seriesCand("/a.torrent", "S01", 1, nil), 2000), 3)
+	var eps []observe.Candidate
+	for n := 1; n <= 3; n++ {
+		eps = append(eps, from("Public", scored(e.seriesCand("/b.torrent", "ep", 1, []int{n}), 2900), 3))
+	}
+	if p := e.svc.PlanSeason(append(eps, pack), []int{1, 2, 3}); p.Pack == nil || len(p.Episodes) != 0 {
+		t.Fatalf("pack de l'indexeur préféré attendu : %+v", p)
+	}
+	for i := range eps {
+		eps[i].Result.QualityID = 4
+	}
+	if p := e.svc.PlanSeason(append(eps, pack), []int{1, 2, 3}); p.Pack != nil || len(p.Episodes) != 3 {
+		t.Fatalf("meilleure qualité : épisodes attendus : %+v", p)
+	}
+}
