@@ -1113,8 +1113,11 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
 @media (max-width: 639px) {
   .entete.entete-filtres { flex-wrap: nowrap; gap: var(--e2); }
   .entete-filtres > details, .entete-filtres > form { min-width: 0; }
-  label.btn.choisir, label.btn.choisir:has(:checked) { justify-content: flex-end; min-width: var(--haut-tactile); margin-inline-start: auto; padding-inline: var(--e0); background: transparent; }
-  .choisir > input { position: static; opacity: 1; width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
+  /* un bouton carré de la hauteur des listes voisines ; la case garde la même taille cochée ou non */
+  label.btn.choisir { flex: none; justify-content: center; width: var(--haut-tactile); height: var(--haut-tactile); padding: var(--e0); }
+  label.btn.choisir > input[type=checkbox], label.btn.choisir > input[type=checkbox]:not(:checked) { position: static; opacity: 1; width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
+  .entete-filtres summary.btn, .entete-filtres select { padding-inline-start: var(--e3); white-space: nowrap; }
+  .entete-filtres summary.btn { padding-inline-end: var(--e3); }
   .choisir > span { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); }
 }
 /* Grand écran : le nom de la release se lit en entier, sur plusieurs lignes au besoin. */
@@ -1138,3 +1141,5 @@ span.coche-file { display: inline-block; }
 /* Le détail d’un épisode est dans la carte de sa saison : son titre reste sur la ligne du chevron, qui suit son propre état. */
 details.card .ep-detail > summary { flex-wrap: nowrap; }
 details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
+/* Très petits écrans : les quatre commandes ne tiennent pas côte à côte, la rangée passe à la ligne sans se chevaucher. */
+@media (max-width: 359px) { .entete.entete-filtres { flex-wrap: wrap; } .entete-filtres > details, .entete-filtres > form { min-width: auto; } }
