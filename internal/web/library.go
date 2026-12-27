@@ -189,7 +189,11 @@ func (f *fileRow) describe(info, languages string) {
 	str := func(k string) string { v, _ := m[k].(string); return v }
 	voix := grab.TrackLanguages(str("audioLanguages"))
 	if len(voix) == 0 {
-		voix = liste(langues.Replace(languages))
+		annonce := grab.LanguageLabel(languages) // identifiants « [2,1] » ; à défaut, des noms
+		if annonce == "" {
+			annonce = languages
+		}
+		voix = liste(langues.Replace(annonce))
 	}
 	f.Voices, f.Subs = drapeaux(voix), drapeaux(liste(grab.SubtitleLabel(f.Name, str("subtitles"))))
 	for _, k := range []string{"resolution", "videoCodec", "audioCodec"} {

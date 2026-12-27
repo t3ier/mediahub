@@ -16,6 +16,7 @@ import (
 
 	"mediahub/internal/backup"
 	"mediahub/internal/cfgedit"
+	"mediahub/internal/importer"
 	"mediahub/internal/jobs"
 	"mediahub/internal/rename"
 	"mediahub/internal/store"
@@ -40,7 +41,32 @@ func (s *Server) mutate(what string, fn func() error) error {
 
 func (s *Server) settingsIndex(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	s.render(w, "reglages", http.StatusOK, view{Title: "Réglages", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"),
-		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState()}})
+		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState(),
+			"Reserve": jobs.DiskReservePct(s.Store), "ReserveGo": s.reserveGo()}})
+}
+
+// reserveGo : la réserve traduite en Go, "" si le disque ne se mesure pas.
+func (s *Server) reserveGo() string {
+	_, total, ok := importer.Space(s.Cfg.Automation.LibraryRoot)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%.0f Go", float64(total)*jobs.DiskReservePct(s.Store)/100/1e9)
+}
+
+// diskReserveSave enregistre la part du disque à garder libre.
+func (s *Server) diskReserveSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	p, err := strconv.ParseFloat(strings.Replace(strings.TrimSpace(r.PostFormValue("pct")), ",", ".", 1), 64)
+	if err != nil || p < 0 || p > 90 {
+		redirectMsg(w, r, "/reglages", "Non enregistré : indiquez un pourcentage entre 0 et 90.")
+		return
+	}
+	if err := s.Store.SetSetting(jobs.DiskReserveKey, strconv.FormatFloat(p, 'f', -1, 64)); err != nil {
+		redirectMsg(w, r, "/reglages", "Non enregistré : "+err.Error())
+		return
+	}
+	s.logHistory("system", 0, "config_edit", "", fmt.Sprintf("espace disque à garder libre : %g %%", p))
+	redirectMsg(w, r, "/reglages", "Enregistré.")
 }
 
 // autoSearchSave enregistre la case « Rechercher automatiquement les éléments suivis de la bibliothèque ».

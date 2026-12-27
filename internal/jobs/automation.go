@@ -57,6 +57,7 @@ func (r *Runner) service() *grab.Service {
 		}
 		return qualityRank(env, c.Result)
 	}
+	svc.DiskFull = r.DiskShort
 	svc.Probe = func(path, scene string) (*mediainfo.Info, error) {
 		return mediainfo.Read(context.Background(), path, scene)
 	}

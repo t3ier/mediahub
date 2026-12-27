@@ -210,6 +210,9 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 	defer r.Store.SetSetting(MissingProgressKey, "")
 	for i, t := range targets {
 		_ = r.Store.SetSetting(MissingProgressKey, fmt.Sprintf("%d/%d/%d", i, len(targets), time.Now().Unix()))
+		if why := r.DiskShort(0); why != "" {
+			return searched, grabbed, errors.New(why)
+		}
 		if !r.waitIndexers(ctx) {
 			break // tous les indexeurs refusent encore : la suite reste à chercher au prochain passage
 		}

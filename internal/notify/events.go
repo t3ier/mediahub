@@ -66,6 +66,8 @@ var Catalog = []EventDef{
 		LevelInfo, true},
 	{"qbit_error", CatSystem, "qBittorrent injoignable", "Connexion, authentification ou ajout refusé par qBittorrent.",
 		LevelError, true},
+	{"disk_full", CatSystem, "Espace disque manquant", "La part du disque à garder libre (Réglages) est atteinte : plus de recherche ni de téléchargement automatique.",
+		LevelWarning, true},
 	{"backup_failed", CatSystem, "Sauvegarde en échec", "La sauvegarde quotidienne de la base a échoué.",
 		LevelError, true},
 	{"backup_ok", CatSystem, "Sauvegarde réussie", "La sauvegarde quotidienne est terminée et vérifiée.",

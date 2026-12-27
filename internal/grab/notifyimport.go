@@ -43,6 +43,9 @@ var langNames = map[int]string{-2: "Originale", 1: "Anglais", 2: "Français", 3:
 	17: "Turc", 18: "Portugais", 19: "Flamand", 20: "Grec", 21: "Coréen", 22: "Hongrois", 23: "Hébreu", 25: "Tchèque", 26: "Arabe", 27: "Hindi",
 	30: "Ukrainien", 32: "Thaï", 33: "Portugais (Brésil)", 34: "Espagnol (Amérique latine)", 35: "Roumain", 38: "Catalan"}
 
+// LanguageLabel : languageLabel, pour les fiches.
+func LanguageLabel(raw string) string { return languageLabel(raw) }
+
 // languageLabel : « Français, Anglais » à partir de la liste d'identifiants stockée (JSON). Vide si inconnue.
 func languageLabel(raw string) string {
 	var ids []int

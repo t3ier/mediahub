@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -17,9 +18,6 @@ import (
 // AutoSearchKey : réglage « Rechercher automatiquement les éléments suivis de la bibliothèque » (case des Réglages).
 // Absent ou différent de « 1 » : mediahub ne télécharge rien de lui-même (ni nouveautés des flux RSS, ni manquants).
 const AutoSearchKey = "search.auto"
-
-// missingBatch : nombre de cibles (film ou saison) cherchées par passage automatique, pour ménager les indexeurs.
-const missingBatch = 20
 
 // AutoSearchOn indique si la recherche automatique est cochée.
 func AutoSearchOn(st *store.Store) bool {
@@ -95,13 +93,13 @@ func (r *Runner) autoMissing(ctx context.Context, now time.Time) {
 	}
 	r.Store.SetSetting("missing.last_run", now.UTC().Format(time.RFC3339))
 	go func() {
-		c, cancel := context.WithTimeout(ctx, 50*time.Minute)
+		c, cancel := context.WithTimeout(ctx, 12*time.Hour)
 		defer cancel()
 		minAge := missingEvery
 		if forced {
 			minAge = 0
 		}
-		n, g, err := r.searchMissing(c, missingBatch, 5*time.Second, minAge)
+		n, g, err := r.searchMissing(c, math.MaxInt32, 5*time.Second, minAge) // tout ce qui manque, d'une traite
 		if err != nil {
 			r.Log.Warn("recherche automatique des manquants", "err", err)
 			r.Store.RecordJob("missing", false, err.Error())

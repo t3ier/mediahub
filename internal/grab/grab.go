@@ -50,6 +50,8 @@ type Service struct {
 	Categories map[string]string
 	// SeedMinutes : indexeur → durée de seed minimale en minutes (0 ou absent : jamais retiré automatiquement).
 	SeedMinutes map[string]int
+	// DiskFull dit pourquoi une release de cette taille ne doit pas partir (réserve de disque) ; "" sinon.
+	DiskFull func(size int64) string
 	// Priority : indexeur → priorité réglée (1 passe en premier ; absent : 25).
 	Priority map[string]int
 	// QualityIndex classe la qualité d'une décision dans son profil (plus grand = meilleur).
@@ -222,6 +224,11 @@ func (s *Service) eligible(c observe.Candidate) string {
 	}
 	if why := s.overlap(c); why != "" {
 		return why
+	}
+	if s.DiskFull != nil { // téléchargements automatiques seulement : un choix manuel reste possible
+		if why := s.DiskFull(c.Item.Size); why != "" {
+			return why
+		}
 	}
 	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM blocklist WHERE kind=? AND media_src_id=? AND indexer=? AND title=?`,
 		kind, c.Result.MediaID, c.Item.Indexer, c.Item.Title).Scan(&n)

@@ -223,6 +223,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /reglages/indexeurs/test", s.authed(s.indexerTest))
 	mux.HandleFunc("POST /reglages/indexeurs/supprimer", s.authed(s.indexerDelete))
 	mux.HandleFunc("POST /reglages/recherche-auto", s.authed(s.autoSearchSave))
+	mux.HandleFunc("POST /reglages/disque", s.authed(s.diskReserveSave))
 	mux.HandleFunc("GET /ajouter", s.authed(s.addPage))
 	mux.HandleFunc("POST /ajouter", s.authed(s.addSubmit))
 	mux.HandleFunc("GET /media/{id}/recherche", s.authed(s.interactive))

@@ -5,6 +5,7 @@
 <div id="bibliotheque" class="pile" data-partiel>
 <div class="entete entete-filtres">
   {{/* filtre par type de média, tri et sélection */}}
+  {{if .Rows}}<label class="btn btn-secondaire btn-s choisir"><input type="checkbox" data-choisir><span>Sélectionner</span></label>{{end}}
   <details class="menu-tri"><summary class="btn btn-secondaire btn-s">Filtrer{{with .Actif}} : {{.}}{{end}}</summary>
     <nav class="menu-tri-liste" aria-label="Filtrer par type de média">{{range .Filters}}<a href="{{.URL}}"{{if .On}} class="actif" aria-current="true"{{end}}>{{.Label}}<span class="compte{{if not .Count}} zero{{end}}">{{.Count}}</span></a>{{end}}</nav></details>
   <details class="menu-tri"><summary class="btn btn-secondaire btn-s">{{range .Cols}}{{if .Dir}}{{.Label}}{{end}}{{end}}</summary>
@@ -18,7 +19,6 @@
     <noscript><button type="submit">Afficher</button></noscript>
   </form>
 {{end}}
-  {{if .Rows}}<label class="btn btn-secondaire btn-s choisir"><input type="checkbox" data-choisir><span>Sélectionner</span></label>{{end}}
 </div>
 {{if .Q}}<p class="ligne-serree"><span class="badge info">Titre contenant « {{.Q}} »</span><a href="/bibliotheque?type={{.Kind}}">Effacer la recherche</a></p>{{end}}
 {{if .Rows}}

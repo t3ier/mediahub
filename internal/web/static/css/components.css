@@ -33,7 +33,9 @@ button.btn-danger, .btn-danger { background: var(--fond-danger); color: var(--su
 .btn-icone.btn-l, button.btn-icone.btn-l { width: var(--haut-controle); height: var(--haut-controle); }
 @media (hover: hover) { .btn-icone.danger:hover, button.btn-icone.danger:hover { background: var(--danger-doux); color: var(--danger); } }
 .btn-icone.actif { color: var(--accent); }
-button.est-charge { position: relative; color: transparent; pointer-events: none; }
+/* Seul le texte est masqué : la roue garde la couleur du bouton (« color: transparent » la rendait invisible). */
+button.est-charge { position: relative; -webkit-text-fill-color: transparent; pointer-events: none; }
+button.est-charge > * { visibility: hidden; }
 button.est-charge::after { content: ""; position: absolute; width: var(--e4); height: var(--e4); border: var(--trait-fort) solid currentColor; border-right-color: transparent; border-radius: var(--rayon-rond); animation: tourne var(--duree-tour) linear infinite; }
 form.inline { display: inline-flex; align-items: center; gap: var(--e2); }
 
@@ -334,11 +336,11 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 .fiche-affiche { width: var(--larg-affiche-fiche); height: auto; border-radius: var(--rayon-m); background: var(--surface-2); }
 .reperes { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e3); }
 .synopsis { max-width: var(--larg-prose); }
-.replie > summary { cursor: pointer; list-style: none; }
-.replie > summary::-webkit-details-marker { display: none; }
-.replie .bascule, .replie .masquer { color: var(--accent); font-weight: var(--graisse-moyenne); white-space: nowrap; }
-.replie .masquer, .replie[open] .replie-debut, .replie[open] .bascule { display: none; }
-.replie[open] .masquer { display: inline; }
+.replie > label.bascule { flex-direction: row; width: fit-content; min-height: var(--haut-controle-s); align-items: center; cursor: pointer; color: var(--accent); font-weight: var(--graisse-moyenne); }
+.replie > .bascule:has(:focus-visible) { outline: var(--trait-fort) solid var(--marque); }
+.replie .replie-suite, .replie .masquer, .replie:has(:checked) .replie-debut, .replie:has(:checked) .ouvrir { display: none; }
+.replie:has(:checked) .replie-suite { display: block; }
+.replie:has(:checked) .masquer { display: inline; }
 .details-fiche { display: flex; flex-direction: column; gap: var(--e3); align-items: flex-start; }
 .details-fiche[open] > dl { padding-block: var(--e3); }
 .saisons { display: flex; flex-direction: column; gap: var(--e2); }
@@ -495,6 +497,7 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Réglages : une liste par groupe, une ligne par réglage. */
 .card.reglages { gap: var(--e0); padding: var(--e1) var(--e0); max-width: var(--larg-recherche); }
 .reglage { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e4); color: var(--texte); }
+.reglage > input.champ-court { flex: none; width: var(--larg-champ-point); text-align: right; }
 .reglage > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (hover: hover) { a.reglage:hover { text-decoration: none; background: var(--surface-survol); } }
 a.reglage:active { background: var(--surface-survol); }

@@ -167,5 +167,9 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Pastille d'affiche** : toujours présente ; vert = complet, orange = partiel, rouge = rien, bleu = en file.
 - **Description d’une fiche** : au-delà de 250 caractères, extrait coupé entre deux mots, puis « Afficher la suite » / « Masquer ».
 - **Téléchargements parallèles** : une release meilleure que celle en cours se télécharge à côté ; seul le meilleur fichier est gardé, l’autre sort d’Activité sans être supprimé de qBittorrent.
+- **Médias** : « Sélectionner » précède « Filtrer » et le tri, sur la même ligne.
+- **Bouton en cours d’envoi** : seul le texte est masqué, la roue reste visible.
+- **Espace disque** : part à garder libre réglable (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
 - **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.
+- **Recherche des manquants** : tout est cherché d’une traite, jusqu’à la réserve de disque ; notification « Espace disque manquant » (une par jour au plus).
