@@ -19,6 +19,12 @@ jobs:
       - name: Formatage
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test -count=1 ./...
+      - name: Tests
+        # les échecs sont repris en annotations, lisibles sans connexion
+        run: |
+          set -o pipefail
+          go test -count=1 ./... 2>&1 | tee tests.log && exit 0
+          grep -E -A3 -- '--- FAIL|^panic:|_test.go:[0-9]+' tests.log | head -20 | while IFS= read -r l; do echo "::error::$l"; done
+          exit 1
       - name: Compilation Linux (sans CGO)
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/mediahub ./cmd/mediahub
