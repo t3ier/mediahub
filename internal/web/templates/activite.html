@@ -39,12 +39,17 @@
 {{if .FailedN}}<form method="post" action="/activite/relancer-tout" class="inline" data-confirme="Relancer les {{.FailedN}} téléchargements en échec ? Ils sont retirés de la liste de blocage puis recherchés de nouveau, un par un."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s" title="Retirer de la liste de blocage et relancer la recherche">{{icon "restaurer"}}Relancer les échecs ({{.FailedN}})</button></form>{{end}}
 {{if .FailedN}}<form method="post" action="/activite/supprimer-echecs" class="inline" data-confirme="Supprimer les échecs ? Ils quittent la file et l'historique ; la liste de blocage est gardée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s texte-danger">{{icon "corbeille"}}Supprimer les échecs</button></form>{{end}}
 </div>
+<form id="file-lot" class="barre-lot barre-lot-file" method="post" action="/activite/retirer-lot" data-lot hidden aria-label="Actions sur la sélection" data-confirme="Retirer les téléchargements cochés ? Le suivi et les torrents sont retirés ; les fichiers déjà importés ne sont jamais supprimés.">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <strong class="barre-lot-compte" data-lot-compte aria-live="polite">Sélection</strong>
+  <button type="submit" class="btn-danger btn-s">{{icon "corbeille"}}Supprimer</button>
+</form>
 <div class="card table-wrap"><table class="stack file-attente" data-seule>
-  <thead><tr><th width="34%">Média</th><th width="13%">Source</th><th width="11%">Qualité</th><th width="12%">État</th><th width="13%">Progression</th><th class="cache-etroit">Taille</th><th class="cache-etroit">Depuis</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th width="34%"><input type="checkbox" class="coche-file" data-lot-tout="file-lot" aria-label="Tout sélectionner">Média</th><th width="13%">Source</th><th width="11%">Qualité</th><th width="12%">État</th><th width="13%">Progression</th><th class="cache-etroit">Taille</th><th class="cache-etroit">Depuis</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody>
   {{range .Queue}}
   <tr>
-    <td class="cellule-media"><div class="file-media">{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
+    <td class="cellule-media"><div class="file-media">{{if .Actionable}}<input type="checkbox" class="coche-file" name="id" value="{{.ID}}" form="file-lot" aria-label="Sélectionner {{.Target}}">{{else}}<span class="coche-file"></span>{{end}}{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
       <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">{{.Scope}}</span>{{end}}</div>
       {{if .InfoURL}}<a class="mono tronque release muted" data-bulle-rogne href="{{.InfoURL}}" target="_blank" rel="noopener noreferrer" title="{{.Title}}">{{.Title}}</a>{{else}}<span class="mono tronque release muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span>{{end}}</div></div></td>
     <td class="cellule-source muted"><span class="tronque" data-bulle-rogne title="{{.Indexer}}">{{.Indexer}}</span></td>

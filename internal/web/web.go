@@ -164,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /activite", s.authed(s.activity))
 	mux.HandleFunc("GET /activite/metriques", s.authed(s.metrics))
 	mux.HandleFunc("POST /activite/retirer", s.authed(s.activityRemove))
+	mux.HandleFunc("POST /activite/retirer-lot", s.authed(s.activityRemoveMany))
 	mux.HandleFunc("GET /activite/resoudre", s.authed(s.resolvePage))
 	mux.HandleFunc("POST /activite/resoudre", s.authed(s.resolveRun))
 	mux.HandleFunc("POST /activite/blocklister", s.authed(s.activityBlock))

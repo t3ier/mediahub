@@ -810,6 +810,30 @@
     partiel(u.pathname + u.search, true);
   });
   window.addEventListener("popstate", function () { if ($("[data-partiel]")) partiel(location.pathname + location.search, false); });
+  // Action (POST) dans le bloc : on l'envoie en arrière-plan et seul le bloc est actualisé, sans recharger la page.
+  // Si le serveur renvoie ailleurs que sur la page actuelle, on y va normalement.
+  document.addEventListener("submit", function (e) {
+    var f = e.target, bloc = f.closest && f.closest("[data-partiel]");
+    if (!bloc || !bloc.id || e.defaultPrevented || f.dataset.suivi !== undefined || (f.getAttribute("method") || "").toLowerCase() !== "post" || f.closest("dialog")) return;
+    e.preventDefault();
+    var corps = new URLSearchParams(new FormData(f)), b = e.submitter;
+    if (b && b.name) corps.set(b.name, b.value);
+    bloc.setAttribute("aria-busy", "true");
+    fetch(b && b.getAttribute("formaction") || f.getAttribute("action"), { method: "POST", body: corps, credentials: "same-origin" })
+      .then(function (r) {
+        var u = new URL(r.url);
+        if (!r.ok || u.pathname !== location.pathname) { location.href = r.url; return; }
+        return r.text().then(function (h) {
+          var doc = new DOMParser().parseFromString(h, "text/html"), neuf = doc.getElementById(bloc.id);
+          if (!neuf) { location.href = r.url; return; }
+          bloc.innerHTML = neuf.innerHTML; bloc.removeAttribute("aria-busy");
+          $$(".flash", doc).forEach(function (m) { var t = m.textContent.trim(); toast(t, /^(échec|erreur|impossible)/i.test(t)); });
+          $$(".flash", bloc).forEach(function (m) { m.remove(); });
+          lotDernier = null; lotMaj(); defileX(bloc); etapes(bloc); termine();
+        });
+      })
+      .catch(function () { bloc.removeAttribute("aria-busy"); delete f.dataset.envoye; termine(); toast("Échec de l'envoi. Vérifiez la connexion.", true); });
+  });
 
   // --- colonnes redimensionnables (souris) : largeurs gardées tant que la page n'est pas rechargée --------------------
   (function () {
@@ -868,6 +892,7 @@
     if (!actif || (actif.getAttribute("href") || "").indexOf("onglet=") >= 0) return; // seulement l'onglet « File d'attente »
     var cadre = tab.closest(".table-wrap");
     if (!cadre || cadre.contains(document.activeElement) || $(".redim", cadre)) return; // ni pendant qu'on élargit une colonne
+    if ($("input[name=id]:checked", cadre)) return; // ni pendant une sélection : les lignes pourraient changer de place
     if (qEnCours) return;
     qEnCours = true;
     var adresse = location.pathname + location.search;
@@ -876,7 +901,7 @@
       .then(function (h) {
         var doc = new DOMParser().parseFromString(h, "text/html"), nb = $("#activite .table-wrap", doc);
         var cur = $("#activite .table-wrap");
-        if (!nb || !cur || $("dialog[open]") || cur.contains(document.activeElement) || $("#activite .tabs [aria-current]").getAttribute("href") !== actif.getAttribute("href")) return;
+        if (!nb || !cur || $("dialog[open]") || cur.contains(document.activeElement) || $("input[name=id]:checked", cur) || $("#activite .tabs [aria-current]").getAttribute("href") !== actif.getAttribute("href")) return;
         if (location.pathname + location.search !== adresse) return; // filtre ou tri changé entre-temps
         if (cur.innerHTML === nb.innerHTML) return;
         // Mise à jour cellule par cellule : une cellule inchangée n'est pas touchée, donc l'affiche (image) ne se recharge pas

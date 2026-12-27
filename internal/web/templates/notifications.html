@@ -1,4 +1,5 @@
 {{define "content"}}
+<div id="notifications-bloc" class="pile" data-partiel>
 <h1 class="sr-only">Notifications Discord</h1>
 {{if not .Data.Configured}}<div class="card"><p class="warn">Discord n'est pas configuré : aucun message n'est envoyé. Ajoute l'adresse du webhook dans la configuration du serveur.</p></div>{{end}}
 
@@ -34,4 +35,5 @@
   </tbody></table></div>
 </section>
 {{end}}
+</div>
 {{end}}

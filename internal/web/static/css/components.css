@@ -301,7 +301,8 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--e3); max-width: var(--larg-dialogue); padding: var(--e3) var(--e4); background: var(--texte); color: var(--fond); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); font-size: var(--texte-s); animation: monte var(--duree-lente) var(--sortie); }
 .toast.sortie { animation: descend var(--duree) var(--entree-sortie) forwards; }
 .toast.err { background: var(--fond-danger); color: var(--sur-danger); }
-@media (min-width: 640px) { #toasts { inset: auto var(--e5) var(--e5) auto; align-items: flex-end; } }
+/* Grand écran : les messages s'affichent en haut à droite, loin des boutons d'action en bout de ligne. */
+@media (min-width: 640px) { #toasts { inset: calc(var(--haut-nav-haute) + var(--e3)) var(--e5) auto auto; align-items: flex-end; } }
 
 /* Recherche globale : suggestions */
 .suggestions { position: absolute; inset: calc(100% + var(--e1)) 0 auto 0; z-index: var(--z-dialogue); display: flex; flex-direction: column; gap: var(--e1); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); padding: var(--e1); max-height: var(--haut-suggestions); overflow-y: auto; }
@@ -1121,3 +1122,9 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
 /* Lien vers la page du torrent : souligné au survol ; sur téléphone, inactif pour ne pas quitter l'application d'un doigt maladroit. */
 @media (hover: hover) { a.release:hover { text-decoration: underline; } }
 @media (max-width: 639px) { a.release { pointer-events: none; } }
+/* File d'attente, grand écran : cases à cocher pour retirer plusieurs téléchargements d'un coup. */
+.coche-file { flex: none; width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
+th > .coche-file { margin-inline-end: var(--e3); vertical-align: middle; /* exception : case et titre de colonne dans la même cellule */ }
+span.coche-file { display: inline-block; }
+.barre-lot[hidden] { display: none; }
+@media (max-width: 639px) { .coche-file, .barre-lot-file { display: none; } }

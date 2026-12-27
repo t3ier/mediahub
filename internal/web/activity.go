@@ -379,15 +379,37 @@ func (s *Server) activityBlock(w http.ResponseWriter, r *http.Request, sess *sto
 
 func (s *Server) changeDownload(w http.ResponseWriter, r *http.Request, block bool) {
 	id, _ := strconv.Atoi(r.PostFormValue("id"))
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if !s.endDownload(ctx, id, block) {
+		backToQueue(w, r, "Téléchargement introuvable ou déjà terminé")
+		return
+	}
+	backToQueue(w, r, "Fait")
+}
+
+// activityRemoveMany retire les téléchargements cochés dans la file (mêmes effets que le retrait un par un).
+func (s *Server) activityRemoveMany(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	_ = r.ParseForm()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
+	defer cancel()
+	n := 0
+	for _, v := range r.PostForm["id"] {
+		if id, err := strconv.Atoi(v); err == nil && s.endDownload(ctx, id, false) {
+			n++
+		}
+	}
+	backToQueue(w, r, fmt.Sprintf("Téléchargements retirés : %d", n))
+}
+
+// endDownload retire le torrent et clôt le suivi (en le mettant en liste de blocage si block).
+func (s *Server) endDownload(ctx context.Context, id int, block bool) bool {
 	var kind, title, indexer, hash, state string
 	var media int
 	err := s.Store.DB.QueryRow(`SELECT kind, media_src_id, title, indexer, info_hash, state FROM download WHERE id=?`, id).Scan(&kind, &media, &title, &indexer, &hash, &state)
 	if err != nil || state == "imported" || state == "removed" || state == "dry_run" {
-		backToQueue(w, r, "Téléchargement introuvable ou déjà terminé")
-		return
+		return false
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
 	s.dropTorrent(ctx, hash)
 	now := time.Now().UTC().Format(time.RFC3339)
 	if block {
@@ -399,7 +421,7 @@ func (s *Server) changeDownload(w http.ResponseWriter, r *http.Request, block bo
 		_, _ = s.Store.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail='retiré manuellement' WHERE id=?`, now, id)
 		s.logHistory(kind, media, "removed", title, "retiré manuellement")
 	}
-	backToQueue(w, r, "Fait")
+	return true
 }
 
 func (s *Server) blocklistDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {

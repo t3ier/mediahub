@@ -71,6 +71,13 @@ func TestActivityPages(t *testing.T) {
 	if n != 0 {
 		t.Fatal("entrée non supprimée")
 	}
+	// retrait groupé : les téléchargements cochés quittent la file
+	resp, _ = e.cli.PostForm(e.srv.URL+"/activite/retirer-lot", url.Values{"csrf": {tok}, "id": {"1", "999"}})
+	e.body(t, resp)
+	e.st.DB.QueryRow(`SELECT state FROM download WHERE id=1`).Scan(&state)
+	if state != "removed" {
+		t.Fatalf("retrait groupé : état=%s", state)
+	}
 	// sans jeton CSRF : refusé
 	resp, _ = e.cli.PostForm(e.srv.URL+"/activite/retirer", url.Values{"id": {"1"}})
 	if resp.StatusCode != 403 {

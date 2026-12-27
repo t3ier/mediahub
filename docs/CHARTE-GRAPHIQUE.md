@@ -159,3 +159,6 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Carrousel** : le survol de la souris n'arrête pas le défilement (il occupe toute la largeur).
 - **File d'attente** : triée par avancement, le plus avancé d'abord ; sur grand écran le nom de la release n'est pas rogné.
 - **Nom de release** : sur grand écran, lien vers la page du torrent (nouvel onglet) quand l'indexeur la donne ; souligné au survol.
+- **Sélection dans la file (grand écran)** : une case par ligne et une en tête ; dès qu'une est cochée, une barre compte et supprime après confirmation ; l'actualisation attend.
+- **Actions sans rechargement** : retirer, mettre en pause, relancer… n'actualisent que le bloc concerné ; le message s'affiche en bulle.
+- **Messages sur grand écran** : en haut à droite, sous la barre, jamais sur les actions des tableaux.
