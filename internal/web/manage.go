@@ -601,7 +601,7 @@ func (s *Server) missingProgress() string {
 	if n, _ := fmt.Sscanf(v, "%d/%d/%d", &fait, &total, &at); n != 3 || time.Since(time.Unix(at, 0)) > 15*time.Minute {
 		return ""
 	}
-	return fmt.Sprintf("%d / %d", fait, total)
+	return fmt.Sprintf("%d / %d (films et saisons)", fait, total) // une saison se cherche d'un bloc, épisodes compris
 }
 
 // ---------- renommage ----------

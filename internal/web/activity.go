@@ -64,7 +64,7 @@ type activityData struct {
 	Level       string
 	LoadErr     string
 	MissingN    int
-	Searching   string // « 12 / 160 » pendant une recherche des manquants
+	Searching   string // « 12 / 160 (films et saisons) » pendant une recherche des manquants
 	QueueN      int
 	HistoryN    int
 	BlockN      int
