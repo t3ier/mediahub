@@ -60,7 +60,7 @@ var rejectNames = [...]string{"aucun (upgrade accepté)", "meilleure qualité d�
 func (r RejectReason) String() string { return rejectNames[r] }
 
 func (p *Profile) compareQuality(a, b int) int {
-	ia, ib := p.Index(a), p.Index(b)
+	ia, ib := p.Rank(a), p.Rank(b)
 	switch {
 	case ia > ib:
 		return 1
@@ -102,10 +102,15 @@ func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *Quality
 // IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ».
 func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, next QualityModel, nextFormats []int) RejectReason {
 	qualityCompare := p.compareQuality(next.ID, cur.ID)
+	revisionCompare := next.Revision.compare(cur.Revision)
+	// deux sources différentes jugées égales : un REPACK de l'une ne dit rien de l'autre
+	if p.QualityMode != ModeExact && next.ID != cur.ID {
+		revisionCompare = 0
+	}
 	if s.NoScoreDrop {
 		// plancher de la variation de score : 0, ou la différence minimale du profil si elle est négative
 		floor := min(p.MinUpgradeFormatScore, 0)
-		if p.Score(nextFormats)-p.Score(curFormats) < floor && (qualityCompare > 0 || next.Revision.compare(cur.Revision) > 0) {
+		if p.Score(nextFormats)-p.Score(curFormats) < floor && (qualityCompare > 0 || revisionCompare > 0) {
 			return RejectScoreDrop
 		}
 	}
@@ -115,7 +120,6 @@ func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, n
 	if qualityCompare < 0 {
 		return RejectBetterQuality
 	}
-	revisionCompare := next.Revision.compare(cur.Revision)
 	if s.PreferPropers && revisionCompare > 0 {
 		return RejectNone
 	}
@@ -129,6 +133,10 @@ func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, n
 		return RejectQualityCutoff
 	}
 	curScore, nextScore := p.Score(curFormats), p.Score(nextFormats)
+	// à score égal, une meilleure source reste une mise à niveau si le profil n'exige aucun gain
+	if p.QualityMode != ModeExact && nextScore == curScore && p.MinUpgradeFormatScore <= 0 && p.Index(next.ID) > p.Index(cur.ID) {
+		return RejectNone
+	}
 	if nextScore <= curScore {
 		return RejectCustomFormatScore
 	}

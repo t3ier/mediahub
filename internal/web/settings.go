@@ -149,6 +149,7 @@ type profScore struct {
 	Score int
 }
 type profEdit struct {
+	QualityMode                       string
 	App, Label                        string
 	ID                                int
 	Name                              string
@@ -173,6 +174,7 @@ func (s *Server) profileForm(w http.ResponseWriter, r *http.Request, sess *store
 	n := func(k string) int { f, _ := o[k].(float64); return int(f) }
 	d := profEdit{App: app, Label: appNames[app], ID: id, Name: fmt.Sprint(o["name"]), Cutoff: n("cutoff"), CutoffScore: n("cutoffFormatScore"), MinScore: n("minFormatScore"), MinUpgrade: n("minUpgradeFormatScore")}
 	d.UpgradeAllowed, _ = o["upgradeAllowed"].(bool)
+	d.QualityMode, _ = o["mhQualityMode"].(string)
 	cfgedit.Ungroup(o)
 	d.Cutoff = n("cutoff")
 	items, _ := o["items"].([]any)
@@ -208,7 +210,7 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 		return
 	}
 	_ = r.ParseForm()
-	u := cfgedit.ProfileUpdate{Name: r.PostFormValue("nom"), UpgradeAllowed: r.PostFormValue("upgrade") == "1", Cutoff: atoi(r.PostFormValue("seuil")),
+	u := cfgedit.ProfileUpdate{Name: r.PostFormValue("nom"), UpgradeAllowed: r.PostFormValue("upgrade") == "1", QualityMode: r.PostFormValue("mode"), Cutoff: atoi(r.PostFormValue("seuil")),
 		CutoffScore: atoi(r.PostFormValue("score_seuil")), MinScore: atoi(r.PostFormValue("score_min")), MinUpgrade: atoi(r.PostFormValue("score_diff")),
 		Allowed: map[int]bool{}, Scores: map[int]int{}}
 	for k, v := range r.PostForm {

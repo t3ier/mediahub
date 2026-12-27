@@ -62,7 +62,7 @@ func (s *Service) overlap(c observe.Candidate) string {
 	const why = "un téléchargement au moins aussi bon est déjà en cours"
 	if kind == "movie" {
 		for _, d := range all {
-			if !s.beats(c, d.as) {
+			if !s.improves(c, d.as) {
 				return why
 			}
 		}
@@ -72,7 +72,7 @@ func (s *Service) overlap(c observe.Candidate) string {
 	for _, e := range wanted {
 		covered := false
 		for _, d := range all {
-			covered = covered || d.covers(e[0], e[1]) && !s.beats(c, d.as)
+			covered = covered || d.covers(e[0], e[1]) && !s.improves(c, d.as)
 		}
 		if !covered {
 			return "" // au moins un épisode y gagne

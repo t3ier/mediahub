@@ -22,6 +22,8 @@ type Profile struct {
 	MinFormatScore        int
 	MinUpgradeFormatScore int
 	UpgradeAllowed        bool
+	QualityMode           string // ModeExact (défaut), ModeDefinition ou ModeScore : ce qui passe avant le score
+	resolutions           map[int]int
 	items                 []profileItem
 	scores                map[int]int
 }
@@ -31,7 +33,9 @@ func ParseProfile(raw []byte) (*Profile, error) {
 	type rawItem struct {
 		ID      int `json:"id"`
 		Quality *struct {
-			ID int `json:"id"`
+			ID         int    `json:"id"`
+			Resolution int    `json:"resolution"`
+			Source     string `json:"source"`
 		} `json:"quality"`
 		Items   []rawItem `json:"items"`
 		Allowed bool      `json:"allowed"`
@@ -45,6 +49,7 @@ func ParseProfile(raw []byte) (*Profile, error) {
 		MinUpgradeFormatScore int       `json:"minUpgradeFormatScore"`
 		UpgradeAllowed        bool      `json:"upgradeAllowed"`
 		Items                 []rawItem `json:"items"`
+		QualityMode           string    `json:"mhQualityMode"`
 		FormatItems           []struct {
 			Format int `json:"format"`
 			Score  int `json:"score"`
@@ -58,7 +63,13 @@ func ParseProfile(raw []byte) (*Profile, error) {
 	}
 	p := &Profile{ID: in.ID, Name: in.Name, Cutoff: in.Cutoff, CutoffFormatScore: in.CutoffFormatScore,
 		MinFormatScore: in.MinFormatScore, MinUpgradeFormatScore: in.MinUpgradeFormatScore,
-		UpgradeAllowed: in.UpgradeAllowed, scores: map[int]int{}}
+		UpgradeAllowed: in.UpgradeAllowed, scores: map[int]int{}, QualityMode: in.QualityMode, resolutions: map[int]int{}}
+	note := func(id, res int, source string) {
+		if res == 0 && source == "dvd" {
+			res = 480
+		}
+		p.resolutions[id] = res
+	}
 	for _, it := range in.FormatItems {
 		p.scores[it.Format] = it.Score
 	}
@@ -66,10 +77,12 @@ func ParseProfile(raw []byte) (*Profile, error) {
 		pi := profileItem{ID: it.ID, Allowed: it.Allowed}
 		if it.Quality != nil {
 			pi.QualityID = it.Quality.ID
+			note(it.Quality.ID, it.Quality.Resolution, it.Quality.Source)
 		}
 		for _, m := range it.Items {
 			if m.Quality != nil {
 				pi.Members = append(pi.Members, m.Quality.ID)
+				note(m.Quality.ID, m.Quality.Resolution, m.Quality.Source)
 			}
 		}
 		p.items = append(p.items, pi)
@@ -107,6 +120,35 @@ func (p *Profile) Index(id int) int {
 		}
 	}
 	return 0
+}
+
+// Modes de comparaison des qualités : ce qui est départagé avant le score de formats.
+const (
+	ModeExact      = ""           // ordre des qualités du profil (comme Sonarr/Radarr)
+	ModeDefinition = "definition" // la définition (1080p, 4K…), puis le score ; la source ne départage que les égalités
+	ModeScore      = "score"      // le score seul, parmi les qualités acceptées
+)
+
+// Rank est le rang d'une qualité (ou d'un groupe) avant le score, selon le mode du profil (plus grand = meilleur).
+func (p *Profile) Rank(id int) int {
+	switch p.QualityMode {
+	case ModeDefinition:
+		if r, ok := p.resolutions[id]; ok {
+			return r
+		}
+		for _, it := range p.items { // identifiant de groupe : la définition de ses qualités
+			if it.ID == id && len(it.Members) > 0 {
+				return p.resolutions[it.Members[0]]
+			}
+		}
+		return 0
+	case ModeScore:
+		if len(p.items) > 0 && p.items[p.Index(id)].Allowed {
+			return 0
+		}
+		return -1
+	}
+	return p.Index(id)
 }
 
 // firstAllowedQualityID est la première qualité autorisée (ou la première d'un groupe autorisé).

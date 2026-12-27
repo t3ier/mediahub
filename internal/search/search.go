@@ -139,7 +139,7 @@ func (p *processor) handle(src string, items []feed.Item, ferr error) ([]Result,
 // Run interroge tous les indexeurs, enregistre les releases et décide. Ne garde que les résultats qui concernent
 // la cible. Les erreurs d'un indexeur n'empêchent pas les autres. Triés : approuvées d'abord, puis par qualité
 // (rank), score, seeders.
-func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source, client *http.Client, t Target, now time.Time, rank func(*decide.Result) int) ([]Result, []error) {
+func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source, client *http.Client, t Target, now time.Time, rank func(*decide.Result) (quality, source int)) ([]Result, []error) {
 	var out []Result
 	var errs []error
 	p := &processor{db: db, env: env, t: t, now: now, seen: map[string]bool{}}
@@ -186,13 +186,19 @@ func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source
 		if a.Res.Approved() != b.Res.Approved() {
 			return a.Res.Approved()
 		}
+		var ra, rb, sa, sb int
 		if rank != nil {
-			if ra, rb := rank(a.Res), rank(b.Res); ra != rb {
-				return ra > rb
-			}
+			ra, sa = rank(a.Res)
+			rb, sb = rank(b.Res)
+		}
+		if ra != rb {
+			return ra > rb
 		}
 		if a.Res.Score != b.Res.Score {
 			return a.Res.Score > b.Res.Score
+		}
+		if sa != sb {
+			return sa > sb
 		}
 		return seeders(a.Item) > seeders(b.Item)
 	})

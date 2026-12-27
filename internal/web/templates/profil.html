@@ -11,6 +11,13 @@
 <section class="card etape" data-etape="Mises à niveau">
  <div class="etape-tete"><div><h2>Mises à niveau</h2></div></div>
  <div class="champ"><label><input type="checkbox" name="upgrade" value="1"{{if .UpgradeAllowed}} checked{{end}}> Autoriser les mises à niveau</label><p class="aide">Si tu décoches, le premier fichier importé est conservé.</p></div>
+ <div class="champ"><label>Pour choisir une release, comparer d'abord
+  <select name="mode" autocomplete="off">
+   <option value="definition"{{if eq .QualityMode "definition"}} selected{{end}}>La définition (1080p, 4K…), puis le score</option>
+   <option value=""{{if eq .QualityMode ""}} selected{{end}}>La qualité exacte (Bluray, WEB…), puis le score</option>
+   <option value="score"{{if eq .QualityMode "score"}} selected{{end}}>Le score seul, parmi les qualités acceptées</option>
+  </select></label>
+  <p class="aide">Le score est la somme des points des formats (langue, équipe, codec…). Avec « La définition », un WEB 1080p bien noté remplace un Bluray 1080p mal noté ; la source ne départage que les scores égaux.</p></div>
  <div class="champ"><label>Qualité à atteindre
   <select name="seuil" autocomplete="off">{{range .Items}}{{if .Allowed}}<option value="{{.ID}}"{{if eq .ID $.Data.Cutoff}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
   <p class="aide">Dès qu'un fichier a cette qualité (ou mieux), mediahub arrête de chercher une meilleure qualité. La liste reprend les qualités acceptées à l'ouverture du profil : enregistre d'abord si tu viens d'en cocher une nouvelle.</p></div>

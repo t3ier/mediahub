@@ -37,6 +37,14 @@ func (s *Service) beats(a, b observe.Candidate) bool {
 	return a.Result.Score > b.Result.Score || ra > rb
 }
 
+// improves : a surclasse b assez pour justifier un second téléchargement (écart minimal du profil).
+func (s *Service) improves(a, b observe.Candidate) bool {
+	if !s.beats(a, b) {
+		return false
+	}
+	return s.MinGain == nil || s.rank(a) > s.rank(b) || a.Result.Score-b.Result.Score >= s.MinGain(a)
+}
+
 // PlanSeason compare les candidats d'une même saison (déjà approuvés et éligibles). wanted : épisodes demandés
 // (sert seulement à savoir si les épisodes isolés rendent le pack inutile ; vide : le pack est toujours gardé).
 func (s *Service) PlanSeason(cands []observe.Candidate, wanted []int) SeasonPlan {
@@ -52,7 +60,7 @@ func (s *Service) planSeason(cands []observe.Candidate, wanted []int, base *obse
 	best := map[string]observe.Candidate{}
 	for _, c := range cands {
 		if len(c.Result.Episodes) == 0 {
-			if base != nil && !s.beats(c, *base) {
+			if base != nil && !s.improves(c, *base) {
 				continue
 			}
 			if plan.Pack == nil || s.better(c, *plan.Pack) {
@@ -83,7 +91,7 @@ func (s *Service) planSeason(cands []observe.Candidate, wanted []int, base *obse
 	})
 	taken := map[int]bool{}
 	for _, c := range groups {
-		if floor != nil && !s.beats(c, *floor) {
+		if floor != nil && !s.improves(c, *floor) {
 			continue
 		}
 		dup := false

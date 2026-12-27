@@ -9,21 +9,35 @@ import (
 	"time"
 
 	"mediahub/internal/decide"
+	"mediahub/internal/decision"
 	"mediahub/internal/feed"
 	"mediahub/internal/observe"
 	"mediahub/internal/search"
 )
 
-// qualityRank classe la qualité d'une décision dans le profil de son média (Sonarr pour les séries, Radarr pour les films).
-func qualityRank(env *decide.Env, r *decide.Result) int {
+// profileOf rend le profil de qualité d'une décision (Sonarr pour les séries, Radarr pour les films), ou nil.
+func profileOf(env *decide.Env, r *decide.Result) *decision.Profile {
 	app := env.Radarr
 	if r.Kind == "series" {
 		app = env.Sonarr
 	}
 	if app != nil {
-		if p := app.Profiles[r.ProfileID]; p != nil {
-			return p.Index(r.QualityID)
-		}
+		return app.Profiles[r.ProfileID]
+	}
+	return nil
+}
+
+// qualityRank classe la qualité d'une décision avant le score ; qualitySource départage les scores égaux.
+func qualityRank(env *decide.Env, r *decide.Result) int {
+	if p := profileOf(env, r); p != nil {
+		return p.Rank(r.QualityID)
+	}
+	return 0
+}
+
+func qualitySource(env *decide.Env, r *decide.Result) int {
+	if p := profileOf(env, r); p != nil {
+		return p.Index(r.QualityID)
 	}
 	return 0
 }
@@ -48,7 +62,7 @@ func (r *Runner) searchWith(ctx context.Context, env *decide.Env, key string, t 
 		return nil, []error{err}
 	}
 	client := &http.Client{Timeout: 45 * time.Second}
-	return search.Run(ctx, r.Store.DB, env, sources, client, t, r.now(), func(res *decide.Result) int { return qualityRank(env, res) })
+	return search.Run(ctx, r.Store.DB, env, sources, client, t, r.now(), func(res *decide.Result) (int, int) { return qualityRank(env, res), qualitySource(env, res) })
 }
 
 // SearchStream comme Search, mais les résultats sont rendus au fur et à mesure que les indexeurs répondent (emit n'est

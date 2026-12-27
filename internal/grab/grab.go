@@ -56,6 +56,9 @@ type Service struct {
 	Priority map[string]int
 	// QualityIndex classe la qualité d'une décision dans son profil (plus grand = meilleur).
 	QualityIndex func(c observe.Candidate) int
+	// Source départage deux releases de même rang et de même score ; MinGain est l'écart de score exigé par le profil.
+	Source  func(c observe.Candidate) int
+	MinGain func(c observe.Candidate) int
 	// SavePath est le dossier de téléchargement transmis à qBittorrent (vide : défaut de la catégorie).
 	SavePath string
 	// ImportMode : off, dry_run ou live (voir importstep.go).
@@ -310,6 +313,11 @@ func (s *Service) better(a, b observe.Candidate) bool {
 	}
 	if a.Result.Score != b.Result.Score {
 		return a.Result.Score > b.Result.Score
+	}
+	if s.Source != nil {
+		if sa, sb := s.Source(a), s.Source(b); sa != sb {
+			return sa > sb
+		}
 	}
 	if pa, pb := s.prio(a), s.prio(b); pa != pb {
 		return pa < pb

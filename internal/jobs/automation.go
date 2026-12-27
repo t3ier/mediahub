@@ -48,14 +48,40 @@ func (r *Runner) service() *grab.Service {
 		StagingDir: strings.TrimRight(a.LibraryRoot, "/") + "/.mediahub-staging",
 		Emit:       func(m notify.Message) { r.emit(context.Background(), m) },
 	}
-	var env *decide.Env // chargé seulement si une comparaison de qualités est nécessaire
-	var once sync.Once
-	svc.QualityIndex = func(c observe.Candidate) int {
-		once.Do(func() { env, _ = observe.LoadEnv(r.Store.DB) })
-		if env == nil {
-			return 0
+	// chargé seulement si une comparaison est nécessaire, et relu au bout de 30 s : un profil modifié dans
+	// l'interface s'applique sans redémarrage
+	var env *decide.Env
+	var loaded time.Time
+	var envMu sync.Mutex
+	rules := func() *decide.Env {
+		envMu.Lock()
+		defer envMu.Unlock()
+		if env == nil || time.Since(loaded) > 30*time.Second {
+			if e, err := observe.LoadEnv(r.Store.DB); err == nil {
+				env, loaded = e, time.Now()
+			}
 		}
-		return qualityRank(env, c.Result)
+		return env
+	}
+	svc.QualityIndex = func(c observe.Candidate) int {
+		if e := rules(); e != nil {
+			return qualityRank(e, c.Result)
+		}
+		return 0
+	}
+	svc.Source = func(c observe.Candidate) int {
+		if e := rules(); e != nil {
+			return qualitySource(e, c.Result)
+		}
+		return 0
+	}
+	svc.MinGain = func(c observe.Candidate) int {
+		if e := rules(); e != nil {
+			if p := profileOf(e, c.Result); p != nil {
+				return p.MinUpgradeFormatScore
+			}
+		}
+		return 0
 	}
 	svc.DiskFull = r.DiskShort
 	svc.Probe = func(path, scene string) (*mediainfo.Info, error) {

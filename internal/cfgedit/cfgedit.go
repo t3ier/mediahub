@@ -39,6 +39,7 @@ func num(v any) float64 {
 // ---------- profils ----------
 
 type ProfileUpdate struct {
+	QualityMode                       string // "", "definition" ou "score"
 	Name                              string
 	UpgradeAllowed                    bool
 	Cutoff                            int
@@ -169,6 +170,12 @@ func SaveProfile(db *sql.DB, app string, id int, u ProfileUpdate) error {
 		return errors.New("un profil porte déjà ce nom")
 	}
 	o["name"], o["upgradeAllowed"] = name, u.UpgradeAllowed
+	switch u.QualityMode {
+	case "definition", "score":
+		o["mhQualityMode"] = u.QualityMode
+	default:
+		delete(o, "mhQualityMode")
+	}
 	o["cutoffFormatScore"], o["minFormatScore"], o["minUpgradeFormatScore"] = u.CutoffScore, u.MinScore, u.MinUpgrade
 	items, _ := o["items"].([]any)
 	any1 := false
