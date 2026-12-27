@@ -45,12 +45,12 @@ func (s *Service) improves(a, b observe.Candidate) bool {
 	return s.MinGain == nil || s.rank(a) > s.rank(b) || a.Result.Score-b.Result.Score >= s.MinGain(a)
 }
 
-// PackEnough : un pack de la saison est téléchargeable et aucun épisode trouvé ne le surclasse.
+// PackEnough : un pack de la saison est téléchargeable (ou déjà couvert par un téléchargement en cours) et aucun épisode trouvé ne le surclasse.
 func (s *Service) PackEnough(cands []observe.Candidate, season int) bool {
 	var pack *observe.Candidate
 	for _, c := range cands {
 		r := c.Result
-		if len(r.Episodes) == 0 && (r.Season == season && len(r.Seasons) == 0 || contains(r.Seasons, season)) && s.eligible(c) == "" {
+		if len(r.Episodes) == 0 && (r.Season == season && len(r.Seasons) == 0 || contains(r.Seasons, season)) && (s.eligible(c) == "" || s.overlap(c) != "") {
 			if pack == nil || s.better(c, *pack) {
 				cc := c
 				pack = &cc

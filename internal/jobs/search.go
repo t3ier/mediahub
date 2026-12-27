@@ -356,11 +356,11 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 			if !collect(pack) {
 				return
 			}
-			// un pack disponible qu'aucun épisode trouvé ne surclasse : inutile de demander les épisodes un par un
-			if svc != nil && svc.PackEnough(search.Candidates(all), season) {
-				continue
-			}
-			for _, n := range wanted[season] {
+			for i, n := range wanted[season] {
+				// un premier épisode sert de sonde : si le pack n'est surclassé par aucun, les autres sont inutiles
+				if i == 1 && svc != nil && svc.PackEnough(search.Candidates(all), season) {
+					break
+				}
 				tt, ok := search.TargetFor(db, mediaID, season, []int{n})
 				if !ok || !collect(tt) {
 					return

@@ -43,3 +43,28 @@ func TestEpisodeSameName(t *testing.T) {
 		t.Errorf("attendu ErrKept, reçu %v", err)
 	}
 }
+
+func TestMovieSameName(t *testing.T) {
+	for _, c := range []struct {
+		replace bool
+		old     string
+	}{{true, "ancien"}, {false, "ancien"}, {true, strings.Repeat("o", 100)}} {
+		root := t.TempDir()
+		in := MovieInput{ContentPath: filepath.Join(root, "dl"), MovieDir: filepath.Join(root, "lib", "Film (2020)"),
+			StagingDir: filepath.Join(root, "lib", "_staging"), MinBytes: 10, Name: func(string) string { return "Film (2020)" },
+			SameName: func(string) bool { return c.replace }}
+		put(t, filepath.Join(in.ContentPath, "Film.2020.mkv"), strings.Repeat("n", 100))
+		old := filepath.Join(in.MovieDir, "Film (2020).mkv")
+		put(t, old, c.old)
+		in.OldFiles = []string{old}
+		_, err := ImportMovie(in)
+		b, _ := os.ReadFile(old)
+		if c.replace && (err != nil || string(b) != strings.Repeat("n", 100)) {
+			t.Errorf("à remplacer : %v %q", err, b)
+		}
+		if !c.replace && (!errors.Is(err, ErrKept) || string(b) != c.old) {
+			t.Errorf("à garder : %v %q", err, b)
+		}
+		noAside(t, in.MovieDir)
+	}
+}

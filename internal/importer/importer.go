@@ -168,7 +168,7 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 		src, _ := os.Stat(vid.path)
 		if os.SameFile(src, dst) {
 			res.Already = true // même inode : déjà importé
-		} else if in.SameName != nil && slices.Contains(in.OldFiles, res.Dest) && dst.Size() != src.Size() {
+		} else if in.SameName != nil && slices.Contains(in.OldFiles, res.Dest) {
 			// même nom que le fichier du film qu'on remplace : le meilleur des deux reste
 			if !in.SameName(res.Dest) {
 				return nil, ErrKept
