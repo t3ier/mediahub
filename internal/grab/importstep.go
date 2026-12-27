@@ -99,6 +99,14 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	}
 	raw := fmt.Sprintf(`{"quality":{"quality":{"id":%d},"revision":{"version":1,"real":0}},"customFormats":%s}`, qid, customFormatsJSON(formats))
 	prev := s.previousFile(mediaID)
+	var mi, audio, subs string // pistes réelles du film : fiche et notification
+	if s.Probe != nil {
+		if info, err := s.Probe(res.Dest, title); err == nil && info != nil {
+			mi, audio, subs = infoJSON(info), info.AudioLanguages, info.Subtitles
+		} else {
+			s.log().Warn("mediainfo indisponible", "fichier", filepath.Base(res.Dest), "erreur", err)
+		}
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
@@ -108,7 +116,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		return err
 	}
 	if _, err := tx.Exec(`INSERT INTO media_file(media_id, src_id, relative_path, size, quality, release_group, scene_name, custom_format_score, languages, media_info, added_at, raw)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, mediaID, -id, filepath.ToSlash(rel), size, quality, "", title, score, langs, "", now.UTC().Format(time.RFC3339), raw); err != nil {
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, mediaID, -id, filepath.ToSlash(rel), size, quality, "", title, score, langs, mi, now.UTC().Format(time.RFC3339), raw); err != nil {
 		return err
 	}
 	if st, e := os.Stat(res.Dest); e == nil {
@@ -125,7 +133,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		return err
 	}
 	s.event(now, kind, media, "imported", title, importDetail(res))
-	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, "")
+	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs)
 	return nil
 }
 

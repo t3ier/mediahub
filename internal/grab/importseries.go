@@ -235,7 +235,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		return err
 	}
 	s.event(now, kind, media, "imported", title, detail)
-	s.emitImport(kind, media, title, episodeLabel(res.Placed), prev, quality, score, size, langs, subTracks(infos))
+	s.emitImport(kind, media, title, episodeLabel(res.Placed), prev, quality, score, size, langs, tracks(infos, func(i *mediainfo.Info) string { return i.AudioLanguages }), tracks(infos, func(i *mediainfo.Info) string { return i.Subtitles }))
 	return nil
 }
 
@@ -278,10 +278,7 @@ func (s *Service) recordSeriesImport(id int, mediaID int64, mpath string, res *i
 		}
 		mi := ""
 		if info := infos[p.Src]; info != nil {
-			b, _ := json.Marshal(map[string]any{"audioCodec": info.AudioCodec, "audioChannels": info.AudioChannels, "audioLanguages": info.AudioLanguages,
-				"videoCodec": info.VideoCodec, "videoBitDepth": info.VideoBitDepth, "videoDynamicRangeType": info.VideoDynamicRangeType,
-				"resolution": info.Resolution, "runTime": info.RunTime, "subtitles": info.Subtitles})
-			mi = string(b)
+			mi = infoJSON(info)
 		}
 		fileSrc := -int64(id)*1000 - int64(i+1)
 		// note les anciens fichiers des épisodes couverts, puis insère le nouveau
@@ -323,21 +320,33 @@ func (s *Service) recordSeriesImport(id int, mediaID int64, mpath string, res *i
 	return tx.Commit()
 }
 
-// subTracks : langues de sous-titres lues par MediaInfo dans les fichiers importés (codes ISO 639-2 séparés par « / », sans doublon).
-func subTracks(infos map[string]*mediainfo.Info) string {
+// infoJSON : le relevé MediaInfo tel qu'il est gardé avec le fichier.
+func infoJSON(i *mediainfo.Info) string {
+	b, _ := json.Marshal(map[string]any{"audioCodec": i.AudioCodec, "audioChannels": i.AudioChannels, "audioLanguages": i.AudioLanguages,
+		"videoCodec": i.VideoCodec, "videoBitDepth": i.VideoBitDepth, "videoDynamicRangeType": i.VideoDynamicRangeType,
+		"resolution": i.Resolution, "runTime": i.RunTime, "subtitles": i.Subtitles})
+	return string(b)
+}
+
+// tracks : langues des pistes lues dans les fichiers importés (codes séparés par « / », sans doublon, dans leur ordre).
+func tracks(infos map[string]*mediainfo.Info, of func(*mediainfo.Info) string) string {
+	paths := make([]string, 0, len(infos))
+	for p := range infos {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
 	seen := map[string]bool{}
 	var out []string
-	for _, i := range infos {
-		if i == nil {
+	for _, p := range paths {
+		if infos[p] == nil {
 			continue
 		}
-		for _, c := range strings.Split(i.Subtitles, "/") {
+		for _, c := range strings.Split(of(infos[p]), "/") {
 			if c != "" && !seen[c] {
 				seen[c] = true
 				out = append(out, c)
 			}
 		}
 	}
-	sort.Strings(out)
 	return strings.Join(out, "/")
 }

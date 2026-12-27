@@ -1128,3 +1128,13 @@ th > .coche-file { margin-inline-end: var(--e3); vertical-align: middle; /* exce
 span.coche-file { display: inline-block; }
 .barre-lot[hidden] { display: none; }
 @media (max-width: 639px) { .coche-file, .barre-lot-file { display: none; } }
+/* Épisode : un clic sur son titre déplie le détail du fichier (score, voix, sous-titres…). */
+.episodes td.ep-titre { overflow: visible; white-space: normal; }
+.ep-detail > summary { display: flex; align-items: center; gap: var(--e2); cursor: pointer; }
+.ep-detail dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--e2) var(--e3); padding-block: var(--e3); font-size: var(--texte-s); overflow-wrap: anywhere; }
+.ep-detail dt { color: var(--texte-discret); }
+.ep-detail dd { margin: var(--e0); }
+@media (max-width: 639px) { table.stack.episodes tr:has(.ep-detail[open]) { grid-template-areas: "num titre titre" "num date actions" "num etat actions"; } }
+/* Le détail d’un épisode est dans la carte de sa saison : son titre reste sur la ligne du chevron, qui suit son propre état. */
+details.card .ep-detail > summary { flex-wrap: nowrap; }
+details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }

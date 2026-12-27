@@ -162,3 +162,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Sélection dans la file (grand écran)** : une case par ligne et une en tête ; dès qu'une est cochée, une barre compte et supprime après confirmation ; l'actualisation attend.
 - **Actions sans rechargement** : retirer, mettre en pause, relancer… n'actualisent que le bloc concerné ; le message s'affiche en bulle.
 - **Messages sur grand écran** : en haut à droite, sous la barre, jamais sur les actions des tableaux.
+- **Épisode** : un clic sur son titre déplie qualité, score, voix, sous-titres, taille, date et fichier.

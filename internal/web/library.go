@@ -104,6 +104,7 @@ type epRow struct {
 	Quality   string
 	Score     int
 	Queued    bool // un téléchargement est en file
+	File      fileRow
 }
 
 type seasonRow struct {
@@ -504,7 +505,8 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 		s.notFound(w, r, sess)
 		return
 	}
-	rows, err := s.Store.DB.Query(`SELECT e.number, e.title, e.air_date, e.monitored, COALESCE(f.quality,''), COALESCE(f.custom_format_score,0), f.id IS NOT NULL
+	rows, err := s.Store.DB.Query(`SELECT e.number, e.title, e.air_date, e.monitored, COALESCE(f.quality,''), COALESCE(f.custom_format_score,0), f.id IS NOT NULL,
+		COALESCE(f.relative_path,''), COALESCE(f.size,0), COALESCE(f.release_group,''), COALESCE(f.languages,''), COALESCE(f.added_at,''), COALESCE(f.media_info,'')
 		FROM episode e LEFT JOIN media_file f ON f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0
 		WHERE e.media_id = ? AND e.season = ? ORDER BY e.number`, id, n)
 	if err != nil {
@@ -514,9 +516,19 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 	defer rows.Close()
 	for rows.Next() {
 		e := epRow{Season: n}
-		if err := rows.Scan(&e.Number, &e.Title, &e.AirDate, &e.Monitored, &e.Quality, &e.Score, &e.HasFile); err != nil {
+		var size int64
+		var languages, info string
+		f := &e.File
+		if err := rows.Scan(&e.Number, &e.Title, &e.AirDate, &e.Monitored, &e.Quality, &e.Score, &e.HasFile, &f.Path, &size, &f.Group, &languages, &f.Added, &info); err != nil {
 			s.fail(w, err)
 			return
+		}
+		if e.HasFile {
+			f.Size, f.Name = humanSize(size), path.Base(f.Path)
+			f.describe(info, languages)
+			if len(f.Added) >= 10 {
+				f.Added = fr.ISODate(f.Added[:10])
+			}
 		}
 		e.AirDate = fr.ISODate(e.AirDate)
 		d.Episodes = append(d.Episodes, e)

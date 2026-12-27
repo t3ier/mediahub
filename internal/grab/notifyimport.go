@@ -101,7 +101,7 @@ func episodeLabel(pl []importer.Placement) string {
 }
 
 // emitImport publie la notification d'ajout (« import ») ou de mise à niveau (« import_upgrade »).
-func (s *Service) emitImport(kind string, media int, release, episodes string, prev prevFile, quality string, score int, size int64, langs, subs string) {
+func (s *Service) emitImport(kind string, media int, release, episodes string, prev prevFile, quality string, score int, size int64, langs, audio, subs string) {
 	if s.Emit == nil {
 		return
 	}
@@ -116,9 +116,14 @@ func (s *Service) emitImport(kind string, media int, release, episodes string, p
 	if episodes != "" {
 		title += " - " + episodes
 	}
+	// Les pistes lues dans le fichier priment sur la langue déduite du nom de la release.
+	voix := strings.Join(TrackLanguages(audio), ", ")
+	if voix == "" {
+		voix = languageLabel(langs)
+	}
 	s.Emit(notify.Message{Event: ev, Title: title, Thumbnail: poster, Fields: []notify.Field{
 		fld("quality", "Qualité", quality), fld("size", "Taille", humanSize(size)),
-		fld("languages", "Langues", languageLabel(langs)), fld("subtitles", "Sous-titres", SubtitleLabel(release, subs)),
+		fld("languages", "Langues", voix), fld("subtitles", "Sous-titres", SubtitleLabel(release, subs)),
 	}})
 }
 
