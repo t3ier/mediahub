@@ -56,7 +56,7 @@
     <td class="cellule-qualite">{{if .Quality}}<span class="badge">{{.Quality}}</span>{{end}}</td>
     <td class="nowrap cellule-etat"><span class="badge {{.Class}}" title="{{.Detail}}">{{if .Icon}}{{icon .Icon}}{{end}}{{maj .StateLabel}}</span></td>
     <td class="cellule-progres">{{if .HasPct}}<span class="avance"><progress max="100" value="{{.Pct}}" aria-label="Avancement" title="{{.Pct}} % de {{.Size}}"></progress></span>{{end}}</td>
-    <td class="nowrap cache-etroit">{{.Size}}</td><td class="nowrap muted cache-etroit" title="{{.When}}">{{.Ago}}</td>
+    <td class="nowrap cache-etroit cellule-taille">{{.Size}}</td><td class="nowrap muted cache-etroit cellule-depuis" title="{{.When}}">{{.Ago}}</td>
     <td class="col-actions">{{if .Actionable}}<div class="actions-ligne">
       {{if .HasPct}}<form method="post" action="/activite/pause" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">{{if .Paused}}<button type="submit" name="action" value="reprendre" class="btn-icone btn-discret" title="Reprendre" aria-label="Reprendre le téléchargement">{{icon "play"}}</button>{{else}}<button type="submit" name="action" value="pause" class="btn-icone btn-discret" title="Pause" aria-label="Mettre en pause le téléchargement">{{icon "pause"}}</button>{{end}}</form>{{end}}
       {{if or (eq .State "failed") (eq .State "quarantine")}}<a class="btn btn-icone btn-secondaire" href="/activite/resoudre?id={{.ID}}" data-fenetre data-titre="Résoudre" title="Résoudre" aria-label="Résoudre le blocage">{{icon "reglages"}}</a>{{end}}

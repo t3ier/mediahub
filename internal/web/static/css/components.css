@@ -831,20 +831,22 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 .metrique-bulle.a-gauche { transform: translateX(-100%); }
 /* Avancement en direct d'un téléchargement (file d'attente d'Activité) */
 .avance { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
-/* File d'attente d'Activité sur téléphone : une carte par téléchargement (média, release sur deux lignes, état avec sa barre pleine largeur, actions de même largeur) */
+/* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
+   média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {
-  /* Les cellules « nom » et « état » se défont : le titre prend une ligne (une seule, rognée par « … »), puis indexeur, qualité et état se suivent sur
-     une même ligne, la barre d'avancement vient en dessous sur toute la largeur. */
-  table.file-attente td.cellule-etat { display: contents; }
-  table.file-attente td.cellule-source { display: none; }
-  table.file-attente td.cellule-qualite { flex: 1 0 auto; padding: var(--e0); }
-  table.file-attente td.cellule-etat > .badge { flex: 0 0 auto; }
-  table.file-attente td.cellule-progres { flex: 1 0 100%; order: 1; padding: var(--e0); }
-  table.file-attente td.cellule-progres:empty { display: none; }
+  table.file-attente tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
+  table.file-attente td.cellule-media { grid-area: media; }
+  table.file-attente td.cellule-etat { grid-area: etat; justify-self: start; }
+  table.file-attente td.cellule-progres { grid-area: progres; }
+  table.file-attente td.cellule-source { grid-area: source; font-size: var(--texte-s); white-space: nowrap; }
+  table.file-attente td.cellule-qualite { grid-area: qualite; }
+  table.file-attente td.cellule-taille { grid-area: taille; font-size: var(--texte-s); }
+  table.file-attente td.cellule-depuis { grid-area: depuis; font-size: var(--texte-s); }
+  table.file-attente td[colspan] { grid-column: 1 / -1; }
   table.file-attente .avance { width: 100%; min-width: 0; }
-  table.file-attente td.col-actions { order: 2; }
+  table.file-attente td.col-actions { grid-area: actions; }
   table.file-attente td.col-actions .actions-ligne { width: 100%; }
-  table.file-attente td.col-actions form { flex: 1 1 0; }
+  table.file-attente td.col-actions .actions-ligne > * { flex: 1 1 0; min-width: 0; }
   table.file-attente td.col-actions .btn-icone, table.file-attente td.col-actions button { width: 100%; justify-content: center; }
 }
 /* File d'attente sur grand écran : la colonne du média prend ce qui reste et rogne le nom de la release ; état et actions restent visibles. */
