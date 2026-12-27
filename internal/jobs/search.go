@@ -356,6 +356,10 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 			if !collect(pack) {
 				return
 			}
+			// un pack disponible qu'aucun épisode trouvé ne surclasse : inutile de demander les épisodes un par un
+			if svc != nil && svc.PackEnough(search.Candidates(all), season) {
+				continue
+			}
 			for _, n := range wanted[season] {
 				tt, ok := search.TargetFor(db, mediaID, season, []int{n})
 				if !ok || !collect(tt) {
@@ -376,13 +380,8 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 	if pb := LibraryProblem(r.Cfg); pb != "" {
 		return found, 0, append(errs, errors.New("téléchargement impossible : "+pb))
 	}
-	env, err := observe.LoadEnv(db)
-	if err != nil {
-		return found, 0, append(errs, err)
-	}
 	svc.SeedMinutes = observe.SeedMinutes(db)
 	svc.Priority = observe.Priorities(db)
-	svc.QualityIndex = func(c observe.Candidate) int { return qualityRank(env, c.Result) }
 	grabbed, es := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range es {
 		r.Log.Warn("téléchargement automatique", "err", e)

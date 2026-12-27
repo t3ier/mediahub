@@ -45,6 +45,29 @@ func (s *Service) improves(a, b observe.Candidate) bool {
 	return s.MinGain == nil || s.rank(a) > s.rank(b) || a.Result.Score-b.Result.Score >= s.MinGain(a)
 }
 
+// PackEnough : un pack de la saison est téléchargeable et aucun épisode trouvé ne le surclasse.
+func (s *Service) PackEnough(cands []observe.Candidate, season int) bool {
+	var pack *observe.Candidate
+	for _, c := range cands {
+		r := c.Result
+		if len(r.Episodes) == 0 && (r.Season == season && len(r.Seasons) == 0 || contains(r.Seasons, season)) && s.eligible(c) == "" {
+			if pack == nil || s.better(c, *pack) {
+				cc := c
+				pack = &cc
+			}
+		}
+	}
+	if pack == nil {
+		return false
+	}
+	for _, c := range cands {
+		if len(c.Result.Episodes) > 0 && c.Result.Season == season && s.improves(c, *pack) {
+			return false
+		}
+	}
+	return true
+}
+
 // PlanSeason compare les candidats d'une même saison (déjà approuvés et éligibles). wanted : épisodes demandés
 // (sert seulement à savoir si les épisodes isolés rendent le pack inutile ; vide : le pack est toujours gardé).
 func (s *Service) PlanSeason(cands []observe.Candidate, wanted []int) SeasonPlan {

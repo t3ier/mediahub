@@ -130,7 +130,6 @@ func (r *Runner) automation(ctx context.Context, env *decide.Env, cands []observ
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
 	svc.Priority = observe.Priorities(r.Store.DB)
-	svc.QualityIndex = func(c observe.Candidate) int { return qualityRank(env, c.Result) }
 	n, errs := svc.Process(ctx, cands, now)
 	for _, e := range errs {
 		r.Log.Warn("téléchargement automatique", "err", e)
