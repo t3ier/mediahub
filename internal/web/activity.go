@@ -54,6 +54,7 @@ type wantRow struct {
 	Title, What, Air string
 	Poster           string
 	Queued           bool
+	Last, LastAt     string // résultat de la dernière recherche, et depuis quand
 }
 
 type activityData struct {
@@ -295,7 +296,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 	case "manquants":
 		today := time.Now().Format("2006-01-02")
 		off := d.paginate(r, d.MissingN, "/activite?onglet=manquants")
-		rows, err := db.Query(`SELECT m.id, m.title, 'Film' , '', 0, 0, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media m WHERE m.kind='movie' AND m.monitored=1 AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
+		rows, err := db.Query(`SELECT m.id, m.title, 'Film', substr(COALESCE(json_extract(m.raw,'$.digitalRelease'), json_extract(m.raw,'$.physicalRelease'), json_extract(m.raw,'$.inCinemas'), ''), 1, 10), 0, 0, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media m WHERE m.kind='movie' AND m.monitored=1 AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
 			UNION ALL
 			SELECT m.id, m.title, printf('S%02dE%02d - %s', e.season, e.number, e.title), e.air_date, e.season, e.number, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM episode e JOIN media m ON m.id=e.media_id
 			WHERE m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0 AND e.air_date<>'' AND e.air_date<=?
@@ -320,6 +321,13 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 		for i, x := range lus {
 			se, n := ou[i][0], ou[i][1]
 			x.Queued = file[fmt.Sprint(x.ID)] || (se > 0 && (file[fmt.Sprintf("%d:%d", x.ID, se)] || file[fmt.Sprintf("%d:%d:%d", x.ID, se, n)]))
+			// le plus précis d'abord : l'épisode, sa saison, puis le média entier
+			var at string
+			if db.QueryRow(`SELECT message, at FROM search_result WHERE media_id=? AND (season=? AND episode IN (?, 0) OR season=0 AND episode=0) ORDER BY season DESC, episode DESC LIMIT 1`, x.ID, se, n).Scan(&x.Last, &at) == nil {
+				if t, err := time.Parse(time.RFC3339, at); err == nil {
+					x.LastAt = t.Local().Format("02/01 à 15:04")
+				}
+			}
 			d.Missing = append(d.Missing, x)
 		}
 	}

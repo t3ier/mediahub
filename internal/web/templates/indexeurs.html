@@ -22,7 +22,8 @@
  </div>
  <div class="champ" data-langues><span class="champ-titre">Langues des releases « MULTi »</span>
   <div class="saisie-langues">{{range .MultiLangs}}<input type="checkbox" name="multi_lang" value="{{.ID}}"{{if .Checked}} checked{{end}} hidden><button type="button" class="langue-puce" data-langue="{{.ID}}" title="Retirer {{.Label}}"{{if not .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}{{icon "fermer"}}</button>{{end}}
-   <details class="menu-tri langues-menu"><summary>Ajouter une langue…</summary><div class="liste-langues">{{range .MultiLangs}}<button type="button" data-langue="{{.ID}}"{{if .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}</button>{{end}}</div></details></div>
+   <details class="menu-tri langues-menu"><summary title="Ajouter une langue"><span>Ajouter une langue…</span></summary></details></div>
+  <div class="liste-langues">{{range .MultiLangs}}<button type="button" data-langue="{{.ID}}"{{if .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}</button>{{end}}</div>
   <p class="aide">Ce que contient un « MULTi » sur cet indexeur. Rien (tracker international) : un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></div>
 </section>
 <section class="etape" data-etape="Priorité et partage">

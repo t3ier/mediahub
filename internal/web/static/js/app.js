@@ -139,7 +139,6 @@
     var u = $("use", b);
     if (u) u.setAttribute("href", u.getAttribute("href").replace(/#.*$/, "#" + (suivi ? "oeil" : "oeil-barre")));
   }
-  // Compteur de la saison : les épisodes ne sont chargés qu'à l'ouverture, avant cela le total vient de la page (data-total, data-mon).
   function compteSuivi(saison, mon) {
     var p = $("[data-suivi-compte]", saison);
     if (!p) return;
@@ -177,7 +176,6 @@
     var zone = $("[data-saison-url]", saison);
     if (!zone || saison.dataset.charge !== undefined || saison.dataset.encours !== undefined) return;
     saison.dataset.encours = "1";
-    // le squelette n'apparaît que si le chargement dure : une réponse rapide remplace directement le lien, sans clignotement
     zone.innerHTML = "";
     var attente = setTimeout(function () { zone.innerHTML = squelettes(6, true); }, 150);
     var url = zone.getAttribute("data-saison-url") + "?fragment=1";
@@ -249,7 +247,6 @@
   });
 
   // --- tirer pour actualiser (écran tactile, en haut de page) -----------------------------------------------------------
-  // Geste strictement vertical : un balayage horizontal (graphiques de l'activité, bandeaux défilants) qui dérive vers le bas
   // ne doit jamais recharger la page, et un geste commencé sur une zone qui défile en largeur est ignoré.
   var y0 = null, x0 = 0, pastille;
   function tire(dy) { // la pastille suit le doigt avec une résistance ; 0 : elle disparaît
@@ -279,7 +276,7 @@
   document.addEventListener("touchcancel", function () { y0 = null; tire(0); }, { passive: true });
 
   // --- menu déroulant (tri) : se referme au clic ailleurs et à Échap -----------------------------------------------------
-  document.addEventListener("click", function (e) { $$("details.menu-tri[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener("click", function (e) { $$("details.menu-tri[open]").forEach(function (d) { if (!d.contains(e.target) && !(d.matches(".langues-menu") && d.closest("[data-langues]").contains(e.target))) d.open = false; }); });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     $$("details.menu-tri[open]").forEach(function (d) { e.preventDefault(); d.open = false; $("summary", d).focus(); }); // Échap ferme le menu, pas la fenêtre qui le contient
@@ -424,8 +421,6 @@
   }
   // Une seule échelle en pourcentage : le réseau est rapporté à son plus haut débit des 5 minutes.
   var M_SERIES = ["cpu", "mem", "rx", "tx"];
-  // Cache des 5 dernières minutes (localStorage) : l'ouverture de la page, ou de l'application sur téléphone, affiche tout de suite
-  // la courbe au lieu de repartir de zéro ; le serveur reste la référence et complète ce qui manque (après un redémarrage, par exemple).
   var M_CLE = "mh.charge", M_DUREE = 300000;
   function mCacheLit() {
     try { var c = JSON.parse(localStorage.getItem(M_CLE) || "null"); return c && c.points ? c : null; } catch (err) { return null; }
@@ -532,7 +527,6 @@
 
   // --- recherche interactive : popup alimentée au fil de l'eau ---------------------------------------------------------
   // Le serveur envoie d'abord la coque du tableau, puis un lot de lignes (ou d'erreur) à chaque réponse d'indexeur,
-  // chacun terminé par <!--lot-->. Les lignes s'ajoutent et se trient à l'arrivée : on lit les premières sans attendre les autres.
   var rCtrl;
   function dernierMot(n) { return n === 0 ? "aucun résultat" : n + " résultat" + (n > 1 ? "s" : ""); }
   function recoitLot(corps, h, etat) {
@@ -1006,7 +1000,6 @@
         if (!nb || !cur || $("dialog[open]") || cur.contains(document.activeElement) || $("input[name=id]:checked", cur) || $("#activite .tabs [aria-current]").getAttribute("href") !== actif.getAttribute("href")) return;
         if (location.pathname + location.search !== adresse) return; // filtre ou tri changé entre-temps
         if (cur.innerHTML === nb.innerHTML) return;
-        // Mise à jour cellule par cellule : une cellule inchangée n'est pas touchée, donc l'affiche (image) ne se recharge pas
         // et ne scintille pas. Si la structure du tableau a changé (ligne ajoutée ou retirée), on remplace le tout.
         var lc = $$("tbody tr", cur), ln = $$("tbody tr", nb), memeForme = lc.length === ln.length;
         for (var i = 0; memeForme && i < lc.length; i++) memeForme = lc[i].children.length === ln[i].children.length;
@@ -1075,10 +1068,23 @@
         var k = pas.indexOf(e.target.closest("[data-etape]"));
         if (k >= 0 && k !== cur) { cur = pas.length; va(k); }
       }, true);
+      form.addEventListener("rouvre", function () { va(0); });
       va(0);
     });
   }
   etapes(document);
+
+  document.addEventListener("close", function (e) { // fermer abandonne la saisie
+    var d = e.target;
+    $$("input, select, textarea", d).forEach(function (c) {
+      if (c.name === "multi_lang") { if (c.checked !== c.defaultChecked) $('[data-langue="' + c.value + '"]', d).click(); }
+      else if (c.type === "checkbox" || c.type === "radio") c.checked = c.defaultChecked;
+      else if (c.options) { c.selectedIndex = 0; $$("option", c).forEach(function (o) { if (o.defaultSelected) o.selected = true; }); }
+      else if (c.type !== "hidden") c.value = c.type === "file" ? "" : c.defaultValue;
+    });
+    $$("details.menu-tri", d).forEach(function (m) { m.open = false; });
+    $$("form[data-etapes]", d).forEach(function (f) { f.dispatchEvent(new Event("rouvre")); });
+  }, true);
 
   // --- fenêtre distante : <a data-fenetre data-titre="…"> ouvre la page liée dans une fenêtre (fragment HTML) -----------
   var fCtrl, dF = $("#fenetre-distante"), fCorps = $("#fenetre-distante-corps");

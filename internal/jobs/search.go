@@ -62,7 +62,11 @@ func (r *Runner) searchWith(ctx context.Context, env *decide.Env, key string, t 
 		return nil, []error{err}
 	}
 	client := &http.Client{Timeout: 45 * time.Second}
-	return search.Run(ctx, r.Store.DB, env, sources, client, t, r.now(), func(res *decide.Result) (int, int) { return qualityRank(env, res), qualitySource(env, res) })
+	results, errs := search.Run(ctx, r.Store.DB, env, sources, client, t, r.now(), func(res *decide.Result) (int, int) { return qualityRank(env, res), qualitySource(env, res) })
+	if ctx.Err() == nil {
+		r.noteResult(t, results, errs)
+	}
+	return results, errs
 }
 
 // SearchStream comme Search, mais les résultats sont rendus au fur et à mesure que les indexeurs répondent (emit n'est

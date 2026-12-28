@@ -87,8 +87,8 @@
 <div class="entete"><p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis){{if .MissingDL}}, dont {{.MissingDL}} {{if gt .MissingDL 1}}sont actuellement{{else}}est actuellement{{end}} en téléchargement{{end}}.{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
 <form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "recherche"}}Rechercher les manquants</button></form></div>
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>
-  <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th></tr></thead>
-  <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}{{if .Queued}} <span class="badge info">{{icon "telechargement"}}En file</span>{{end}}</td><td class="nowrap muted">{{.Air}}</td></tr>{{else}}<tr><td colspan="3">Rien ne manque.</td></tr>{{end}}</tbody>
+  <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th><th>Statut</th><th>Dernier résultat</th></tr></thead>
+  <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}</td><td class="nowrap muted" data-libelle="Diffusion">{{.Air}}</td><td class="nowrap">{{if .Queued}}<span class="badge info">{{icon "telechargement"}}En file</span>{{else}}<span class="badge">Manquant</span>{{end}}</td><td class="muted" data-libelle="Dernier résultat">{{if .Last}}{{.Last}}{{if .LastAt}}<span class="detail">{{.LastAt}}</span>{{end}}{{else}}Pas encore cherché{{end}}</td></tr>{{else}}<tr><td colspan="5">Rien ne manque.</td></tr>{{end}}</tbody>
 </table></div>
 {{end}}
 {{if gt .Pages 1}}<nav class="pager" aria-label="Pagination">
