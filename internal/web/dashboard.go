@@ -107,8 +107,6 @@ type themeRow struct {
 // themeRows : neuf thèmes, qui changent chaque jour (Romance toujours), films et séries mêlés ; un thème trop maigre (moins de 8 titres)
 // est passé, et un titre n'apparaît que dans une rangée.
 func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
-	tmdb, stop := context.WithTimeout(ctx, 4*time.Second) // l'accueil n'attend pas TMDB plus longtemps
-	defer stop()
 	vus, proposes := map[int64]bool{}, map[string]bool{}
 	var order [][2]string
 	for i := range themeNames {
@@ -135,7 +133,7 @@ func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 		rows.Close()
 		// ce que la bibliothèque n'a pas encore, pour compléter la rangée
 		var news []posterRow
-		for _, p := range s.discover(tmdb, t[0], max(6, 14-len(row.Items)), day) {
+		for _, p := range s.discover(ctx, t[0], max(6, 14-len(row.Items)), day) {
 			if !proposes[p.Add] {
 				news = append(news, p)
 			}
@@ -217,9 +215,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 		rows.Close()
 	}
 	day := time.Now().In(fr.Paris).YearDay()
-	tmdbCtx, stop := context.WithTimeout(ctx, 4*time.Second) // l'accueil n'attend pas TMDB plus longtemps
-	defer stop()
-	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(tmdbCtx, heroMax/2, day))
+	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(ctx, heroMax/2, day))
 	d.Films, d.SeriesRow = s.posterRows(ctx, "movie", day), s.posterRows(ctx, "series", day)
 	d.Themes = s.themeRows(ctx, day)
 	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d})

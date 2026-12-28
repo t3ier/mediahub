@@ -17,35 +17,68 @@ type recoCache struct {
 }
 
 type recoEntry struct {
-	until time.Time
-	hits  []tmdb.Hit
+	until   time.Time
+	hits    []tmdb.Hit
+	loading bool
 }
 
-// cached : la liste de clé key, gardée douze heures (dix minutes après un échec).
-func (s *Server) cachedHits(ctx context.Context, key string, load func(context.Context, *tmdb.Client) ([]tmdb.Hit, error)) []tmdb.Hit {
+// cached : la liste de clé key telle qu'elle est en mémoire, sans jamais attendre TMDB. Absente ou de plus de douze
+// heures (dix minutes après un échec), elle est relue en arrière-plan pour les ouvertures suivantes.
+func (s *Server) cachedHits(key string, load func(context.Context, *tmdb.Client) ([]tmdb.Hit, error)) []tmdb.Hit {
 	s.reco.mu.Lock()
 	defer s.reco.mu.Unlock()
-	now := time.Now()
 	e := s.reco.byID[key]
-	if now.Before(e.until) || ctx.Err() != nil {
+	if e.loading || time.Now().Before(e.until) {
 		return e.hits
 	}
 	c := s.tmdbClient()
 	if c == nil {
 		return nil
 	}
-	hits, err := load(ctx, c)
-	if err != nil {
-		s.Log.Warn("recommandations TMDB", "err", err)
-		e.until = now.Add(10 * time.Minute)
-	} else {
-		e = recoEntry{now.Add(12 * time.Hour), hits}
-	}
 	if s.reco.byID == nil {
 		s.reco.byID = map[string]recoEntry{}
 	}
+	e.loading = true
 	s.reco.byID[key] = e
+	go func(old []tmdb.Hit) {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		hits, err := load(ctx, c)
+		next := recoEntry{until: time.Now().Add(12 * time.Hour), hits: hits}
+		if err != nil {
+			s.Log.Warn("recommandations TMDB", "err", err)
+			next = recoEntry{until: time.Now().Add(10 * time.Minute), hits: old}
+		}
+		s.reco.mu.Lock()
+		s.reco.byID[key] = next
+		s.reco.mu.Unlock()
+	}(e.hits)
 	return e.hits
+}
+
+func (s *Server) recentHits() []tmdb.Hit {
+	now := time.Now()
+	return s.cachedHits("recent", func(ctx context.Context, c *tmdb.Client) ([]tmdb.Hit, error) {
+		return c.Recent(ctx, now.AddDate(0, -8, 0).Format("2006-01-02"), now.Format("2006-01-02"))
+	})
+}
+
+func (s *Server) popularHits(kind string, genre int) []tmdb.Hit {
+	return s.cachedHits(kind+strconv.Itoa(genre), func(ctx context.Context, c *tmdb.Client) ([]tmdb.Hit, error) {
+		return c.Popular(ctx, kind, genre)
+	})
+}
+
+// prefetchReco prépare les listes au démarrage, pour que la première ouverture de l'accueil les ait déjà.
+func (s *Server) prefetchReco() {
+	s.recentHits()
+	for _, ids := range genreIDs {
+		for i, kind := range []string{"movie", "series"} {
+			if ids[i] != 0 {
+				s.popularHits(kind, ids[i])
+			}
+		}
+	}
 }
 
 func (s *Server) owned(ctx context.Context, h tmdb.Hit) bool {
@@ -70,7 +103,7 @@ func (s *Server) discover(ctx context.Context, genre string, n, day int) (out []
 		if id == 0 {
 			continue
 		}
-		hits := s.cachedHits(ctx, kind+strconv.Itoa(id), func(ctx context.Context, c *tmdb.Client) ([]tmdb.Hit, error) { return c.Popular(ctx, kind, id) })
+		hits := s.popularHits(kind, id)
 		for k := range hits {
 			h := hits[(day*n+k)%len(hits)]
 			if len(lists[i]) < n && !s.owned(ctx, h) {
@@ -90,10 +123,7 @@ func (s *Server) discover(ctx context.Context, genre string, n, day int) (out []
 
 // recommended : n films à proposer, différents chaque jour, qui ne sont pas dans la bibliothèque.
 func (s *Server) recommended(ctx context.Context, n, day int) (out []heroRow) {
-	now := time.Now()
-	hits := s.cachedHits(ctx, "recent", func(ctx context.Context, c *tmdb.Client) ([]tmdb.Hit, error) {
-		return c.Recent(ctx, now.AddDate(0, -8, 0).Format("2006-01-02"), now.Format("2006-01-02"))
-	})
+	hits := s.recentHits()
 	for i := 0; i < len(hits) && len(out) < n; i++ {
 		h := hits[(day*n+i)%len(hits)]
 		if s.owned(ctx, h) {

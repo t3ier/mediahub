@@ -130,6 +130,7 @@ func New(d Deps) (*Server, error) {
 	}
 	s.localCSRF = hex.EncodeToString(b)
 	s.metr.once.Do(func() { go s.metr.run() }) // l'historique de charge se remplit dès le démarrage, pas à la première visite
+	s.prefetchReco()
 	return s, nil
 }
 

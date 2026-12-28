@@ -28,6 +28,7 @@ type upgradeTarget struct {
 	id       int64
 	season   int
 	episodes []int
+	owned    []int // cible « saison » : les épisodes en place qu'elle peut améliorer
 	age      time.Duration
 }
 
@@ -117,12 +118,14 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 			continue
 		}
 		k := fmt.Sprintf("%d:%d", e.id, e.season)
-		if i, ok := old[k]; ok {
-			olds[i].age = min(olds[i].age, a)
-		} else {
-			old[k] = len(olds)
+		i, ok := old[k]
+		if !ok {
+			i = len(olds)
+			old[k] = i
 			olds = append(olds, upgradeTarget{key: k, id: e.id, season: e.season, age: a})
 		}
+		olds[i].age = min(olds[i].age, a)
+		olds[i].owned = append(olds[i].owned, e.number)
 	}
 	for _, t := range olds {
 		add(t)
@@ -222,7 +225,11 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 			if err != nil {
 				return searched, grabbed, err
 			}
-			grabbed += r.automation(ctx, env, cands, r.now())
+			if len(t.owned) > 0 { // saison : packs et épisodes comparés entre eux, jamais les deux pour la même chose
+				grabbed += r.upgradeSeason(ctx, cands, map[int][]int{t.season: t.owned})
+			} else {
+				grabbed += r.automation(ctx, env, cands, r.now())
+			}
 		}
 		if ctx.Err() == nil {
 			kept[t.key] = r.now().Unix()
@@ -232,3 +239,18 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 	}
 	return searched, grabbed, nil
 }
+
+func (r *Runner) upgradeSeason(ctx context.Context, cands []observe.Candidate, wanted map[int][]int) int {
+	svc := r.service()
+	if svc == nil || LibraryProblem(r.Cfg) != "" {
+		return 0
+	}
+	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
+	svc.Priority = observe.Priorities(r.Store.DB)
+	n, errs := svc.ProcessSeries(ctx, cands, wanted, r.now())
+	for _, e := range errs {
+		r.Log.Warn("téléchargement automatique", "err", e)
+	}
+	return n
+}
+
