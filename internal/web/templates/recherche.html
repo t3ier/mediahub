@@ -30,7 +30,7 @@
     <td class="nowrap" data-v="{{.SizeB}}">{{.Size}}</td>
     <td class="nowrap{{if eq .SeedN 0}} err{{end}}" data-v="{{.SeedN}}" data-libelle="Sources">{{.Seeders}}</td>
     <td class="nowrap muted cache-etroit" data-v="{{.AgeS}}" data-libelle="Âge">{{.Age}}</td>
-    <td class="nowrap" data-v="{{.Score}}" data-libelle="Score">{{.Score}}</td>
+    <td class="nowrap" data-v="{{.Score}}" data-libelle="Score">{{if .Detail}}<span class="score-detail" tabindex="0" data-etiquettes title="{{.Detail}}">{{.Score}}</span>{{else}}{{.Score}}{{end}}</td>
     <td class="nowrap" data-v="{{if .Approved}}0{{else}}{{len .Reasons}}{{end}}">{{if .Approved}}<span class="statut ok" tabindex="0" title="Acceptée par le profil">{{icon "ok"}}<span class="sr-only">Acceptée</span></span>{{else}}<details class="motifs"><summary class="statut warn" title="Rejetée par le profil">{{icon "alerte"}}<span>{{len .Reasons}}<span class="libelle-court"> motif{{if gt (len .Reasons) 1}}s{{end}}</span></span></summary><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul></details>{{end}}</td>
     <td class="col-actions"><button type="submit" form="telecharger" name="resultat" value="{{.ID}}" class="btn-icone{{if not .Approved}} btn-secondaire{{end}}" title="Télécharger" aria-label="Télécharger"{{if not .Approved}} data-confirme="Cette release est rejetée par le profil ({{.Warning}}). L'envoyer quand même ?"{{end}}>{{icon "telechargement"}}</button></td>
   </tr>

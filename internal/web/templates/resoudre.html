@@ -4,11 +4,25 @@
 <p><strong>{{.Target}}</strong></p>
 <p class="mono muted coupe">{{.Release}}</p>
 <p class="{{if eq .State "failed"}}texte-danger{{else}}warn{{end}}">{{maj .Reason}}</p>
-{{if .Files}}<ul class="fichiers-recus">{{range .Files}}<li><span class="mono coupe">{{.Name}}</span><span class="muted nowrap">{{.Size}}</span></li>{{end}}</ul>
+{{if .Match}}<form method="post" action="/activite/resoudre" class="pile"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<p class="muted">Cochez les fichiers à importer et corrigez le numéro d'épisode si besoin. Un fichier coché remplace celui en place.</p>
+<ul class="associations">{{range $i, $f := .Files}}<li>
+  <input type="checkbox" name="importer_{{$i}}" value="1"{{if $f.Import}} checked{{end}} aria-label="Importer {{$f.Name}}">
+  <div><span class="mono coupe">{{$f.Name}}</span><span class="muted">{{maj $f.Note}}{{if $f.Current}} ({{$f.Current}}){{end}}</span></div>
+  <input type="hidden" name="fichier" value="{{$f.Name}}"><input type="text" name="code_{{$i}}" value="{{$f.Code}}" placeholder="S01E01" aria-label="Épisode de {{$f.Name}}" autocomplete="off">
+</li>{{end}}</ul>
+<div class="choix"><button type="submit" name="action" value="associer">{{icon "importe"}}Importer les fichiers cochés</button></div>
+</form>
+{{else if .Pick}}<form method="post" action="/activite/resoudre" class="pile"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<p class="muted">Choisissez la vidéo à importer. Elle remplace le fichier du film en place.</p>
+<ul class="associations">{{range $i, $f := .Files}}<li><input type="radio" name="video" value="{{$f.Name}}" id="video-{{$i}}" required><div><label class="mono coupe" for="video-{{$i}}">{{$f.Name}}</label><span class="muted">{{$f.Size}}</span></div></li>{{end}}</ul>
+<div class="choix"><button type="submit" name="action" value="choisir">{{icon "importe"}}Importer ce fichier</button></div>
+</form>
+{{else if .Files}}<ul class="fichiers-recus">{{range .Files}}<li><span class="mono coupe">{{.Name}}</span><span class="muted nowrap">{{.Size}}</span></li>{{end}}</ul>
 {{if .More}}<p class="muted">et {{.More}} autres fichiers</p>{{end}}{{end}}
 <form method="post" action="/activite/resoudre" class="choix"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
-  {{if .CanSkip}}<button type="submit" name="action" value="importer">{{icon "importe"}}Importer les épisodes reconnus</button>{{end}}
-  <button type="submit" name="action" value="autre"{{if .CanSkip}} class="btn-secondaire"{{end}}>{{icon "recherche"}}Chercher une autre version</button>
+  {{if and .CanSkip (not .Match)}}<button type="submit" name="action" value="importer">{{icon "importe"}}Importer les épisodes reconnus</button>{{end}}
+  <button type="submit" name="action" value="autre"{{if or .CanSkip .Match .Pick}} class="btn-secondaire"{{end}}>{{icon "recherche"}}Chercher une autre version</button>
   <button type="submit" name="action" value="reessayer" class="btn-secondaire">{{icon "restaurer"}}Réessayer celle-ci</button>
 </form>
 <form method="post" action="/activite/retirer" class="choix" data-confirme="Retirer ce téléchargement ? Le torrent et ses données sont supprimés."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-secondaire texte-danger">{{icon "corbeille"}}Retirer</button></form>

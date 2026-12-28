@@ -39,6 +39,7 @@ type Torrents interface {
 
 // Service regroupe ce qu'il faut pour télécharger et suivre.
 type Service struct {
+	ahead sync.Map // dossiers dont la lecture anticipée est déjà lancée
 	DB    *sql.DB
 	Q     Torrents
 	Fetch Fetcher
@@ -532,6 +533,13 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 			all = append(all, r)
 		}
 		rows.Close()
+		var coming []string // à importer : leurs fichiers sont lus à l'avance
+		for _, r := range all {
+			if t, ok := byHash[r.hash]; ok && r.state != "imported" && t.Stable() {
+				coming = append(coming, t.ContentPath)
+			}
+		}
+		s.readAhead(coming)
 		for _, r := range all {
 			t, ok := byHash[r.hash]
 			if ok {

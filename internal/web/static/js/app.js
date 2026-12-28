@@ -702,6 +702,13 @@
       var t = el.getAttribute("data-bulle");
       if (!t || (el.hasAttribute("data-bulle-rogne") && !rogne(el)) || redit(el, t)) return;
       cible = el; bulle.textContent = t;
+      if (el.hasAttribute("data-etiquettes")) { // une étiquette par ligne
+        var liste = document.createElement("span"); liste.className = "etiquettes";
+        t.split("\n").forEach(function (l) {
+          var e = document.createElement("span"); e.className = "badge" + (/ - -\d+$/.test(l) ? " err" : " ok"); e.textContent = l; liste.appendChild(e);
+        });
+        bulle.textContent = ""; bulle.appendChild(liste);
+      }
       (el.closest("dialog[open]") || document.body).appendChild(bulle);
       el.setAttribute("aria-describedby", "bulle");
       bulle.showPopover();

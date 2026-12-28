@@ -610,7 +610,7 @@ var queueSorts = []struct{ Key, Label, First string }{
 
 // markImport : un import en attente est un téléchargement fini (100 %) ; pendant l'import, la barre suit l'import.
 func markImport(x *dlRow, pct int, importing bool) {
-	if importing || x.State == "completed" {
+	if importing || x.State == "completed" || x.State == "quarantine" {
 		x.HasPct, x.Pct, x.Paused, x.Wait, x.Speed = true, 100, false, 0, ""
 	}
 	if importing {
@@ -622,8 +622,10 @@ func markImport(x *dlRow, pct int, importing bool) {
 func progressGroup(x dlRow) int {
 	switch {
 	case x.Importing:
+		return 4
+	case x.State == "quarantine": // action requise
 		return 3
-	case x.State != "failed" && x.State != "quarantine" && x.HasPct && x.Pct >= 100:
+	case x.State != "failed" && x.HasPct && x.Pct >= 100:
 		return 2
 	case (x.State == "downloading" || x.State == "grabbed") && !x.Paused && x.Wait == 0:
 		return 1

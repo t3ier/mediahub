@@ -191,3 +191,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.
 - **Tâches planifiées** : triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
 - **File d’activité** : « import en cours » est une pastille orange pleine, avec la barre de l’import ; ordre par défaut : import en cours, terminé, en cours, puis le reste.
+- **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, case à cocher, numéro modifiable) ; film, choix de la vidéo à importer.
+- **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
+- **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
+- **Recherche interactive** : au survol du score, une étiquette par format personnalisé (« Nom - +900 »).

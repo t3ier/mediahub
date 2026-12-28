@@ -4,6 +4,7 @@
 package decide
 
 import (
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -65,8 +66,9 @@ type Env struct {
 
 // Result est la décision calculée.
 type Result struct {
-	Kind       string // "series", "movie" ou "" (inconnu)
-	MediaID    int    // identifiant source
+	Detail     []string // apport de chaque format au score, « Nom - +900 » (affiché au survol du score)
+	Kind       string   // "series", "movie" ou "" (inconnu)
+	MediaID    int      // identifiant source
 	Season     int
 	Seasons    []int // pack de plusieurs saisons : les saisons couvertes (Season vaut alors 0, Episodes est vide)
 	Episodes   []int
@@ -275,6 +277,7 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 		return res
 	}
 	res.Score = prof.Score(res.Formats)
+	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, q.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Series"))
 	res.add(decision.SonarrSize(it.Size, info.Special, series.Runtime, runtimes, a.Sizes[qid]))
@@ -315,6 +318,7 @@ func (e *Env) DecideMovie(it feed.Item) *Result {
 		return res
 	}
 	res.Score = prof.Score(res.Formats)
+	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, rp.Quality.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Movie's"))
 	res.add(decision.RadarrSize(it.Size, movie.Runtime, movie.Title, a.Sizes[qid]))
@@ -335,4 +339,24 @@ func (e *Env) arcNumbers(seriesID, arc, season int, eps, abs []int, air []string
 		return n, true
 	}
 	return nil, false
+}
+
+// scoreDetail : ce que chaque format reconnu ajoute ou retire ; ceux qui ne comptent pas ne sont pas listés.
+func scoreDetail(p *decision.Profile, names []string, ids []int) []string {
+	type part struct {
+		name  string
+		score int
+	}
+	var parts []part
+	for i, id := range ids {
+		if v := p.Score([]int{id}); v != 0 && i < len(names) {
+			parts = append(parts, part{names[i], v})
+		}
+	}
+	sort.SliceStable(parts, func(i, j int) bool { return parts[i].score > parts[j].score })
+	out := make([]string, len(parts))
+	for i, x := range parts {
+		out[i] = fmt.Sprintf("%s - %+d", x.name, x.score)
+	}
+	return out
 }

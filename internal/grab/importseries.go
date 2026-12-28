@@ -16,7 +16,6 @@ import (
 	"mediahub/internal/mediainfo"
 	"mediahub/internal/naming"
 	"mediahub/internal/parser"
-	"mediahub/internal/renumber"
 )
 
 // keepNames : « renommer les épisodes » est décoché dans le nommage (les fichiers gardent le nom de la release).
@@ -104,18 +103,11 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		return err
 	}
 	// épisodes de la série
-	rows, err := s.DB.Query(`SELECT src_id, season, number, title, file_src_id, absolute FROM episode WHERE media_id=?`, mediaID)
+	num, known, err := s.numbering(mediaID, title, int(seasonN.Int64), stype == "anime")
 	if err != nil {
 		return err
 	}
-	known := map[[2]int]epRow{}
-	for rows.Next() {
-		var e epRow
-		if err := rows.Scan(&e.srcID, &e.season, &e.number, &e.title, &e.fileSrc, &e.absolute); err == nil {
-			known[[2]int{e.season, e.number}] = e
-		}
-	}
-	rows.Close()
+	manual := s.manual(id) // correspondances choisies dans « Résoudre » : elles priment sur les règles de remplacement
 	var nums []int
 	_ = json.Unmarshal([]byte(epsJSON), &nums)
 	var wanted []importer.EpisodeRef
@@ -125,16 +117,26 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		}
 	}
 	// un épisode déjà servi mieux entre-temps n'est pas remplacé ; s'il ne reste rien, rien n'est importé
+	if manual != nil {
+		wanted = wanted[:0]
+		for _, eps := range manual {
+			for _, e := range eps {
+				if k, ok := known[e]; ok {
+					wanted = append(wanted, importer.EpisodeRef{Season: k.season, Number: k.number, Absolute: k.absolute, Title: k.title})
+				}
+			}
+		}
+	}
 	aimed := len(wanted)
 	wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
 		src := known[[2]int{w.Season, w.Number}].fileSrc
-		return src < 0 && s.superseded(id, int(-src/1000), kind, media)
+		return manual == nil && src < 0 && s.superseded(id, int(-src/1000), kind, media)
 	})
 	if aimed > 0 && len(wanted) == 0 {
 		return s.dropSuperseded(id, kind, media, title, now)
 	}
 	// un pack (saison ou intégrale) ne remplace un fichier en place que s'il le surclasse ; les autres ne bougent pas
-	if len(nums) == 0 {
+	if len(nums) == 0 && manual == nil {
 		wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
 			src := known[[2]int{w.Season, w.Number}].fileSrc
 			var rel string
@@ -176,18 +178,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	var infos = map[string]*mediainfo.Info{}
 	in := importer.EpisodeInput{
 		ContentPath: contentPath, SeriesDir: mpath, Wanted: wanted,
-		Known: func(se, n int) (importer.EpisodeRef, bool) {
-			e, ok := known[[2]int{se, n}]
-			return importer.EpisodeRef{Season: e.season, Number: e.number, Absolute: e.absolute, Title: e.title}, ok
-		},
-		KnownAbs: func(abs int) (importer.EpisodeRef, bool) {
-			for _, e := range known {
-				if e.absolute == abs && abs > 0 && e.season > 0 {
-					return importer.EpisodeRef{Season: e.season, Number: e.number, Absolute: e.absolute, Title: e.title}, true
-				}
-			}
-			return importer.EpisodeRef{}, false
-		},
+		Known: num.Known, KnownAbs: num.KnownAbs, Manual: manual,
 		Series: naming.Series{Title: mtitle, Year: int(year.Int64), Anime: anime}, Naming: cfg, KeepNames: keepNames(s.DB), File: file, Existing: existing, Covers: covers,
 		StagingDir: s.StagingDir, MinBytes: 100 << 20, DryRun: s.ImportMode == ModeDryRun, SkipUnknown: s.skipUnknown(id),
 	}
@@ -196,7 +187,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	}
 	in.SameName = func(old string) bool {
 		rel, err := filepath.Rel(mpath, old)
-		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
+		return manual != nil || err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
 	}
 	read := 0 // fichiers dont les pistes ont été lues
 	in.Progress = func(done, total int) { step(id, 70, 90, done, total) }
@@ -214,16 +205,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 				VideoDynamicRangeType: mi.VideoDynamicRangeType, AudioLanguages: mi.AudioLanguages, VideoBitDepth: mi.VideoBitDepth}
 		}
 	}
-	s.arcNumbering(&in, mediaID, title, int(seasonN.Int64))
-	arc := in.Renumber
-	in.Renumber = func(season int, eps, abs []int) (int, []int, bool) {
-		if arc != nil {
-			if se, n, ok := arc(season, eps, abs); ok {
-				return se, n, true
-			}
-		}
-		return renumber.Translate(s.DB, mediaID, season, eps)
-	}
+	in.Renumber = num.Renumber
 	enCours.Store(id, 5)
 	res, err := importer.ImportEpisodes(in)
 	var q *importer.ErrQuarantine
@@ -268,6 +250,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	if err := s.recordSeriesImport(id, mediaID, mpath, res, infos, quality, formats, langs, score, title, qid, now, detail); err != nil {
 		return err
 	}
+	_, _ = s.DB.Exec(`DELETE FROM setting WHERE key=?`, manualKey(id))
 	s.event(now, kind, media, "imported", title, detail)
 	s.emitImport(kind, media, title, episodeLabel(res.Placed), prev, quality, score, size, langs, tracks(infos, func(i *mediainfo.Info) string { return i.AudioLanguages }), tracks(infos, func(i *mediainfo.Info) string { return i.Subtitles }))
 	return nil

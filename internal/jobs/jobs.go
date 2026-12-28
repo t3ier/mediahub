@@ -30,6 +30,7 @@ type Runner struct {
 	Disp      *notify.Dispatcher // notifications détaillées (peut être nil)
 
 	tickMu       sync.Mutex // le passage à la minute et « lancer maintenant » ne se chevauchent pas
+	trackMu      sync.Mutex // le suivi des téléchargements a sa propre boucle
 	searchMu     sync.Mutex
 	retries      sync.Mutex // recherches après échec : une à la fois
 	forceMu      sync.Mutex
@@ -61,6 +62,7 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 	// deux boucles : les grandes recherches durent des heures et ne doivent jamais retarder le suivi ni les imports
 	go every(ctx, r.searches)
+	go every(ctx, r.tracking) // à part : ni les flux ni les recherches ne retardent un import
 	every(ctx, r.follow)
 }
 
@@ -81,6 +83,7 @@ func every(ctx context.Context, run func(context.Context)) {
 // Tick exécute les tâches dues. Exporté pour les tests.
 func (r *Runner) Tick(ctx context.Context) {
 	r.follow(ctx)
+	r.tracking(ctx)
 	r.searches(ctx)
 }
 
@@ -97,15 +100,22 @@ func (r *Runner) searches(ctx context.Context) {
 }
 
 // follow : suivi des téléchargements, imports et entretien.
+func (r *Runner) tracking(ctx context.Context) {
+	r.trackMu.Lock()
+	defer r.trackMu.Unlock()
+	r.track(ctx, r.now())
+}
+
 func (r *Runner) follow(ctx context.Context) {
 	r.tickMu.Lock()
 	defer r.tickMu.Unlock()
 	now := r.now()
 	r.dailyBackup(now)
 	r.observe(ctx, now)
-	r.track(ctx, now)
 	r.probeFiles()
+	r.trackMu.Lock() // un changement de numérotation ne doit pas croiser un import
 	r.refreshEpisodes(ctx, now)
+	r.trackMu.Unlock()
 	r.maintainPosters(ctx, now)
 	r.ensureRoots(now)
 	r.checkUpdate(ctx, now)

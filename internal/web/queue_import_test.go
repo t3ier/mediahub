@@ -14,6 +14,7 @@ func TestSortQueueImportEnTete(t *testing.T) {
 		{ID: 4, State: "downloading", HasPct: true, Pct: 80},
 		{ID: 5, State: "downloading", HasPct: true, Pct: 100},
 		{ID: 6, State: "failed"},
+		{ID: 7, State: "quarantine"},
 	}
 	for i := range rows {
 		markImport(&rows[i], 40, rows[i].ID == 5)
@@ -23,7 +24,7 @@ func TestSortQueueImportEnTete(t *testing.T) {
 	for _, x := range rows {
 		got = append(got, int64(x.ID))
 	}
-	for i, want := range []int64{5, 3, 4, 2, 1, 6} {
+	for i, want := range []int64{5, 7, 3, 4, 2, 1, 6} {
 		if got[i] != want {
 			t.Fatalf("ordre %v", got)
 		}

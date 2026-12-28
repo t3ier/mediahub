@@ -34,6 +34,7 @@ var MinFreeBytes uint64 = 100 << 20
 var ErrNoVideo = errors.New("aucune vidéo dans le téléchargement")
 
 type MovieInput struct {
+	Choice   string                // vidéo désignée à la main (nom du fichier) : prise telle quelle, elle remplace le fichier en place
 	Progress func(done, total int) // avancement de la mise en place ; peut être nil
 	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
 	SameName    func(old string) bool
@@ -143,7 +144,16 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 	if bad := dangerous(files); bad != "" {
 		return nil, &ErrQuarantine{Reason: "fichier exécutable dans le téléchargement : " + bad}
 	}
-	vid, err := pickVideo(files, in.MinBytes)
+	choice := files
+	if in.Choice != "" {
+		choice = nil
+		for _, f := range files {
+			if filepath.Base(f.path) == in.Choice {
+				choice = []file{f}
+			}
+		}
+	}
+	vid, err := pickVideo(choice, in.MinBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +179,9 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 		src, _ := os.Stat(vid.path)
 		if os.SameFile(src, dst) {
 			res.Already = true // même inode : déjà importé
-		} else if in.SameName != nil && slices.Contains(in.OldFiles, res.Dest) {
+		} else if (in.SameName != nil || in.Choice != "") && slices.Contains(in.OldFiles, res.Dest) {
 			// même nom que le fichier du film qu'on remplace : le meilleur des deux reste
-			if !in.SameName(res.Dest) {
+			if in.Choice == "" && !in.SameName(res.Dest) {
 				return nil, ErrKept
 			}
 			over = []string{res.Dest}

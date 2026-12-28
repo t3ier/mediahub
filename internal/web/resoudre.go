@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mediahub/internal/grab"
 	"mediahub/internal/search"
 	"mediahub/internal/store"
 )
@@ -17,7 +18,11 @@ import (
 // Résoudre un téléchargement arrêté (quarantaine ou échec) depuis la file d'attente : la raison, les fichiers reçus et les
 // issues possibles, sans passer par le serveur.
 
-type stuckFile struct{ Name, Size string }
+type stuckFile struct {
+	Name, Size          string
+	Code, Current, Note string // série en quarantaine : ce que l'import ferait de ce fichier
+	Import              bool
+}
 
 type stuckData struct {
 	ID                             int
@@ -25,6 +30,8 @@ type stuckData struct {
 	CanSkip                        bool // série : des fichiers ne sont pas reconnus, les autres peuvent être importés
 	Files                          []stuckFile
 	More                           int
+	Match                          bool // tableau des correspondances (série en quarantaine)
+	Pick                           bool // film en quarantaine : désigner la vidéo à importer
 }
 
 // skippable : les raisons de quarantaine qui viennent d'un fichier en trop, pas du reste du téléchargement.
@@ -51,6 +58,36 @@ func (s *Server) stuckDownload(id int) (x stuck, ok bool) {
 	return x, err == nil
 }
 
+func isVideo(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".mkv", ".mp4", ".avi", ".m4v", ".ts":
+		return true
+	}
+	return false
+}
+
+// matchFiles ne garde que les vidéos et indique pour chacune l'épisode reconnu et le sort du fichier en place.
+func (s *Server) matchFiles(d *stuckData) {
+	if s.Auto == nil || s.Auto() == nil {
+		return
+	}
+	var videos []stuckFile
+	var names []string
+	for _, f := range d.Files {
+		if isVideo(f.Name) {
+			videos, names = append(videos, f), append(names, f.Name)
+		}
+	}
+	found, err := s.Auto().Preview(d.ID, names)
+	if err != nil || len(videos) == 0 {
+		return
+	}
+	for i, m := range found {
+		videos[i].Code, videos[i].Current, videos[i].Note, videos[i].Import = m.Code, m.Current, m.Note, m.Import
+	}
+	d.Files, d.Match = videos, true
+}
+
 // downloadFiles : les fichiers que qBittorrent a reçus pour ce torrent (rien s'il ne répond pas).
 func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckFile, more int) {
 	if s.Auto == nil || s.Auto() == nil || s.Auto().Q == nil {
@@ -66,7 +103,7 @@ func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckF
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		if len(files) >= 60 {
+		if len(files) >= 400 {
 			more++
 			return nil
 		}
@@ -74,7 +111,7 @@ func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckF
 		if i, err := d.Info(); err == nil {
 			size = i.Size()
 		}
-		files = append(files, stuckFile{filepath.Base(p), humanSize(size)})
+		files = append(files, stuckFile{Name: filepath.Base(p), Size: humanSize(size)})
 		return nil
 	})
 	return files, more
@@ -90,6 +127,20 @@ func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store
 	d := stuckData{ID: x.id, Release: x.title, Reason: x.detail, State: x.state, CanSkip: x.state == "quarantine" && x.kind == "series" && skippable(x.detail)}
 	_ = s.Store.DB.QueryRow(`SELECT title FROM media WHERE kind=? AND src_id=?`, x.kind, x.media).Scan(&d.Target)
 	d.Files, d.More = s.downloadFiles(r.Context(), x.hash)
+	if x.state == "quarantine" && x.kind == "series" {
+		s.matchFiles(&d)
+	}
+	if x.state == "quarantine" && x.kind == "movie" {
+		var videos []stuckFile
+		for _, f := range d.Files {
+			if isVideo(f.Name) {
+				videos = append(videos, f)
+			}
+		}
+		if len(videos) > 0 {
+			d.Files, d.Pick = videos, true
+		}
+	}
 	s.render(w, "resoudre", http.StatusOK, view{Title: "Résoudre", User: sess.UserName, CSRF: sess.CSRF, Data: d, Fragment: r.URL.Query().Get("fragment") == "1"})
 }
 
@@ -102,6 +153,37 @@ func (s *Server) resolveRun(w http.ResponseWriter, r *http.Request, sess *store.
 	}
 	action := r.PostFormValue("action")
 	switch {
+	case action == "choisir" && x.state == "quarantine" && x.kind == "movie":
+		name := r.PostFormValue("video")
+		if name == "" || s.Auto == nil || s.Auto() == nil || s.Auto().SetManual(x.id, map[string]string{name: "film"}) != nil {
+			backToQueue(w, r, "Aucun fichier choisi")
+			return
+		}
+		_, _ = s.Store.DB.Exec(`UPDATE download SET state='completed', detail='' WHERE id=?`, x.id)
+		backToQueue(w, r, "Import lancé avec ce fichier, il se fait dans la minute")
+	case action == "associer" && x.state == "quarantine" && x.kind == "series":
+		codes := map[string]string{}
+		for i, name := range r.PostForm["fichier"] {
+			if r.PostFormValue("importer_"+strconv.Itoa(i)) == "" {
+				continue
+			}
+			code := r.PostFormValue("code_" + strconv.Itoa(i))
+			if grab.ParseCode(code) == nil {
+				backToQueue(w, r, "Numéro d'épisode illisible pour "+name+" (forme attendue : S01E02)")
+				return
+			}
+			codes[name] = code
+		}
+		if len(codes) == 0 {
+			backToQueue(w, r, "Aucun fichier coché : rien à importer")
+			return
+		}
+		if s.Auto == nil || s.Auto() == nil || s.Auto().SetManual(x.id, codes) != nil {
+			backToQueue(w, r, "Correspondances non enregistrées")
+			return
+		}
+		_, _ = s.Store.DB.Exec(`UPDATE download SET state='completed', detail='' WHERE id=?`, x.id)
+		backToQueue(w, r, "Import lancé avec vos choix, il se fait dans la minute")
 	case action == "importer" && x.state == "quarantine":
 		_ = s.Store.SetSetting("skip-unknown:"+strconv.Itoa(x.id), "1")
 		fallthrough

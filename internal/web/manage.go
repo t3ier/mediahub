@@ -183,6 +183,7 @@ func scope(r *http.Request) (int, []int) {
 // ---------- recherche interactive ----------
 
 type resRow struct {
+	Detail                                          string
 	ID, Title, Indexer, Quality, Size, Seeders, Age string
 	Score, SeedN                                    int
 	SizeB, AgeS                                     int64
@@ -276,6 +277,7 @@ func resultRow(x search.Result, now time.Time) resRow {
 		row.Reasons = append(row.Reasons, fr.Rejection(rj.Message))
 	}
 	row.Warning = strings.Join(row.Reasons, "\n")
+	row.Detail = strings.Join(x.Res.Detail, "\n")
 	return row
 }
 

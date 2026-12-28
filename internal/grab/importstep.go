@@ -66,7 +66,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		return fmt.Errorf("import %s: média introuvable", title)
 	}
 	var current int
-	if s.DB.QueryRow(`SELECT src_id FROM media_file WHERE media_id=? AND src_id<0 LIMIT 1`, mediaID).Scan(&current) == nil && s.superseded(id, -current, kind, media) {
+	if s.DB.QueryRow(`SELECT src_id FROM media_file WHERE media_id=? AND src_id<0 LIMIT 1`, mediaID).Scan(&current) == nil && s.superseded(id, -current, kind, media) && s.choices(id) == nil {
 		return s.dropSuperseded(id, kind, media, title, now)
 	}
 	var old []string
@@ -96,6 +96,9 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	}
 	if mc := rename.LoadMovieConfig(s.DB); mc.Rename { // réglage « Renommer les films » (Réglages › Nommage des fichiers)
 		in.Name = func(video string) string { return s.movieName(mc, mediaID, video, title, quality, formats) }
+	}
+	for name := range s.choices(id) { // fichier désigné dans « Résoudre »
+		in.Choice = name
 	}
 	in.Progress = func(done, total int) { step(id, 30, 70, done, total) }
 	enCours.Store(id, 10)
@@ -166,6 +169,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		return err
 	}
 	enCours.Store(id, 90)
+	_, _ = s.DB.Exec(`DELETE FROM setting WHERE key=?`, manualKey(id))
 	s.checkAudio(mediaID)
 	s.event(now, kind, media, "imported", title, importDetail(res))
 	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs)

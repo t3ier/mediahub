@@ -44,6 +44,8 @@ type EpisodeInput struct {
 	DryRun     bool
 	// SkipUnknown : les vidéos impossibles à rattacher sont laissées de côté au lieu de mettre tout le téléchargement en quarantaine.
 	SkipUnknown bool
+	// Manual : correspondances choisies à la main (nom du fichier vers {saison, épisode}) ; les autres vidéos sont laissées.
+	Manual map[string][][2]int
 	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
 	SameName func(old string) bool
 }
@@ -66,15 +68,91 @@ type EpisodeResult struct {
 
 func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
 
+// Identify dit à quels épisodes correspond un fichier, d'après son nom (ou la correspondance choisie à la main).
+func Identify(in EpisodeInput, name string) (season int, numbers []int, err error) {
+	if m := in.Manual[name]; len(m) > 0 {
+		for _, e := range m {
+			if e[0] != m[0][0] {
+				return 0, nil, &ErrQuarantine{Reason: "fichier couvrant plusieurs saisons : " + name}
+			}
+			numbers = append(numbers, e[1])
+		}
+		return m[0][0], numbers, nil
+	}
+	info := parser.ParseEpisode(name)
+	if info != nil && in.Renumber != nil && !info.FullSeason {
+		if s, eps, ok := in.Renumber(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
+			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false
+		}
+	}
+	if info != nil {
+		absoluteAsFirstSeason(in, info)
+	}
+	switch {
+	case info == nil:
+		return 0, nil, &ErrQuarantine{Reason: "épisode non identifié : " + name}
+	case (info.IsAbsoluteNumbering || len(info.AbsoluteEpisodeNumbers) > 0) && len(info.EpisodeNumbers) == 0 && !info.FullSeason:
+		if in.KnownAbs == nil || !in.Series.Anime {
+			return 0, nil, &ErrQuarantine{Reason: "numérotation absolue sur une série non anime : " + name}
+		}
+		var eps []EpisodeRef
+		for _, a := range info.AbsoluteEpisodeNumbers {
+			e, ok := in.KnownAbs(a)
+			if !ok {
+				return 0, nil, &ErrQuarantine{Reason: fmt.Sprintf("épisode absolu %d inconnu (%s)", a, name)}
+			}
+			eps = append(eps, e)
+		}
+		sort.Slice(eps, func(i, j int) bool { return eps[i].Absolute < eps[j].Absolute })
+		if eps[0].Season != eps[len(eps)-1].Season {
+			return 0, nil, &ErrQuarantine{Reason: "fichier couvrant plusieurs saisons : " + name}
+		}
+		for _, e := range eps {
+			numbers = append(numbers, e.Number)
+		}
+		return eps[0].Season, numbers, nil
+	case info.FullSeason || info.IsMultiSeason || info.IsDaily || len(info.EpisodeNumbers) == 0:
+		return 0, nil, &ErrQuarantine{Reason: "fichier non rattachable à des épisodes précis : " + name}
+	}
+	season = info.SeasonNumber
+	if season == 0 && !info.Special {
+		seasons := map[int]bool{}
+		for _, w := range in.Wanted {
+			seasons[w.Season] = true
+		}
+		if len(seasons) == 1 {
+			for s := range seasons {
+				season = s
+			}
+		}
+	}
+	return season, info.EpisodeNumbers, nil
+}
+
+// absoluteAsFirstSeason : des animes longs numérotent « S01E1156 » un numéro absolu, rangé dans une saison bien plus
+// loin. Quand la saison 1 n'a aucun de ces numéros et qu'ils existent tous en absolu, ils sont lus ainsi.
+func absoluteAsFirstSeason(in EpisodeInput, info *parser.EpisodeInfo) {
+	if !in.Series.Anime || in.KnownAbs == nil || info.SeasonNumber != 1 || len(info.EpisodeNumbers) == 0 {
+		return
+	}
+	for _, n := range info.EpisodeNumbers {
+		if _, ok := in.Known(1, n); ok {
+			return
+		}
+		if _, ok := in.KnownAbs(n); !ok {
+			return
+		}
+	}
+	info.AbsoluteEpisodeNumbers, info.EpisodeNumbers, info.IsAbsoluteNumbering = info.EpisodeNumbers, nil, true
+}
+
 // planEpisodes identifie chaque vidéo et calcule sa destination. Toute ambiguïté renvoie *ErrQuarantine
 // avant la moindre écriture.
 func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 	kept := 0 // vidéos laissées : le fichier en place est au moins aussi bon
 	wanted := map[[2]int]bool{}
-	seasons := map[int]bool{}
 	for _, w := range in.Wanted {
 		wanted[[2]int{w.Season, w.Number}] = true
-		seasons[w.Season] = true
 	}
 	if bad := dangerous(files); bad != "" {
 		return nil, &ErrQuarantine{Reason: "fichier exécutable dans le téléchargement : " + bad}
@@ -100,50 +178,17 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 	covered := map[[2]int]string{}
 	for _, v := range vids {
 		name := filepath.Base(v.path)
-		info := parser.ParseEpisode(name)
-		if info != nil && in.Renumber != nil && !info.FullSeason {
-			if s, eps, ok := in.Renumber(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
-				info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false
-			}
+		if in.Manual != nil && len(in.Manual[name]) == 0 {
+			res.Skipped = append(res.Skipped, name)
+			continue
 		}
-		switch {
-		case info == nil:
-			return nil, &ErrQuarantine{Reason: "épisode non identifié : " + name}
-		case (info.IsAbsoluteNumbering || len(info.AbsoluteEpisodeNumbers) > 0) && len(info.EpisodeNumbers) == 0 && !info.FullSeason:
-			if in.KnownAbs == nil || !in.Series.Anime {
-				return nil, &ErrQuarantine{Reason: "numérotation absolue sur une série non anime : " + name}
-			}
-			var eps []EpisodeRef
-			for _, a := range info.AbsoluteEpisodeNumbers {
-				e, ok := in.KnownAbs(a)
-				if !ok {
-					return nil, &ErrQuarantine{Reason: fmt.Sprintf("épisode absolu %d inconnu (%s)", a, name)}
-				}
-				eps = append(eps, e)
-			}
-			sort.Slice(eps, func(i, j int) bool { return eps[i].Absolute < eps[j].Absolute })
-			if eps[0].Season != eps[len(eps)-1].Season {
-				return nil, &ErrQuarantine{Reason: "fichier couvrant plusieurs saisons : " + name}
-			}
-			info.SeasonNumber = eps[0].Season
-			info.EpisodeNumbers = nil
-			for _, e := range eps {
-				info.EpisodeNumbers = append(info.EpisodeNumbers, e.Number)
-			}
-			info.IsAbsoluteNumbering = false
-			info.AbsoluteEpisodeNumbers = nil
-		case info.FullSeason || info.IsMultiSeason || info.IsDaily || len(info.EpisodeNumbers) == 0:
-			return nil, &ErrQuarantine{Reason: "fichier non rattachable à des épisodes précis : " + name}
-		}
-		season := info.SeasonNumber
-		if season == 0 && !info.Special && len(seasons) == 1 {
-			for s := range seasons {
-				season = s
-			}
+		season, numbers, err := Identify(in, name)
+		if err != nil {
+			return nil, err
 		}
 		var eps []EpisodeRef
 		var unknown []int
-		for _, n := range info.EpisodeNumbers {
+		for _, n := range numbers {
 			if e, ok := in.Known(season, n); ok {
 				eps = append(eps, e)
 			} else {
