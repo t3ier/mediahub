@@ -625,6 +625,12 @@
     table.setAttribute("data-filtre", t.value);
     ordonne(table);
   });
+  document.addEventListener("click", function (e) { // la croix du filtre « qualités non souhaitées » : tout réapparaît
+    var b = e.target.closest && e.target.closest("[data-retire-masque]");
+    if (!b) return;
+    $("table", b.closest(".outils-recherche").parentNode).removeAttribute("data-masque");
+    b.remove();
+  });
   document.addEventListener("click", function (e) { // son tri : retoucher le critère choisi en inverse le sens
     var b = e.target.closest && e.target.closest("[data-tri-rech]");
     if (!b) return;
@@ -898,6 +904,14 @@
       })
       .catch(function () {});
   }, 5000);
+
+  document.addEventListener("click", function (e) { // champ « langues » : choisir ou retirer
+    var b = e.target.closest && e.target.closest("button[data-langue]");
+    if (!b) return;
+    var r = b.closest("[data-langues]"), id = b.getAttribute("data-langue"), c = $('input[value="' + id + '"]', r);
+    c.checked = !c.checked;
+    $$('[data-langue="' + id + '"]', r).forEach(function (x) { x.hidden = x.classList.contains("langue-puce") !== c.checked; });
+  });
 
   // --- « Résoudre » : tout cocher, et listes d'épisodes remplies à la première ouverture (un animé en compte des milliers)
   function remplitEpisodes(sel) {

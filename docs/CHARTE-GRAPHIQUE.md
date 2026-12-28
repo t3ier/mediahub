@@ -204,3 +204,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Scores à jour** : modifier un profil ou un format recalcule les fichiers en place.
 - **Langues des « MULTi »** : champ « Langues des releases MULTi » dans la fiche de chaque indexeur ; aucune règle propre à un tracker.
 - **Points d’un profil** : les fichiers gardent leurs étiquettes, leur score est recalculé à l’enregistrement.
+- **Champ à plusieurs choix** : pastilles dans le champ, liste défilante avec drapeaux, dans le flux de la fenêtre.
+- **Recherche interactive** : pastille « Masquer les qualités non souhaitées », active par défaut, retirée par sa croix.

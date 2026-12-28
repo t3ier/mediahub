@@ -586,13 +586,15 @@ type idxRow struct {
 type langChoice struct {
 	ID      int
 	Label   string
+	Flag    string // symbole de drapeaux.svg
 	Checked bool
 }
 
 // multiChoices : les langues proposées pour les releases « MULTi ». Identifiants communs à Sonarr et Radarr.
-var multiChoices = []langChoice{{ID: 2, Label: "Français"}, {ID: -2, Label: "Version originale"}, {ID: 1, Label: "Anglais"}, {ID: 8, Label: "Japonais"},
-	{ID: 21, Label: "Coréen"}, {ID: 10, Label: "Chinois"}, {ID: 3, Label: "Espagnol"}, {ID: 4, Label: "Allemand"}, {ID: 5, Label: "Italien"},
-	{ID: 18, Label: "Portugais"}, {ID: 7, Label: "Néerlandais"}, {ID: 12, Label: "Polonais"}, {ID: 11, Label: "Russe"}}
+var multiChoices = []langChoice{{ID: 4, Label: "Allemand", Flag: "de"}, {ID: 1, Label: "Anglais", Flag: "gb"}, {ID: 10, Label: "Chinois", Flag: "cn"},
+	{ID: 21, Label: "Coréen", Flag: "kr"}, {ID: 3, Label: "Espagnol", Flag: "es"}, {ID: 2, Label: "Français", Flag: "fr"}, {ID: 5, Label: "Italien", Flag: "it"},
+	{ID: 8, Label: "Japonais", Flag: "jp"}, {ID: 7, Label: "Néerlandais", Flag: "nl"}, {ID: 12, Label: "Polonais", Flag: "pl"}, {ID: 18, Label: "Portugais", Flag: "pt"},
+	{ID: 11, Label: "Russe", Flag: "ru"}, {ID: -2, Label: "Version originale", Flag: "vo"}}
 
 func langChoices(checked []int) []langChoice {
 	out := slices.Clone(multiChoices)

@@ -19,6 +19,7 @@ import (
 	"mediahub/internal/addmedia"
 	"mediahub/internal/backup"
 	"mediahub/internal/cfgedit"
+	"mediahub/internal/decision"
 	"mediahub/internal/fr"
 	"mediahub/internal/grab"
 	"mediahub/internal/jobs"
@@ -189,6 +190,7 @@ type resRow struct {
 	SizeB, AgeS                                     int64
 	InfoURL                                         string // page de la release chez l'indexeur
 	Approved                                        bool
+	Unwanted                                        bool // qualité non cochée dans le profil
 	Reasons                                         []string
 	Warning                                         string // motifs de rejet réunis (info-bulle)
 }
@@ -275,6 +277,7 @@ func resultRow(x search.Result, now time.Time) resRow {
 	}
 	for _, rj := range x.Res.Rejections {
 		row.Reasons = append(row.Reasons, fr.Rejection(rj.Message))
+		row.Unwanted = row.Unwanted || rj.Code == decision.RejQualityNotWanted
 	}
 	row.Warning = strings.Join(row.Reasons, "\n")
 	row.Detail = strings.Join(x.Res.Detail, "\n")

@@ -15,17 +15,17 @@
   <p class="aide">{{if eq .CatSource "indexeur"}}Liste de l'indexeur.{{else if eq .CatSource "memoire"}}L'indexeur ne répond pas : dernière liste reçue.{{else if .Name}}L'indexeur n'a pas encore donné sa liste : voici les catégories standard.{{else}}Catégories standard ; « Modifier » propose ensuite celles de l'indexeur. Inutile pour Nyaa.{{end}} Séries : 5xxx, films : 2xxx.</p></fieldset>
  {{else}}<input type="hidden" name="categories" value="{{.Cats}}">{{end}}
 </section>
-<section class="etape" data-etape="Utilisation">
- <div class="liste-cases">
-  <div class="champ"><label><input type="checkbox" name="rss" value="1"{{if .RSS}} checked{{end}}> Flux RSS</label></div>
-  <div class="champ"><label><input type="checkbox" name="auto" value="1"{{if .Auto}} checked{{end}}> Recherche automatique</label></div>
-  <div class="champ"><label><input type="checkbox" name="inter" value="1"{{if .Inter}} checked{{end}}> Recherche interactive</label></div>
- </div>
-</section>
-<section class="etape" data-etape="Langues">
- <fieldset class="champ"><legend>Langues des releases « MULTi »</legend>
-  <div class="liste-cases">{{range .MultiLangs}}<label><input type="checkbox" name="multi_lang" value="{{.ID}}"{{if .Checked}} checked{{end}}> {{.Label}}</label>{{end}}</div>
-  <p class="aide">Ce que contient un « MULTi » sur cet indexeur. Rien de coché (tracker international) : un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></fieldset>
+<section class="etape" data-etape="Utilisation et langues">
+ <fieldset class="champ"><legend>Utilisation</legend>
+  <div class="cases-ligne">
+   <label><input type="checkbox" name="rss" value="1"{{if .RSS}} checked{{end}}> Flux RSS</label>
+   <label><input type="checkbox" name="auto" value="1"{{if .Auto}} checked{{end}}> Recherche automatique</label>
+   <label><input type="checkbox" name="inter" value="1"{{if .Inter}} checked{{end}}> Recherche interactive</label>
+  </div></fieldset>
+ <div class="champ" data-langues><span class="champ-titre">Langues des releases « MULTi »</span>
+  <div class="saisie-langues">{{range .MultiLangs}}<input type="checkbox" name="multi_lang" value="{{.ID}}"{{if .Checked}} checked{{end}} hidden><button type="button" class="langue-puce" data-langue="{{.ID}}" title="Retirer {{.Label}}"{{if not .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}{{icon "fermer"}}</button>{{end}}
+   <details class="menu-tri langues-menu"><summary>Ajouter une langue…</summary><div class="liste-langues">{{range .MultiLangs}}<button type="button" data-langue="{{.ID}}"{{if .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}</button>{{end}}</div></details></div>
+  <p class="aide">Ce que contient un « MULTi » sur cet indexeur. Rien (tracker international) : un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></div>
 </section>
 <section class="etape" data-etape="Priorité et partage">
  <div class="grille-champs">
