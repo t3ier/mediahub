@@ -170,6 +170,7 @@ func formatIDs(s string) ([]int, bool) {
 	if json.Unmarshal([]byte(s), &ids) == nil {
 		return ids, true
 	}
+	ids = nil // l’essai précédent a pu la remplir à moitié
 	var objs []struct{ ID int }
 	if json.Unmarshal([]byte(s), &objs) != nil {
 		return nil, false
