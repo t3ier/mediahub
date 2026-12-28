@@ -62,4 +62,11 @@ func TestPackKeepsBetterEpisode(t *testing.T) {
 	if why := e.svc.eligible(worse); !strings.HasPrefix(why, "pack qui n'apporte rien") {
 		t.Errorf("pack moins bon sur une saison complète : %q", why)
 	}
+	// l'épisode 3 reste introuvable après le pack : un autre pack n'est pas pris pour lui
+	if _, err := e.st.DB.Exec(`UPDATE episode SET file_src_id=0, air_date='2020-01-01' WHERE media_id=? AND season=1 AND number=3`, mid); err != nil {
+		t.Fatal(err)
+	}
+	if why := e.svc.eligible(worse); !strings.HasPrefix(why, "pack qui n'apporte rien") {
+		t.Errorf("second pack pour un épisode que le premier n'avait pas : %q", why)
+	}
 }

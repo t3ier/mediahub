@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -16,6 +17,8 @@ import (
 // Recherche de meilleures versions : les flux RSS captent les nouveautés au fil de l'eau, ces deux tâches rattrapent ce
 // qu'ils ont manqué. Les sorties de moins d'un mois, dont les versions s'améliorent vite, ont la leur, plus fréquente.
 const day = 24 * time.Hour
+
+var errIncomplete = errors.New("passage interrompu")
 
 const recentAge = 30 * day
 
@@ -159,8 +162,8 @@ func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
 			skip = 0
 		}
 		n, g, err := r.searchUpgrades(c, key, skip, 5*time.Second)
-		if ctx.Err() != nil {
-			return
+		if ctx.Err() != nil || errors.Is(err, errIncomplete) {
+			return // passage incomplet : il reprendra à la minute suivante, sans redemander ce qui est fait
 		}
 		r.Store.SetSetting(key+".last_run", now.UTC().Format(time.RFC3339))
 		if err != nil {
@@ -196,7 +199,7 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 			return searched, grabbed, fmt.Errorf("%s", why)
 		}
 		if !r.waitIndexers(ctx) || ctx.Err() != nil {
-			break
+			return searched, grabbed, errIncomplete
 		}
 		if searched > 0 {
 			select {

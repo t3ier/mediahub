@@ -231,6 +231,13 @@ func (s *Service) eligible(c observe.Candidate) string {
 	// déjà pris, ou écarté à l'import : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
 	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND indexer=? AND title=? AND (state='imported' OR detail LIKE 'non importé%')`,
 		kind, c.Result.MediaID, c.Item.Indexer, c.Item.Title).Scan(&n)
+	if n == 0 { // importée puis retirée de qBittorrent : reprise seulement si son fichier n'est plus là
+		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND indexer=? AND title=? AND state='removed' AND imported_at<>''`,
+			kind, c.Result.MediaID, c.Item.Indexer, c.Item.Title).Scan(&n)
+		if n > 0 && !s.stillThere(c) {
+			n = 0
+		}
+	}
 	if n > 0 {
 		return "release déjà téléchargée"
 	}

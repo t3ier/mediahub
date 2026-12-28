@@ -380,21 +380,25 @@ func (s *Service) packUseful(c observe.Candidate) bool {
 	today := time.Now().Format("2006-01-02")
 	var owned []string
 	for _, n := range seasons {
-		rows, err := s.DB.Query(`SELECT COALESCE(f.relative_path,''), e.monitored, e.air_date FROM episode e
-			LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id WHERE e.media_id=? AND e.season=?`, mediaID, n)
+		// packed : un pack de cette saison a déjà été importé depuis la diffusion sans apporter l'épisode ; en prendre un
+		// autre ne le ferait pas davantage (une release de l'épisode reste acceptée)
+		rows, err := s.DB.Query(`SELECT COALESCE(f.relative_path,''), e.monitored, e.air_date, EXISTS(SELECT 1 FROM download d WHERE d.kind='series'
+			AND d.media_src_id=? AND d.imported_at<>'' AND d.episodes='[]' AND d.grabbed_at>e.air_date
+			AND (d.season=e.season OR EXISTS(SELECT 1 FROM json_each(NULLIF(d.seasons,'')) j WHERE j.value=e.season))) FROM episode e
+			LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id WHERE e.media_id=? AND e.season=?`, c.Result.MediaID, mediaID, n)
 		if err != nil {
 			return true
 		}
 		missing := false
 		for rows.Next() {
 			var rel, air string
-			var mon int
-			if rows.Scan(&rel, &mon, &air) != nil {
+			var mon, packed int
+			if rows.Scan(&rel, &mon, &air, &packed) != nil {
 				continue
 			}
 			if rel != "" {
 				owned = append(owned, rel)
-			} else if mon == 1 && air != "" && air <= today {
+			} else if mon == 1 && air != "" && air <= today && packed == 0 {
 				missing = true
 			}
 		}
@@ -410,4 +414,20 @@ func (s *Service) packUseful(c observe.Candidate) bool {
 		}
 	}
 	return len(owned) == 0 || 2*better >= len(owned)
+}
+
+// stillThere : ce que la release apporte est toujours dans la bibliothèque (le film, ou chacun de ses épisodes).
+func (s *Service) stillThere(c observe.Candidate) bool {
+	var n int
+	if c.Result.Kind == "movie" {
+		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM media m JOIN media_file f ON f.media_id=m.id WHERE m.kind='movie' AND m.src_id=?`, c.Result.MediaID).Scan(&n)
+		return n > 0
+	}
+	for _, e := range c.Result.Episodes {
+		if s.DB.QueryRow(`SELECT COUNT(*) FROM episode e JOIN media m ON m.id=e.media_id WHERE m.kind='series' AND m.src_id=? AND e.season=? AND e.number=?
+			AND e.file_src_id<>0`, c.Result.MediaID, c.Result.Season, e).Scan(&n) != nil || n == 0 {
+			return false
+		}
+	}
+	return len(c.Result.Episodes) > 0
 }
