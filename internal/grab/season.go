@@ -180,14 +180,23 @@ func (s *Service) PlanSeries(cands []observe.Candidate, wanted map[int][]int) Se
 			}
 			continue
 		}
-		ok := true
+		// une intégrale dont au moins la moitié des saisons manquent est prise, pour ces saisons-là seulement :
+		// l'import laisse les autres, les fichiers déjà en place ne bougent pas
+		var need []int
 		for _, n := range c.Result.Seasons {
-			_, w := wanted[n]
-			ok = ok && w
+			if _, w := wanted[n]; w {
+				need = append(need, n)
+			}
 		}
-		if ok {
-			multis = append(multis, c)
+		if len(need) == 0 || 2*len(need) < len(c.Result.Seasons) {
+			continue
 		}
+		if len(need) < len(c.Result.Seasons) {
+			res := *c.Result
+			res.Seasons = need
+			c.Result = &res
+		}
+		multis = append(multis, c)
 	}
 	// meilleurs d'abord ; à égalité, celui qui couvre le plus de saisons
 	sort.SliceStable(multis, func(i, j int) bool {
