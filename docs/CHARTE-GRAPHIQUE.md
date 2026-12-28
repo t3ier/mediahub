@@ -155,7 +155,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Infobulles** : jamais pour redire un texte visible ; sur un texte rogné, seulement quand il l'est (`data-bulle-rogne`).
 - **Carrousel sur grand écran** : d'un bord à l'autre de la fenêtre, trois quarts de sa hauteur au plus.
 - **Fiche sur grand écran** : l'affiche reste alignée en haut quand un volet se déplie.
-- **Sélectionner (téléphone)** : une case à cocher, alignée avec Filtrer, Trier et « par page » sur une seule ligne.
+- **Sélectionner (téléphone)** : une champ « Langues des releases MULTi » dans la fiche, alignée avec Filtrer, Trier et « par page » sur une seule ligne.
 - **Carrousel** : le survol de la souris n'arrête pas le défilement (il occupe toute la largeur).
 - **File d'attente** : triée par avancement, le plus avancé d'abord ; sur grand écran le nom de la release n'est pas rogné.
 - **Nom de release** : sur grand écran, lien vers la page du torrent (nouvel onglet) quand l'indexeur la donne ; souligné au survol.
@@ -191,7 +191,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.
 - **Tâches planifiées** : triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
 - **File d’activité** : « import en cours » est une pastille orange pleine, avec la barre de l’import ; ordre par défaut : import en cours, terminé, en cours, puis le reste.
-- **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, case à cocher, numéro modifiable) ; film, choix de la vidéo à importer.
+- **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, champ « Langues des releases MULTi » dans la fiche, numéro modifiable) ; film, choix de la vidéo à importer.
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
 - **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
 - **Recherche interactive** : au survol du score, une étiquette par format personnalisé (« Nom - +900 »).
@@ -202,5 +202,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **MULTi à prouver** : sans mention du français, groupe français connu ou indexeur français, « MULTi » ne compte pas.
 - **Comptes** : tableau et fenêtres « Ajouter »/« Modifier », comme les indexeurs.
 - **Scores à jour** : modifier un profil ou un format recalcule les fichiers en place.
-- **Langues des « MULTi »** : case dans la fiche de chaque indexeur ; aucune règle propre à un tracker.
+- **Langues des « MULTi »** : champ « Langues des releases MULTi » dans la fiche de chaque indexeur ; aucune règle propre à un tracker.
 - **Points d’un profil** : les fichiers gardent leurs étiquettes, leur score est recalculé à l’enregistrement.

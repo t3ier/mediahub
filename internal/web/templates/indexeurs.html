@@ -23,7 +23,9 @@
  </div>
 </section>
 <section class="etape" data-etape="Langues">
- <div class="champ"><label><input type="checkbox" name="multi_fr" value="1"{{if .MultiFR}} checked{{end}}> Les releases « MULTi » contiennent le français et la VO</label><p class="aide">À cocher pour un tracker francophone. Sinon, un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></div>
+ <fieldset class="champ"><legend>Langues des releases « MULTi »</legend>
+  <div class="liste-cases">{{range .MultiLangs}}<label><input type="checkbox" name="multi_lang" value="{{.ID}}"{{if .Checked}} checked{{end}}> {{.Label}}</label>{{end}}</div>
+  <p class="aide">Ce que contient un « MULTi » sur cet indexeur. Rien de coché (tracker international) : un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></fieldset>
 </section>
 <section class="etape" data-etape="Priorité et partage">
  <div class="grille-champs">
