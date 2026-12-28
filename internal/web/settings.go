@@ -571,7 +571,7 @@ func (s *Server) movieNamingSave(w http.ResponseWriter, r *http.Request, sess *s
 
 type idxRow struct {
 	Name, Impl, URL, APIPath, Cats, Slug string
-	RSS, Auto, Inter                     bool
+	RSS, Auto                            bool
 	MultiLangs                           []langChoice
 	Priority, Seed, MinSeeders           int
 	Result                               string
@@ -640,7 +640,6 @@ func (s *Server) loadIdx() []idxRow {
 		var multi []int
 		r.RSS, _ = o["enableRss"].(bool)
 		r.Auto, _ = o["enableAutomaticSearch"].(bool)
-		r.Inter, _ = o["enableInteractiveSearch"].(bool)
 		if p, ok := o["priority"].(float64); ok {
 			r.Priority = int(p)
 		}
@@ -706,14 +705,14 @@ func (s *Server) loadIdx() []idxRow {
 func (s *Server) indexersPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	rows := s.loadIdx()
 	s.fillCategories(r.Context(), rows)
-	added := idxRow{MultiLangs: langChoices(nil), NyaaCat: "1_0", NyaaFilter: "0", NyaaCats: nyaaCats, NyaaFilters: nyaaFilters, RSS: true, Auto: true, Inter: true, Priority: 25, MinSeeders: 1, CatList: checkedCats(standardCats, ""), CatSource: "standard"}
+	added := idxRow{MultiLangs: langChoices(nil), NyaaCat: "1_0", NyaaFilter: "0", NyaaCats: nyaaCats, NyaaFilters: nyaaFilters, RSS: true, Auto: true, Priority: 25, MinSeeders: 1, CatList: checkedCats(standardCats, ""), CatSource: "standard"}
 	s.render(w, "indexeurs", http.StatusOK, view{Title: "Indexeurs", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: idxData{Rows: rows, New: added}})
 }
 
 func (s *Server) indexerSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	name := r.PostFormValue("nom")
 	cats := strings.Join(r.PostForm["categories"], ",") // une case par catégorie, ou la saisie libre « 2000, 5000 »
-	u := cfgedit.IndexerUpdate{NewName: r.PostFormValue("nouveau_nom"), APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"), RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: r.PostFormValue("inter") == "1",
+	u := cfgedit.IndexerUpdate{NewName: r.PostFormValue("nouveau_nom"), APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"), RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: true,
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
 		Categories: cats, SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiLanguages: formLanguages(r)}
 	if err := s.mutate("indexeur "+name+" modifié", func() error { return cfgedit.SaveIndexer(s.Store.DB, name, u) }); err != nil {
@@ -728,7 +727,7 @@ func (s *Server) indexerSave(w http.ResponseWriter, r *http.Request, sess *store
 func (s *Server) indexerAdd(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	n := cfgedit.IndexerNew{Name: r.PostFormValue("nom"), Impl: r.PostFormValue("type"), IndexerUpdate: cfgedit.IndexerUpdate{
 		APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"),
-		RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: r.PostFormValue("inter") == "1",
+		RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: true,
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
 		Categories: r.PostFormValue("categories"), SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiLanguages: formLanguages(r)}}
 	if err := s.mutate("indexeur "+n.Name+" ajouté", func() error { return cfgedit.AddIndexer(s.Store.DB, n) }); err != nil {

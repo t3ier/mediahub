@@ -308,15 +308,26 @@ func indexerList(raw string) []indexerInfo {
 // Sources déduit les indexeurs à interroger de la configuration importée. La clé Prowlarr vient d'un fichier
 // secret (jamais de la base). Les indexeurs sans clé disponible sont ignorés et signalés.
 func Sources(db *sql.DB, prowlarrKey string) ([]feed.Source, []string, error) {
-	return sources(db, prowlarrKey, false)
+	return sources(db, prowlarrKey, pourRSS)
 }
 
-// SearchSources : indexeurs utilisables pour la recherche (automatique ou interactive).
+// SearchSources : la recherche interactive interroge tous les indexeurs.
 func SearchSources(db *sql.DB, prowlarrKey string) ([]feed.Source, []string, error) {
-	return sources(db, prowlarrKey, true)
+	return sources(db, prowlarrKey, pourManuel)
 }
 
-func sources(db *sql.DB, prowlarrKey string, forSearch bool) ([]feed.Source, []string, error) {
+// AutoSources : la recherche automatique n'interroge que les indexeurs cochés pour elle.
+func AutoSources(db *sql.DB, prowlarrKey string) ([]feed.Source, []string, error) {
+	return sources(db, prowlarrKey, pourAuto)
+}
+
+const (
+	pourRSS = iota
+	pourAuto
+	pourManuel
+)
+
+func sources(db *sql.DB, prowlarrKey string, usage int) ([]feed.Source, []string, error) {
 	var raw string
 	if err := db.QueryRow(`SELECT json FROM arr_config WHERE app='sonarr' AND name='indexer'`).Scan(&raw); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -329,7 +340,6 @@ func sources(db *sql.DB, prowlarrKey string, forSearch bool) ([]feed.Source, []s
 		Implementation string `json:"implementation"`
 		Enable         bool   `json:"enableRss"`
 		Auto           bool   `json:"enableAutomaticSearch"`
-		Inter          bool   `json:"enableInteractiveSearch"`
 		Fields         []struct {
 			Name  string          `json:"name"`
 			Value json.RawMessage `json:"value"`
@@ -341,7 +351,7 @@ func sources(db *sql.DB, prowlarrKey string, forSearch bool) ([]feed.Source, []s
 	var out []feed.Source
 	var skipped []string
 	for _, i := range in {
-		if forSearch && !(i.Auto || i.Inter) || !forSearch && !i.Enable {
+		if usage == pourAuto && !i.Auto || usage == pourRSS && !i.Enable {
 			continue
 		}
 		s := feed.Source{Name: i.Name}

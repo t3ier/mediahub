@@ -42,7 +42,7 @@ func qualitySource(env *decide.Env, r *decide.Result) int {
 	return 0
 }
 
-// Search interroge les indexeurs pour une cible (recherche interactive ou automatique).
+// Search interroge les indexeurs de la recherche automatique pour une cible.
 func (r *Runner) Search(ctx context.Context, t search.Target) ([]search.Result, []error) {
 	key, err := r.Cfg.ProwlarrKey()
 	if err != nil {
@@ -57,7 +57,7 @@ func (r *Runner) Search(ctx context.Context, t search.Target) ([]search.Result, 
 
 // searchWith : Search avec des règles déjà chargées (une série entière fait des dizaines de recherches).
 func (r *Runner) searchWith(ctx context.Context, env *decide.Env, key string, t search.Target) ([]search.Result, []error) {
-	sources, _, err := observe.SearchSources(r.Store.DB, key)
+	sources, _, err := observe.AutoSources(r.Store.DB, key)
 	if err != nil {
 		return nil, []error{err}
 	}

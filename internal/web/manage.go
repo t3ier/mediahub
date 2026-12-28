@@ -243,7 +243,14 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	results, errs := s.Search.Search(ctx, t)
+	var results []search.Result
+	var errs []error
+	s.Search.SearchStream(ctx, t, func(r []search.Result, err error) { // l'interactive interroge tous les indexeurs
+		results = append(results, r...)
+		if err != nil {
+			errs = append(errs, err)
+		}
+	})
 	for _, e := range errs {
 		d.Errors = append(d.Errors, e.Error())
 	}

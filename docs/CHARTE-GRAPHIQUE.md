@@ -206,3 +206,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Points d’un profil** : les fichiers gardent leurs étiquettes, leur score est recalculé à l’enregistrement.
 - **Champ à plusieurs choix** : pastilles dans le champ, liste défilante avec drapeaux, dans le flux de la fenêtre.
 - **Recherche interactive** : pastille « Masquer les qualités non souhaitées », active par défaut, retirée par sa croix.
+- **Fenêtres** : un champ par ligne, aussi sur ordinateur. Réglages courts : libellé et explication à gauche, contrôle à droite (`.reglage`).
