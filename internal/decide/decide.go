@@ -203,8 +203,9 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 			return res
 		}
 	}
-	// un pack de plusieurs saisons contient tout quel que soit l'ordre des numéros : rien à vérifier avant de le prendre
-	ambigu := len(multi) == 0 && e.Ambiguous != nil && !absolu && e.Ambiguous(series.ID, info.SeasonNumber, info.EpisodeNumbers)
+	// un pack (saison entière ou plusieurs) contient tout quel que soit l'ordre des numéros : seules les releases qui
+	// nomment des épisodes précis sont à vérifier
+	ambigu := len(multi) == 0 && len(info.EpisodeNumbers) > 0 && e.Ambiguous != nil && !absolu && e.Ambiguous(series.ID, info.SeasonNumber, info.EpisodeNumbers)
 	if e.Alias != nil {
 		if season, nums, ok := e.Alias(series.ID, info.SeasonNumber, info.EpisodeNumbers); ok {
 			info.SeasonNumber, info.EpisodeNumbers = season, nums
