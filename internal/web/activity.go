@@ -360,13 +360,14 @@ func (s *Server) logHistory(kind string, media int, event, title, detail string)
 		time.Now().UTC().Format(time.RFC3339), kind, media, event, title, detail)
 }
 
-// dropTorrent retire le torrent de qBittorrent (sans supprimer les fichiers : l'import par hardlink les partage).
+// dropTorrent retire le torrent de qBittorrent avec ses fichiers de téléchargement : la bibliothèque a son propre lien
+// (hardlink ou copie), elle n'est pas touchée.
 func (s *Server) dropTorrent(ctx context.Context, hash string) {
 	if s.Auto == nil || hash == "" {
 		return
 	}
 	if svc := s.Auto(); svc != nil && svc.Q != nil {
-		if err := svc.Q.Delete(ctx, hash, false); err != nil {
+		if err := svc.Q.Delete(ctx, hash, true); err != nil {
 			s.Log.Warn("retrait du torrent", "err", err)
 		}
 	}
