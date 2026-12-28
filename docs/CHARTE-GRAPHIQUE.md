@@ -179,3 +179,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Recherche des manquants** : tout est cherché d’une traite, jusqu’à la réserve de disque ; notification « Espace disque manquant » (une par jour au plus).
 - **Réglages, mise à jour** : l’état (« À jour ») est aligné à droite, suivi du bouton « Vérifier » (bouton secondaire compact).
 - **Import, même nom** : un fichier en place de même nom n’est plus une quarantaine ; le meilleur reste, le reste du pack est importé.
+- **Packs et intégrales** : pris dès qu’un épisode manque ; à l’import, seuls les épisodes manquants ou mieux notés entrent, les autres fichiers ne bougent pas.

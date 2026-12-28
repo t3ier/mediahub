@@ -133,6 +133,18 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	if aimed > 0 && len(wanted) == 0 {
 		return s.dropSuperseded(id, kind, media, title, now)
 	}
+	// un pack (saison ou intégrale) ne remplace un fichier en place que s'il le surclasse ; les autres ne bougent pas
+	if len(nums) == 0 {
+		wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
+			src := known[[2]int{w.Season, w.Number}].fileSrc
+			var rel string
+			return src != 0 && s.DB.QueryRow(`SELECT relative_path FROM media_file WHERE media_id=? AND src_id=?`, mediaID, src).Scan(&rel) == nil &&
+				!s.replacesFile(mediaID, rel, kind, media, qid, score)
+		})
+		if aimed > 0 && len(wanted) == 0 {
+			return s.dropKept(id, kind, media, title, now)
+		}
+	}
 	// fichiers actuels des épisodes visés
 	existing := map[[2]int][]string{}
 	for _, w := range wanted {

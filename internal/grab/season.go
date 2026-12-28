@@ -180,21 +180,15 @@ func (s *Service) PlanSeries(cands []observe.Candidate, wanted map[int][]int) Se
 			}
 			continue
 		}
-		// une intégrale dont au moins la moitié des saisons manquent est prise, pour ces saisons-là seulement :
-		// l'import laisse les autres, les fichiers déjà en place ne bougent pas
-		var need []int
+		// une intégrale est prise dès qu'il manque quelque chose dans l'une de ses saisons : l'import ne garde d'elle
+		// que les épisodes manquants ou mieux notés que le fichier en place
+		need := false
 		for _, n := range c.Result.Seasons {
-			if _, w := wanted[n]; w {
-				need = append(need, n)
-			}
+			_, w := wanted[n]
+			need = need || w
 		}
-		if len(need) == 0 || 2*len(need) < len(c.Result.Seasons) {
+		if !need {
 			continue
-		}
-		if len(need) < len(c.Result.Seasons) {
-			res := *c.Result
-			res.Seasons = need
-			c.Result = &res
 		}
 		multis = append(multis, c)
 	}

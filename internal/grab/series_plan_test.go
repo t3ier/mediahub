@@ -60,16 +60,14 @@ func TestSeriesPlanThreeLevels(t *testing.T) {
 	if len(p.Multi) != 1 || p.Seasons[1].Pack != nil || p.Seasons[2].Pack != nil || len(p.Seasons[2].Episodes) != 0 {
 		t.Errorf("pack de plusieurs saisons seul attendu : %+v", p)
 	}
-	// un pack dont la plupart des saisons ne sont pas demandées est ignoré
-	p = e.svc.PlanSeries([]observe.Candidate{e.multiCand("/a.torrent", "S01-S05", []int{1, 2, 3, 4, 5}, 900), s2}, wanted)
+	// un pack sans rien de demandé est ignoré ; une intégrale dont une seule saison est demandée est prise
+	p = e.svc.PlanSeries([]observe.Candidate{e.multiCand("/a.torrent", "S03-S05", []int{3, 4, 5}, 900), s2}, wanted)
 	if len(p.Multi) != 0 || p.Seasons[2].Pack == nil {
-		t.Errorf("pack débordant sur des saisons non demandées : %+v", p)
+		t.Errorf("pack sans saison demandée : %+v", p)
 	}
-	// une intégrale surtout demandée est prise, pour les seules saisons demandées
-	all := e.multiCand("/a.torrent", "S01-S03", []int{1, 2, 3}, 900)
-	p = e.svc.PlanSeries([]observe.Candidate{all}, wanted)
-	if len(p.Multi) != 1 || len(p.Multi[0].Result.Seasons) != 2 || len(all.Result.Seasons) != 3 {
-		t.Errorf("intégrale limitée aux saisons demandées : %+v", p)
+	p = e.svc.PlanSeries([]observe.Candidate{e.multiCand("/a.torrent", "S01-S05", []int{1, 2, 3, 4, 5}, 900)}, map[int][]int{2: wanted[2]})
+	if len(p.Multi) != 1 {
+		t.Errorf("intégrale pour une seule saison : %+v", p)
 	}
 	// sans aucun pack : épisode par épisode
 	p = e.svc.PlanSeries([]observe.Candidate{s1e1, s1e2, s2e1}, wanted)

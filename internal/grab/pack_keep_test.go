@@ -1,0 +1,56 @@
+package grab
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"mediahub/internal/observe"
+	"mediahub/internal/qbit"
+	"mediahub/internal/torrent"
+)
+
+// Un pack moins bien noté qu'un épisode déjà en place : les épisodes manquants entrent, celui-là ne bouge pas.
+func TestPackKeepsBetterEpisode(t *testing.T) {
+	e, dir := seriesEnv(t)
+	old := filepath.Join(dir, "Season 01", "ancien S01E01.mkv")
+	os.MkdirAll(filepath.Dir(old), 0o755)
+	os.WriteFile(old, []byte("mieux note"), 0o644)
+	var mid int64
+	_ = e.st.DB.QueryRow(`SELECT id FROM media WHERE kind='series'`).Scan(&mid)
+	for _, q := range []string{
+		`INSERT INTO media_file(media_id,src_id,relative_path,size,quality,release_group,scene_name,custom_format_score,languages,media_info,added_at,raw)
+			VALUES(?,9001,'Season 01/ancien S01E01.mkv',10,'WEBDL-1080p','','',5000,'','','','{"quality":{"quality":{"id":3}}}')`,
+		`UPDATE episode SET file_src_id=9001 WHERE media_id=? AND season=1 AND number=1`,
+	} {
+		if _, err := e.st.DB.Exec(q, mid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pack := scored(e.seriesCand("/a.torrent", "Ma.Serie.S01.1080p.WEB-DL-PACK", 1, nil), 100)
+	if n, errs := e.svc.ProcessSeries(context.Background(), []observe.Candidate{pack}, map[int][]int{1: {2, 3}}, e.now); n != 1 || len(errs) != 0 {
+		t.Fatalf("%d %v", n, errs)
+	}
+	dl := filepath.Join(e.root, "downloads", "Ma.Serie.S01.1080p.WEB-DL-PACK")
+	os.MkdirAll(dl, 0o755)
+	for _, k := range []string{"S01E01", "S01E02", "S01E03"} {
+		os.WriteFile(filepath.Join(dl, "Ma.Serie."+k+".1080p.WEB-DL-PACK.mkv"), []byte(strings.Repeat("v", 5000)+k), 0o644)
+	}
+	hash, _ := torrent.InfoHash([]byte(torrentA))
+	e.q.list["mh-series"] = []qbit.Torrent{{Hash: hash, Category: "mh-series", ContentPath: dl, State: "stalledUP", Progress: 1}}
+	for i := 0; i < 2; i++ {
+		e.now = e.now.Add(time.Minute)
+		if err := e.svc.Track(context.Background(), e.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b, _ := os.ReadFile(old); string(b) != "mieux note" {
+		t.Error("l'épisode mieux noté a été remplacé")
+	}
+	if m, _ := filepath.Glob(filepath.Join(dir, "Season 01", "*-PACK.mkv")); len(m) != 2 {
+		t.Errorf("épisodes importés du pack : %v", m)
+	}
+}
