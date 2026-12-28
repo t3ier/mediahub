@@ -6,8 +6,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"mediahub/internal/naming"
@@ -68,6 +70,8 @@ type EpisodeResult struct {
 
 func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
 
+var seasonDash = regexp.MustCompile(`(?i)\bS(\d{1,2}) +- +(\d{1,4})(?:v\d)?\b`)
+
 // Identify dit à quels épisodes correspond un fichier, d'après son nom (ou la correspondance choisie à la main).
 func Identify(in EpisodeInput, name string) (season int, numbers []int, err error) {
 	if m := in.Manual[name]; len(m) > 0 {
@@ -80,6 +84,14 @@ func Identify(in EpisodeInput, name string) (season int, numbers []int, err erro
 		return m[0][0], numbers, nil
 	}
 	info := parser.ParseEpisode(name)
+	// « Titre S3 - 01 » : saison puis épisode, que la lecture générale prend pour un numéro absolu
+	if m := seasonDash.FindStringSubmatch(name); m != nil && info != nil && len(info.EpisodeNumbers) == 0 {
+		se, _ := strconv.Atoi(m[1])
+		n, _ := strconv.Atoi(m[2])
+		if _, ok := in.Known(se, n); ok {
+			return se, []int{n}, nil
+		}
+	}
 	if info != nil && in.Renumber != nil && !info.FullSeason {
 		if s, eps, ok := in.Renumber(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
 			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false

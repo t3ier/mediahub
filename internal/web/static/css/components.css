@@ -829,7 +829,8 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 .associations { list-style: none; margin: 0; /* exception : retire la marge par défaut de la liste */ padding: 0; display: flex; flex-direction: column; gap: var(--e3); }
 .associations li { display: grid; grid-template-columns: auto 1fr; gap: var(--e1) var(--e2); align-items: start; }
 .associations li > div { display: flex; flex-direction: column; min-width: 0; font-size: var(--texte-xs); }
-.associations input[type="text"] { grid-column: 2; max-width: var(--larg-nom-court); }
+.associations select { grid-column: 2; max-width: 100%; }
+.associations .badge { align-self: flex-start; }
 /* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
    média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {

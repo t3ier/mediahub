@@ -51,6 +51,15 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if s.ImportMode == ModeLive {
+		if name := s.withoutFrench(id, kind, media, contentPath); name != "" {
+			why := "aucune piste audio française : " + name
+			_, _ = s.DB.Exec(`UPDATE download SET state='quarantine', detail=? WHERE id=?`, why, id)
+			s.event(now, kind, media, "quarantine", title, why)
+			s.emit("manual_interaction", kind, media, title, fld("reason", "Raison", why))
+			return nil
+		}
+	}
 	if kind == "series" {
 		if s.waits(id) { // épisode qui surclasse un pack : importé après lui, au prochain passage
 			return nil

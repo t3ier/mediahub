@@ -312,7 +312,7 @@ func (s *Server) authed(next func(http.ResponseWriter, *http.Request, *store.Ses
 			}
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 			if err := r.ParseForm(); err != nil || !auth.Equal(r.PostFormValue("csrf"), sess.CSRF) {
 				http.Error(w, "jeton CSRF invalide", http.StatusForbidden)
 				return

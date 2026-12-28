@@ -30,7 +30,8 @@ type AudioFix struct {
 // audioFormats corrige les formats de langue d'après les pistes réelles. Une piste sans langue connue ne permet pas
 // d'affirmer qu'il n'y a pas de français. Les sous-titres ne comptent pas : ils peuvent être incrustés à l'image.
 // id renvoie l'identifiant d'un format (0 : absent) ; sansFR vaut vrai si le profil pénalise l'absence de français.
-func audioFormats(formats []int, info mediainfo.Info, frenchOriginal, sansFR bool, id func(string) int) []int {
+// vo : langue d'origine exigée pour parler de MULTi (« jpn » : un anime n'est MULTi qu'avec le français et le japonais).
+func audioFormats(formats []int, info mediainfo.Info, frenchOriginal, sansFR bool, id func(string) int, vo ...string) []int {
 	var french, other bool
 	for _, l := range strings.Split(info.AudioLanguages, "/") {
 		switch l {
@@ -61,6 +62,9 @@ func audioFormats(formats []int, info mediainfo.Info, frenchOriginal, sansFR boo
 		if sansFR {
 			add(fmtSansFR)
 		}
+	case other && len(vo) == 1 && vo[0] != "" && !info.AudioUntagged && !strings.Contains(info.AudioLanguages, vo[0]):
+		del(fmtSansFR, fmtMulti) // français et une autre langue que l'originale : le bonus MULTi ne s'applique pas
+		add(fmtVF)
 	case other:
 		del(fmtVF, fmtSansFR)
 		add(fmtMulti)
@@ -163,7 +167,11 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 		id := func(n string) int { return ids[app+"/"+n] }
 		sansFR := id(fmtSansFR) != 0 && p.Score([]int{id(fmtSansFR)}) != 0
 		french := f.original == "French"
-		next := audioFormats(cur, info, french, sansFR, id)
+		vo := ""
+		if f.original == "Japanese" {
+			vo = "jpn"
+		}
+		next := audioFormats(cur, info, french, sansFR, id, vo)
 		// un relevé ancien ne signalait pas les pistes sans langue, ou il n'y en a pas : relire le fichier avant d'agir
 		if s.Probe != nil && (info.AudioLanguages == "" || !checked && !slices.Equal(next, cur)) {
 			fresh, err := s.Probe(f.path+"/"+f.rel, f.scene)
@@ -171,7 +179,7 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 				continue
 			}
 			info = *fresh
-			next = audioFormats(cur, info, french, sansFR, id)
+			next = audioFormats(cur, info, french, sansFR, id, vo)
 			if !dryRun {
 				_, _ = s.DB.Exec(`UPDATE media_file SET media_info=? WHERE id=?`, infoJSON(fresh), f.id)
 			}

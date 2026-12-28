@@ -899,6 +899,34 @@
       .catch(function () {});
   }, 5000);
 
+  // --- « Résoudre » : tout cocher, et listes d'épisodes remplies à la première ouverture (un animé en compte des milliers)
+  function remplitEpisodes(sel) {
+    var modele = sel.form && sel.form.querySelector("template[data-episodes]");
+    if (!modele || sel.hasAttribute("data-rempli")) return;
+    sel.setAttribute("data-rempli", "");
+    var choisi = sel.value, groupes = {}, f = document.createDocumentFragment(), vu = false;
+    modele.content.querySelectorAll("option").forEach(function (o) {
+      var s = o.getAttribute("data-saison"), g = groupes[s];
+      if (!g) { g = groupes[s] = document.createElement("optgroup"); g.label = s; f.appendChild(g); }
+      var c = o.cloneNode(true); if (c.value === choisi) { c.selected = vu = true; } g.appendChild(c);
+    });
+    var tete = sel.options[0];
+    sel.textContent = "";
+    if (tete && !vu) sel.appendChild(tete); // aucun choix, ou fichier à plusieurs épisodes
+    sel.appendChild(f);
+    sel.value = choisi;
+  }
+  ["pointerdown", "focusin"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { var s = e.target.closest && e.target.closest("select[data-episode]"); if (s) remplitEpisodes(s); }, true);
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-tout-cocher]");
+    if (!b) return;
+    var cases = $$("input[type=checkbox][name^=importer_]", b.form), tout = !cases.every(function (c) { return c.checked; });
+    cases.forEach(function (c) { c.checked = tout; });
+    b.querySelector("span").textContent = tout ? "Tout décocher" : "Tout cocher";
+  });
+
   // --- tâches planifiées : la barre de progression avance sans recharger ------------------------------------------------
   setInterval(function () {
     var bloc = $("#taches-table");

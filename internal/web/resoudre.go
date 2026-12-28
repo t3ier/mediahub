@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"path/filepath"
@@ -24,12 +25,16 @@ type stuckFile struct {
 	Import              bool
 }
 
+// stuckEpisode : un épisode réel de la série, proposé dans les listes.
+type stuckEpisode struct{ Code, Season, Label string }
+
 type stuckData struct {
 	ID                             int
 	Target, Release, Reason, State string
 	CanSkip                        bool // série : des fichiers ne sont pas reconnus, les autres peuvent être importés
 	Files                          []stuckFile
 	More                           int
+	Episodes                       []stuckEpisode
 	Match                          bool // tableau des correspondances (série en quarantaine)
 	Pick                           bool // film en quarantaine : désigner la vidéo à importer
 }
@@ -88,6 +93,25 @@ func (s *Server) matchFiles(d *stuckData) {
 	d.Files, d.Match = videos, true
 }
 
+// seriesEpisodes : tous les épisodes connus de la série, dans l'ordre.
+func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
+	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(e.title,'') FROM episode e JOIN media m ON m.id=e.media_id
+		WHERE m.kind='series' AND m.src_id=? ORDER BY e.season=0, e.season, e.number`, media)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var se, n int
+		var title string
+		if rows.Scan(&se, &n, &title) == nil {
+			code := fmt.Sprintf("S%02dE%02d", se, n)
+			out = append(out, stuckEpisode{Code: code, Season: fmt.Sprintf("Saison %d", se), Label: strings.TrimSpace(code + " " + title)})
+		}
+	}
+	return out
+}
+
 // downloadFiles : les fichiers que qBittorrent a reçus pour ce torrent (rien s'il ne répond pas).
 func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckFile, more int) {
 	if s.Auto == nil || s.Auto() == nil || s.Auto().Q == nil {
@@ -103,7 +127,7 @@ func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckF
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		if len(files) >= 400 {
+		if len(files) >= 1500 {
 			more++
 			return nil
 		}
@@ -129,6 +153,9 @@ func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store
 	d.Files, d.More = s.downloadFiles(r.Context(), x.hash)
 	if x.state == "quarantine" && x.kind == "series" {
 		s.matchFiles(&d)
+		if d.Match {
+			d.Episodes = s.seriesEpisodes(x.media)
+		}
 	}
 	if x.state == "quarantine" && x.kind == "movie" {
 		var videos []stuckFile
@@ -171,6 +198,12 @@ func (s *Server) resolveRun(w http.ResponseWriter, r *http.Request, sess *store.
 			if grab.ParseCode(code) == nil {
 				backToQueue(w, r, "Numéro d'épisode illisible pour "+name+" (forme attendue : S01E02)")
 				return
+			}
+			for other, c := range codes {
+				if strings.EqualFold(c, code) {
+					backToQueue(w, r, "Deux fichiers cochés pour "+code+" : "+other+" et "+name)
+					return
+				}
 			}
 			codes[name] = code
 		}

@@ -195,3 +195,6 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
 - **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
 - **Recherche interactive** : au survol du score, une étiquette par format personnalisé (« Nom - +900 »).
+- **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
+- **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
+- **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
