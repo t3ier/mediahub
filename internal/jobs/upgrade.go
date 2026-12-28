@@ -253,4 +253,3 @@ func (r *Runner) upgradeSeason(ctx context.Context, cands []observe.Candidate, w
 	}
 	return n
 }
-

@@ -64,7 +64,7 @@ type activityData struct {
 	Level       string
 	LoadErr     string
 	MissingN    int
-	MissingDL   int // manquants qu'un téléchargement en cours va apporter
+	MissingDL   int    // manquants qu'un téléchargement en cours va apporter
 	Searching   string // « 12 / 160 (films et saisons) » pendant une recherche des manquants
 	QueueN      int
 	HistoryN    int

@@ -6,13 +6,13 @@
 package importer
 
 import (
-	"slices"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -35,7 +35,7 @@ var ErrNoVideo = errors.New("aucune vidéo dans le téléchargement")
 
 type MovieInput struct {
 	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
-	SameName func(old string) bool
+	SameName    func(old string) bool
 	ContentPath string   // fichier ou dossier téléchargé
 	MovieDir    string   // dossier du film dans la bibliothèque
 	OldFiles    []string // fichiers vidéo actuels du film (chemins absolus), remplacés par l'import
