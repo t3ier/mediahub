@@ -138,7 +138,7 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 	rows.Close()
 
 	// écart voulu avec Sonarr/Radarr : pas de baisse de score de formats lors d'une mise à niveau (plan §13 E3.1)
-	env := &decide.Env{Lib: &lib, Settings: decision.Settings{NoScoreDrop: true}, MinSeeders: map[string]int{}, MultiLang: map[string][]int{}}
+	env := &decide.Env{Lib: &lib, ProveFrench: true, Settings: decision.Settings{NoScoreDrop: true}, MinSeeders: map[string]int{}, MultiLang: map[string][]int{}}
 	if env.Sonarr, err = LoadApp(db, "sonarr"); err != nil {
 		return nil, err
 	}

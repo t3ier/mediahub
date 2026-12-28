@@ -823,8 +823,6 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 /* Avancement en direct d'un téléchargement (file d'attente d'Activité) */
 .avance { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
 .avance-tache { max-width: var(--larg-nom-court); }
-.compte-ligne { flex-wrap: wrap; }
-.compte-ligne .ligne-serree { display: flex; align-items: center; gap: var(--e3); }
 /* compte membre : les commandes réservées disparaissent (le serveur les refuse de toute façon) */
 body.lecture form[method="post"]:not([action="/ajouter"]):not([action$="/recherche/auto"]):not([action="/logout"]),
 body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-file, [data-lot], a[href$="/recherche"], a[href*="/recherche?"], a[href*="/importer"], a[href*="/fichiers"], a[href*="/resoudre"], a[href^="/dossiers"], a[href^="/sante"]) { display: none; }

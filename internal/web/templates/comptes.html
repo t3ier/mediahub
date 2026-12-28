@@ -1,18 +1,42 @@
 {{define "content"}}
+<div class="pile">
 <h1 class="sr-only">Comptes</h1>
+<div class="entete"><button type="button" data-ouvre="compte-ajout">{{icon "ajouter"}}Ajouter un compte</button></div>
+<div class="card table-wrap"><table class="stack">
+  <thead><tr><th>Compte</th><th>Rôle</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>
+  {{range .Data}}<tr>
+    <td class="nowrap"><strong>{{.Name}}</strong></td>
+    <td class="nowrap">{{if eq .Role "admin"}}<span class="badge info" title="Tous les droits">Administrateur</span>{{else}}<span class="badge" title="Ajout et recherche automatique, le reste en lecture seule">Membre</span>{{end}}</td>
+    <td class="col-actions"><div class="actions-ligne">
+      <button type="button" class="btn-icone btn-discret" data-ouvre="compte-{{.ID}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</button>
+      <form method="post" action="/reglages/comptes" class="inline" data-confirme="Supprimer le compte {{.Name}} ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="supprimer"><button type="submit" class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer {{.Name}}">{{icon "corbeille"}}</button></form>
+    </div></td>
+  </tr>{{end}}
+  </tbody></table></div>
 <p class="muted">Un administrateur a tous les droits. Un membre peut ajouter des films et des séries et lancer la recherche automatique ; tout le reste est en lecture seule.</p>
-<div class="card reglages">
-{{range .Data}}<div class="reglage compte-ligne"><span>{{.Name}}</span>
-  <form method="post" action="/reglages/comptes" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="role"><select class="select-s" name="role" data-auto-envoi autocomplete="off" aria-label="Rôle de {{.Name}}"><option value="admin"{{if eq .Role "admin"}} selected{{end}}>Administrateur</option><option value="membre"{{if eq .Role "membre"}} selected{{end}}>Membre</option></select></form>
-  <form method="post" action="/reglages/comptes" class="ligne-serree"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="password" name="password" minlength="8" required placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe de {{.Name}}" autocomplete="new-password"><button type="submit" name="action" value="motdepasse" class="btn-secondaire btn-s">Changer</button></form>
-  <form method="post" action="/reglages/comptes" class="inline" data-confirme="Supprimer le compte {{.Name}} ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="supprimer"><button type="submit" class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer le compte {{.Name}}">{{icon "corbeille"}}</button></form>
-</div>{{end}}
+{{range .Data}}
+<dialog id="compte-{{.ID}}" class="fenetre" aria-labelledby="compte-{{.ID}}-t">
+<form method="post" action="/reglages/comptes"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="modifier">
+<div class="fenetre-tete"><span class="puce info">{{icon "crayon"}}</span><div><h2 id="compte-{{.ID}}-t">{{.Name}}</h2><p class="muted">Modifier le compte</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps">
+  <div class="champ"><label>Rôle <select name="role" autocomplete="off"><option value="admin"{{if eq .Role "admin"}} selected{{end}}>Administrateur</option><option value="membre"{{if eq .Role "membre"}} selected{{end}}>Membre</option></select></label></div>
+  <div class="champ"><label>Nouveau mot de passe <input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="laisser vide pour le garder"></label><p class="aide">8 caractères au moins. Le changer ferme les autres sessions du compte.</p></div>
 </div>
-<h2 class="titre-section">Nouveau compte</h2>
-<form method="post" action="/reglages/comptes" class="card pile"><input type="hidden" name="csrf" value="{{.CSRF}}">
-  <div class="champ"><label>Nom d'utilisateur <input type="text" name="user" required maxlength="64" autocomplete="off"></label></div>
-  <div class="champ"><label>Mot de passe (8 caractères au moins) <input type="password" name="password" minlength="8" required autocomplete="new-password"></label></div>
-  <div class="champ"><label>Rôle <select name="role"><option value="membre">Membre</option><option value="admin">Administrateur</option></select></label></div>
-  <div class="choix"><button type="submit" name="action" value="ajouter">{{icon "valide"}}Créer le compte</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
+</dialog>
+{{end}}
+<dialog id="compte-ajout" class="fenetre" aria-labelledby="compte-ajout-t">
+<form method="post" action="/reglages/comptes"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="action" value="ajouter">
+<div class="fenetre-tete"><span class="puce accent">{{icon "ajouter"}}</span><div><h2 id="compte-ajout-t">Ajouter un compte</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+<div class="fenetre-corps">
+  <div class="champ"><label>Nom d'utilisateur <input type="text" name="user" required maxlength="64" autocomplete="off"></label></div>
+  <div class="champ"><label>Mot de passe <input type="password" name="password" minlength="8" required autocomplete="new-password"></label><p class="aide">8 caractères au moins.</p></div>
+  <div class="champ"><label>Rôle <select name="role" autocomplete="off"><option value="membre">Membre</option><option value="admin">Administrateur</option></select></label></div>
+</div>
+<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+</form>
+</dialog>
+</div>
 {{end}}

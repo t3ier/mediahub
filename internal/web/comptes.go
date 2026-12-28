@@ -52,14 +52,17 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, sess *store
 			err = s.Store.AddAccount(name, hash, role)
 		}
 		msg = "Compte créé"
-	case "role":
-		err = s.Store.SetRole(id, role)
-	case "motdepasse":
+	case "modifier":
+		// le mot de passe d'abord : s'il est refusé, rien n'est changé
 		var hash string
-		if hash, err = auth.HashPassword(pw); err == nil {
+		if pw != "" {
+			if hash, err = auth.HashPassword(pw); err != nil {
+				break
+			}
+		}
+		if err = s.Store.SetRole(id, role); err == nil && hash != "" {
 			err = s.Store.SetPassword(id, hash, sess.ID)
 		}
-		msg = "Mot de passe changé, les autres sessions du compte sont fermées"
 	case "supprimer":
 		if id == sess.UserID {
 			redirectMsg(w, r, back, "Impossible de supprimer votre propre compte")

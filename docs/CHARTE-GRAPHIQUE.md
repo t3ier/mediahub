@@ -199,3 +199,6 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
 - **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
 - **Comptes** : « Administrateur » (tous les droits) ou « Membre » (ajout et recherche automatique, le reste en lecture seule). Réglages › Comptes.
+- **MULTi à prouver** : sans mention du français, groupe français connu ou indexeur français, « MULTi » ne compte pas.
+- **Comptes** : tableau et fenêtres « Ajouter »/« Modifier », comme les indexeurs.
+- **Scores à jour** : modifier un profil ou un format recalcule les fichiers en place.

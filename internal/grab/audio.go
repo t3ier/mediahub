@@ -17,6 +17,8 @@ const (
 	fmtVFF    = "VFF (français de France)"
 	fmtVFQ    = "VFQ (français québécois)"
 	fmtSansFR = "Sans audio français"
+	fmtVOSTFR = "VOSTFR"
+	fmtNoSub  = "Ni français ni VOSTFR"
 )
 
 // AudioFix est la correction d'un fichier dont les pistes audio contredisent ce que son titre annonçait.
@@ -63,13 +65,13 @@ func audioFormats(formats []int, info mediainfo.Info, frenchOriginal, sansFR boo
 			add(fmtSansFR)
 		}
 	case other && len(vo) == 1 && vo[0] != "" && !info.AudioUntagged && !strings.Contains(info.AudioLanguages, vo[0]):
-		del(fmtSansFR, fmtMulti) // français et une autre langue que l'originale : le bonus MULTi ne s'applique pas
+		del(fmtSansFR, fmtNoSub, fmtMulti) // français et une autre langue que l'originale : le bonus MULTi ne s'applique pas
 		add(fmtVF)
 	case other:
-		del(fmtVF, fmtSansFR)
+		del(fmtVF, fmtSansFR, fmtNoSub)
 		add(fmtMulti)
 	default: // français seul
-		del(fmtSansFR)
+		del(fmtSansFR, fmtNoSub)
 		// pour une œuvre française, le français seul est sa version originale : MULTi n'y enlève rien
 		if !frenchOriginal && !info.AudioUntagged && slices.Contains(out, id(fmtMulti)) {
 			del(fmtMulti)
@@ -78,6 +80,18 @@ func audioFormats(formats []int, info mediainfo.Info, frenchOriginal, sansFR boo
 	}
 	sort.Ints(out)
 	return out
+}
+
+// vostfr : un anime qui perd MULTi faute de piste française mais porte des sous-titres français est un VOSTFR.
+func vostfr(next, cur []int, subs, vo string, id func(string) int) []int {
+	multi, v := id(fmtMulti), id(fmtVOSTFR)
+	if vo != "jpn" || v == 0 || !slices.Contains(cur, multi) || slices.Contains(next, multi) || slices.Contains(next, id(fmtVF)) || slices.Contains(next, v) ||
+		!strings.Contains(subs, "fre") && !strings.Contains(subs, "fra") {
+		return next
+	}
+	next = append(slices.DeleteFunc(next, func(f int) bool { return f == id(fmtNoSub) }), v)
+	sort.Ints(next)
+	return next
 }
 
 // CheckAudio relit les pistes audio des fichiers d'un média (0 : de tous) et corrige formats et score quand elles
@@ -171,7 +185,8 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 		if f.original == "Japanese" {
 			vo = "jpn"
 		}
-		next := audioFormats(cur, info, french, sansFR, id, vo)
+		subs, _ := stored["subtitles"].(string)
+		next := vostfr(audioFormats(cur, info, french, sansFR, id, vo), cur, subs, vo, id)
 		// un relevé ancien ne signalait pas les pistes sans langue, ou il n'y en a pas : relire le fichier avant d'agir
 		if s.Probe != nil && (info.AudioLanguages == "" || !checked && !slices.Equal(next, cur)) {
 			fresh, err := s.Probe(f.path+"/"+f.rel, f.scene)
@@ -179,7 +194,7 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 				continue
 			}
 			info = *fresh
-			next = audioFormats(cur, info, french, sansFR, id, vo)
+			next = vostfr(audioFormats(cur, info, french, sansFR, id, vo), cur, info.Subtitles, vo, id)
 			if !dryRun {
 				_, _ = s.DB.Exec(`UPDATE media_file SET media_info=? WHERE id=?`, infoJSON(fresh), f.id)
 			}

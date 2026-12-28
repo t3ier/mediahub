@@ -59,6 +59,8 @@ type Env struct {
 	Ambiguous func(seriesID, season int, numbers []int) bool
 	MovieFile func(movieID int) *FileRef
 	Settings  decision.Settings
+	// ProveFrench : « MULTi » ne compte que si le français est prouvé (écart voulu avec Sonarr/Radarr, voir french.go).
+	ProveFrench bool
 	// Réglages par indexeur (clés : nom de l'indexeur)
 	MinSeeders map[string]int
 	MultiLang  map[string][]int
@@ -276,6 +278,9 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 		res.Rejections = append(res.Rejections, decision.Rejection{Code: "NoProfile", Message: "Quality profile not found"})
 		return res
 	}
+	if e.ProveFrench {
+		res.Formats = a.proveFrench(it.Title, e.frenchIndexer(it.Indexer), res.Formats, prof)
+	}
 	res.Score = prof.Score(res.Formats)
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, q.Name))
@@ -316,6 +321,9 @@ func (e *Env) DecideMovie(it feed.Item) *Result {
 	if prof == nil {
 		res.Rejections = append(res.Rejections, decision.Rejection{Code: "NoProfile", Message: "Quality profile not found"})
 		return res
+	}
+	if e.ProveFrench {
+		res.Formats = a.proveFrench(it.Title, e.frenchIndexer(it.Indexer), res.Formats, prof)
 	}
 	res.Score = prof.Score(res.Formats)
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)

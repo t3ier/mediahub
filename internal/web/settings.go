@@ -39,6 +39,21 @@ func (s *Server) mutate(what string, fn func() error) error {
 	return nil
 }
 
+// rescore : les scores des fichiers suivent les réglages ; en arrière-plan, le contrôle audio peut lire des fichiers.
+func (s *Server) rescore() {
+	if s.Auto == nil || s.Auto() == nil {
+		return
+	}
+	a := s.Auto()
+	go func() {
+		if n, err := a.Rescore(); err != nil {
+			s.Log.Warn("recalcul des scores", "err", err)
+		} else {
+			s.Log.Info("scores recalculés", "fichiers", n)
+		}
+	}()
+}
+
 func (s *Server) settingsIndex(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	s.render(w, "reglages", http.StatusOK, view{Title: "Réglages", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"),
 		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState(),
@@ -235,6 +250,7 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 		redirectMsg(w, r, back, "Non enregistré : "+err.Error())
 		return
 	}
+	s.rescore()
 	redirectMsg(w, r, "/reglages/profils", "Profil enregistré. Une sauvegarde de la base a été faite juste avant.")
 }
 
@@ -364,6 +380,7 @@ func (s *Server) formatSave(w http.ResponseWriter, r *http.Request, sess *store.
 		redirectMsg(w, r, back, "Non enregistré : "+err.Error())
 		return
 	}
+	s.rescore()
 	redirectMsg(w, r, "/reglages/formats", "Format enregistré. Une sauvegarde de la base a été faite juste avant.")
 }
 
