@@ -198,3 +198,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
 - **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
+- **Comptes** : « Administrateur » (tous les droits) ou « Membre » (ajout et recherche automatique, le reste en lecture seule). Réglages › Comptes.

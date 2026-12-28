@@ -26,7 +26,7 @@ type stuckFile struct {
 }
 
 // stuckEpisode : un épisode réel de la série, proposé dans les listes.
-type stuckEpisode struct{ Code, Season, Label string }
+type stuckEpisode struct{ Code, Season, Current string }
 
 type stuckData struct {
 	ID                             int
@@ -95,7 +95,8 @@ func (s *Server) matchFiles(d *stuckData) {
 
 // seriesEpisodes : tous les épisodes connus de la série, dans l'ordre.
 func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
-	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(e.title,'') FROM episode e JOIN media m ON m.id=e.media_id
+	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(f.quality || ', score ' || f.custom_format_score, '') FROM episode e JOIN media m ON m.id=e.media_id
+		LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id
 		WHERE m.kind='series' AND m.src_id=? ORDER BY e.season=0, e.season, e.number`, media)
 	if err != nil {
 		return nil
@@ -103,10 +104,10 @@ func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
 	defer rows.Close()
 	for rows.Next() {
 		var se, n int
-		var title string
-		if rows.Scan(&se, &n, &title) == nil {
+		var current string
+		if rows.Scan(&se, &n, &current) == nil {
 			code := fmt.Sprintf("S%02dE%02d", se, n)
-			out = append(out, stuckEpisode{Code: code, Season: fmt.Sprintf("Saison %d", se), Label: strings.TrimSpace(code + " " + title)})
+			out = append(out, stuckEpisode{Code: code, Season: fmt.Sprintf("Saison %d", se), Current: current})
 		}
 	}
 	return out

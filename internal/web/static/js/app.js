@@ -923,8 +923,19 @@
     var b = e.target.closest && e.target.closest("[data-tout-cocher]");
     if (!b) return;
     var cases = $$("input[type=checkbox][name^=importer_]", b.form), tout = !cases.every(function (c) { return c.checked; });
-    cases.forEach(function (c) { c.checked = tout; });
+    cases.forEach(function (c) { // une ligne sans épisode ferait refuser tout l'envoi
+      c.checked = tout && !!c.closest("li").querySelector("select").value;
+    });
     b.querySelector("span").textContent = tout ? "Tout décocher" : "Tout cocher";
+  });
+
+  // un autre épisode choisi : la pastille et la note décrivent celui-là
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (!sel.matches || !sel.matches("select[data-episode]")) return;
+    var li = sel.closest("li"), o = sel.options[sel.selectedIndex], actuel = o && o.getAttribute("data-actuel");
+    li.querySelector("[data-deja]").hidden = !actuel;
+    li.querySelector("[data-note]").textContent = !sel.value ? "" : actuel ? "Fichier en place : " + actuel : "Épisode sans fichier : il sera ajouté";
   });
 
   // --- tâches planifiées : la barre de progression avance sans recharger ------------------------------------------------

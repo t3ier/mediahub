@@ -78,6 +78,7 @@ type Server struct {
 
 type view struct {
 	Title, Page, User, CSRF, Flash, LoginCSRF, Version, Q string
+	Lecture                                               bool // compte non administrateur
 	Fragment                                              bool // contenu seul, sans l'habillage : chargé dans une fenêtre (popup)
 	Crumbs                                                []crumb
 	Checks                                                []check
@@ -110,7 +111,7 @@ func New(d Deps) (*Server, error) {
 	if s.assets, err = newAssets(); err != nil {
 		return nil, err
 	}
-	for _, p := range []string{"login", "dashboard", "health", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "tailles", "nommage", "introuvable"} {
+	for _, p := range []string{"login", "dashboard", "health", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "tailles", "nommage", "introuvable", "comptes"} {
 		t, err := template.New("base.html").Funcs(s.funcs()).ParseFS(assets, "templates/base.html", "templates/"+p+".html")
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
@@ -207,6 +208,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /reglages/mise-a-jour", s.authed(s.majInstall))
 	mux.HandleFunc("POST /reglages/verifier-maj", s.authed(s.majCheck))
+	mux.HandleFunc("GET /reglages/comptes", s.authed(s.accounts))
+	mux.HandleFunc("POST /reglages/comptes", s.authed(s.accountSave))
 	mux.HandleFunc("GET /reglages/taches", s.authed(s.system("taches", "Tâches planifiées")))
 	mux.HandleFunc("GET /reglages/sauvegardes", s.authed(s.system("sauvegardes", "Sauvegardes")))
 	mux.HandleFunc("GET /reglages/journal", func(w http.ResponseWriter, r *http.Request) { // l'ancienne page du journal n'existe plus
@@ -297,19 +300,25 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 // authed protège un handler : session valide requise, et jeton CSRF vérifié pour toute méthode non sûre.
 func (s *Server) authed(next func(http.ResponseWriter, *http.Request, *store.Session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// la session d'abord : un compte limité le reste, même depuis un réseau dispensé de connexion
 		var sess *store.Session
-		if s.bypass(r) {
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			sess, _ = s.Store.SessionByID(c.Value)
+		}
+		if sess == nil {
+			if !s.bypass(r) {
+				http.Redirect(w, r, "/login", http.StatusSeeOther)
+				return
+			}
 			sess = &store.Session{UserName: "réseau local", CSRF: s.localCSRF}
-		} else {
-			c, err := r.Cookie(sessionCookie)
-			if err != nil {
-				http.Redirect(w, r, "/login", http.StatusSeeOther)
+		}
+		if sess.Role != "" && sess.Role != store.RoleAdmin {
+			pattern := r.Pattern
+			if !memberRoutes[pattern] {
+				http.Error(w, "Réservé aux administrateurs", http.StatusForbidden)
 				return
 			}
-			if sess, err = s.Store.SessionByID(c.Value); err != nil {
-				http.Redirect(w, r, "/login", http.StatusSeeOther)
-				return
-			}
+			w = readOnly{w}
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
@@ -324,6 +333,7 @@ func (s *Server) authed(next func(http.ResponseWriter, *http.Request, *store.Ses
 
 func (s *Server) render(w http.ResponseWriter, page string, code int, v view) {
 	v.Page = page
+	_, v.Lecture = w.(readOnly)
 	v.Version = s.Version
 	if v.Crumbs == nil {
 		v.Crumbs = defaultCrumbs(page, v.Title)

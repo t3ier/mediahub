@@ -8,16 +8,18 @@ import (
 	"mediahub/internal/decision"
 )
 
-// withoutFrench : première vidéo du téléchargement dont toutes les pistes audio sont identifiées et aucune n'est
-// française, quand le profil du média exige le français (il pénalise « Sans audio français »). Vide : rien à redire.
-// Un choix fait dans « Résoudre » passe outre. Le contrôle a lieu avant que l'ancien fichier soit touché.
+// withoutFrench : parmi les vidéos qui vont être importées, la première dont toutes les pistes audio sont identifiées
+// et aucune n'est française, quand le profil du média exige le français. Les bonus ne comptent pas. Un choix fait
+// dans « Résoudre » passe outre. Le contrôle a lieu avant que l'ancien fichier soit touché.
 func (s *Service) withoutFrench(id int, kind string, media int, content string) string {
 	if s.Probe == nil || s.choices(id) != nil || !s.requiresFrench(kind, media) {
 		return ""
 	}
-	var found string
+	var paths, names []string
+	var biggest string
+	var size int64
 	_ = filepath.WalkDir(content, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || found != "" || strings.Contains(strings.ToLower(d.Name()), "sample") {
+		if err != nil || d.IsDir() || strings.Contains(strings.ToLower(d.Name()), "sample") {
 			return nil
 		}
 		switch strings.ToLower(filepath.Ext(p)) {
@@ -25,20 +27,47 @@ func (s *Service) withoutFrench(id int, kind string, media int, content string) 
 		default:
 			return nil
 		}
-		info, err := s.Probe(p, d.Name())
-		if err != nil || info == nil || info.AudioLanguages == "" || info.AudioUntagged {
-			return nil
+		paths, names = append(paths, p), append(names, d.Name())
+		if i, err := d.Info(); err == nil && i.Size() > size {
+			biggest, size = p, i.Size()
 		}
-		for _, l := range strings.Split(info.AudioLanguages, "/") {
-			switch l {
-			case "fre", "fra", "und", "mis", "mul", "zxx", "":
-				return nil
-			}
-		}
-		found = d.Name()
 		return nil
 	})
-	return found
+	if kind == "series" {
+		matches, err := s.Preview(id, names)
+		if err != nil {
+			return ""
+		}
+		kept := paths[:0]
+		for i, m := range matches {
+			if m.Import {
+				kept = append(kept, paths[i])
+			}
+		}
+		paths = kept
+	} else if biggest != "" {
+		paths = []string{biggest}
+	}
+	for _, p := range paths {
+		if info, err := s.Probe(p, filepath.Base(p)); err == nil && info != nil && noFrench(info.AudioLanguages, info.AudioUntagged) {
+			return filepath.Base(p)
+		}
+	}
+	return ""
+}
+
+// noFrench : toutes les pistes ont une langue connue et aucune n'est le français.
+func noFrench(languages string, untagged bool) bool {
+	if languages == "" || untagged {
+		return false
+	}
+	for _, l := range strings.Split(languages, "/") {
+		switch l {
+		case "fre", "fra", "und", "mis", "mul", "zxx", "":
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) requiresFrench(kind string, media int) bool {

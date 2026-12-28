@@ -70,7 +70,7 @@ type EpisodeResult struct {
 
 func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
 
-var seasonDash = regexp.MustCompile(`(?i)\bS(\d{1,2}) +- +(\d{1,4})(?:v\d)?\b`)
+var seasonDash = regexp.MustCompile(`(?i)\bS(\d{1,2}) +- +(\d{1,4})(?:v\d)?\b([-~]E?\d+)?`)
 
 // Identify dit à quels épisodes correspond un fichier, d'après son nom (ou la correspondance choisie à la main).
 func Identify(in EpisodeInput, name string) (season int, numbers []int, err error) {
@@ -85,11 +85,12 @@ func Identify(in EpisodeInput, name string) (season int, numbers []int, err erro
 	}
 	info := parser.ParseEpisode(name)
 	// « Titre S3 - 01 » : saison puis épisode, que la lecture générale prend pour un numéro absolu
-	if m := seasonDash.FindStringSubmatch(name); m != nil && info != nil && len(info.EpisodeNumbers) == 0 {
+	// Animes seulement, et pas pour une plage (« S1 - 01-02 ») ; la suite (dont la renumérotation) s'applique.
+	if m := seasonDash.FindStringSubmatch(name); m != nil && m[3] == "" && in.Series.Anime && info != nil && len(info.EpisodeNumbers) == 0 {
 		se, _ := strconv.Atoi(m[1])
 		n, _ := strconv.Atoi(m[2])
 		if _, ok := in.Known(se, n); ok {
-			return se, []int{n}, nil
+			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = se, []int{n}, nil, false
 		}
 	}
 	if info != nil && in.Renumber != nil && !info.FullSeason {

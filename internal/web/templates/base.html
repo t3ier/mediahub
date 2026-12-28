@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="{{static "css/app.css"}}">
 <script src="{{static "js/app.js"}}" defer></script>
 </head>
-<body>
+<body{{if .Lecture}} class="lecture"{{end}}>
 <div id="barre-chargement" aria-hidden="true"></div>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 {{if .User}}

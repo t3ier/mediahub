@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1 class="sr-only">Comptes</h1>
+<p class="muted">Un administrateur a tous les droits. Un membre peut ajouter des films et des séries et lancer la recherche automatique ; tout le reste est en lecture seule.</p>
+<div class="card reglages">
+{{range .Data}}<div class="reglage compte-ligne"><span>{{.Name}}</span>
+  <form method="post" action="/reglages/comptes" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="role"><select class="select-s" name="role" data-auto-envoi autocomplete="off" aria-label="Rôle de {{.Name}}"><option value="admin"{{if eq .Role "admin"}} selected{{end}}>Administrateur</option><option value="membre"{{if eq .Role "membre"}} selected{{end}}>Membre</option></select></form>
+  <form method="post" action="/reglages/comptes" class="ligne-serree"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="password" name="password" minlength="8" required placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe de {{.Name}}" autocomplete="new-password"><button type="submit" name="action" value="motdepasse" class="btn-secondaire btn-s">Changer</button></form>
+  <form method="post" action="/reglages/comptes" class="inline" data-confirme="Supprimer le compte {{.Name}} ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="supprimer"><button type="submit" class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer le compte {{.Name}}">{{icon "corbeille"}}</button></form>
+</div>{{end}}
+</div>
+<h2 class="titre-section">Nouveau compte</h2>
+<form method="post" action="/reglages/comptes" class="card pile"><input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="champ"><label>Nom d'utilisateur <input type="text" name="user" required maxlength="64" autocomplete="off"></label></div>
+  <div class="champ"><label>Mot de passe (8 caractères au moins) <input type="password" name="password" minlength="8" required autocomplete="new-password"></label></div>
+  <div class="champ"><label>Rôle <select name="role"><option value="membre">Membre</option><option value="admin">Administrateur</option></select></label></div>
+  <div class="choix"><button type="submit" name="action" value="ajouter">{{icon "valide"}}Créer le compte</button></div>
+</form>
+{{end}}

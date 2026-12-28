@@ -36,8 +36,15 @@ type Session struct {
 	UserID    int64
 	UserName  string
 	CSRF      string
+	Role      string // vide ou « admin » : tous les droits (accès local sans connexion compris)
 	ExpiresAt time.Time
 }
+
+// Rôles des comptes.
+const (
+	RoleAdmin  = "admin"
+	RoleMember = "membre"
+)
 
 type JobRun struct {
 	Name   string
@@ -164,9 +171,9 @@ func (s *Store) CreateSession(id, csrf string, userID int64, ttl time.Duration) 
 func (s *Store) SessionByID(id string) (*Session, error) {
 	se := &Session{}
 	var exp string
-	err := s.DB.QueryRow(`SELECT s.id, s.user_id, u.name, s.csrf, s.expires_at
+	err := s.DB.QueryRow(`SELECT s.id, s.user_id, u.name, u.role, s.csrf, s.expires_at
 		FROM session s JOIN user u ON u.id = s.user_id WHERE s.id = ?`, id).
-		Scan(&se.ID, &se.UserID, &se.UserName, &se.CSRF, &exp)
+		Scan(&se.ID, &se.UserID, &se.UserName, &se.Role, &se.CSRF, &exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
