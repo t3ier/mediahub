@@ -187,3 +187,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Retirer un téléchargement** : le torrent et ses fichiers de téléchargement sont supprimés ; la bibliothèque (hardlink ou copie) reste.
 - **Pistes audio vérifiées après chaque import** : sans français, les formats VF et MULTi sautent et le score est recalculé ; les sous-titres ne comptent pas. Sous le plancher de définition, une meilleure définition est prise sauf perte de plus de la moitié des points.
 - **Imports** : le suivi et les imports ont leur propre boucle ; une recherche de plusieurs heures ne les retarde jamais.
+- **Titre d’onglet** : « mediahub - Page ».
+- **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.

@@ -892,6 +892,23 @@
       .catch(function () {});
   }, 5000);
 
+  // --- pastilles d'Activité (onglets et filtres) : à jour sans recharger, quel que soit l'onglet ------------------------
+  setInterval(function () {
+    var bloc = $("#activite");
+    if (!bloc || document.hidden || bloc.getAttribute("aria-busy") === "true" || $("dialog[open]")) return;
+    fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok && !r.redirected ? r.text() : ""; })
+      .then(function (h) {
+        var doc = new DOMParser().parseFromString(h, "text/html");
+        [".tabs a", ".menu-tri-liste[aria-label='Filtrer la file'] a"].forEach(function (sel) {
+          var avant = $$("#activite " + sel), apres = $$("#activite " + sel, doc);
+          if (avant.length !== apres.length) return;
+          avant.forEach(function (a, i) { if (a.innerHTML !== apres[i].innerHTML && a !== document.activeElement) a.innerHTML = apres[i].innerHTML; });
+        });
+      })
+      .catch(function () {});
+  }, 5000);
+
   // --- file d'attente d'Activité : avancement des téléchargements, actualisé toutes les 5 secondes -----------------------
   // Seul le tableau est remplacé (les graphiques ne bougent pas). On saute un tour si l'onglet est caché, si une fenêtre est
   // ouverte, si le focus est dans le tableau (une confirmation en cours) ou si l'on change d'onglet.

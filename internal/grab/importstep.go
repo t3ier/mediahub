@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"mediahub/internal/importer"
@@ -19,7 +20,18 @@ import (
 // Import : modes ModeOff (n'importe rien), ModeDryRun (journalise le plan sans toucher aux fichiers) et ModeLive.
 // Réglage distinct de Mode : on peut télécharger pour de vrai sans encore écrire dans la bibliothèque.
 
+// enCours : les imports en train de se faire, pour que l'écran Activité le dise.
+var enCours sync.Map
+
+// Importing dit si le téléchargement est en cours d'import.
+func Importing(id int) bool {
+	_, ok := enCours.Load(id)
+	return ok
+}
+
 func (s *Service) importOne(id int, contentPath string, now time.Time) error {
+	enCours.Store(id, true)
+	defer enCours.Delete(id)
 	if s.ImportMode == "" || s.ImportMode == ModeOff {
 		return nil
 	}

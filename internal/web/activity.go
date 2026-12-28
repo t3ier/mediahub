@@ -185,6 +185,9 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 				x.Scope = strings.Join(codes, " ")
 			}
 			x.Actionable = x.State != "dry_run"
+			if grab.Importing(int(x.ID)) {
+				x.StateLabel, x.Class, x.Icon = "import en cours", "info", "telechargement"
+			}
 			srcs = append(srcs, msrc)
 			d.Queue = append(d.Queue, x)
 		}

@@ -212,9 +212,6 @@ func TestCharteFocusEtLisibilite(t *testing.T) {
 func TestCharteTexteSansSeparateurDecoratif(t *testing.T) {
 	for _, p := range files(t, "templates", ".html") {
 		s := read(t, p)
-		if path.Base(p) == "base.html" { // le titre de page « Page · mediahub » est un séparateur d'onglet
-			s = strings.ReplaceAll(s, "{{.Title}} · mediahub", "")
-		}
 		for _, bad := range []string{" · ", "→", "←"} {
 			if strings.Contains(s, bad) {
 				t.Errorf("%s : %q interdit (une information par ligne ou par cellule : liste de définitions, virgule ou colonne)", p, bad)
