@@ -31,18 +31,8 @@ func (s *Service) rank(c observe.Candidate) int {
 // beats : a remplace avantageusement b. Jamais de baisse de score ni de qualité ; au moins l'un des deux progresse.
 func (s *Service) beats(a, b observe.Candidate) bool {
 	ra, rb := s.rank(a), s.rank(b)
-	if gap := s.gap(a); gap > 0 {
-		d := a.Result.Score - b.Result.Score
-		if s.rank(b) >= 720 && s.rank(a) < 720 {
-			return false // jamais de SD à la place de 720p ou plus
-		}
-		if d >= gap || d <= -gap {
-			return d > 0
-		}
-		if q := s.quality(a, b); q != 0 {
-			return q > 0
-		}
-		return d > 0
+	if use, yes := s.prefer(a, b); use {
+		return yes
 	}
 	if ra < rb || a.Result.Score < b.Result.Score {
 		return false
@@ -50,12 +40,17 @@ func (s *Service) beats(a, b observe.Candidate) bool {
 	return a.Result.Score > b.Result.Score || ra > rb
 }
 
-// gap : l'écart de score du profil à partir duquel le score l'emporte sur la qualité (0 : règle désactivée).
-func (s *Service) gap(c observe.Candidate) int {
-	if s.ScoreGap == nil {
-		return 0
+// prefer : sous la règle « score d'abord » du profil (use), dit si a remplace b.
+func (s *Service) prefer(a, b observe.Candidate) (use, yes bool) {
+	if s.Prefer == nil {
+		return false, false
 	}
-	return s.ScoreGap(c)
+	return s.Prefer(a, b)
+}
+
+func (s *Service) scoreFirst(a, b observe.Candidate) bool {
+	use, _ := s.prefer(a, b)
+	return use
 }
 
 // quality compare la définition puis la source de deux candidats.
@@ -72,7 +67,7 @@ func (s *Service) improves(a, b observe.Candidate) bool {
 	if !s.beats(a, b) {
 		return false
 	}
-	return s.MinGain == nil || s.rank(a) > s.rank(b) || s.gap(a) > 0 && s.quality(a, b) > 0 || a.Result.Score-b.Result.Score >= s.MinGain(a)
+	return s.MinGain == nil || s.rank(a) > s.rank(b) || s.scoreFirst(a, b) && s.quality(a, b) > 0 || a.Result.Score-b.Result.Score >= s.MinGain(a)
 }
 
 // PackEnough : un pack de la saison est téléchargeable (ou déjà couvert par un téléchargement en cours) et aucun épisode trouvé ne le surclasse.

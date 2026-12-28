@@ -22,10 +22,11 @@ type Profile struct {
 	MinFormatScore        int
 	MinUpgradeFormatScore int
 	UpgradeAllowed        bool
-	// ScoreGap : écart de score à partir duquel le score l'emporte sur la qualité ; en dessous, la qualité décide
-	// (0 : la qualité d'abord, comme QualityMode le décrit). PackShare : part en % des fichiers en place qu'un pack doit
-	// améliorer pour être pris quand rien ne manque (0 : 50).
-	ScoreGap, PackShare int
+	// DownGap : gain de score exigé pour passer à une qualité inférieure (0 : règle désactivée, la qualité passe d'abord
+	// comme le décrit QualityMode). UpGap : variation de score minimale pour monter de qualité (négative : une baisse est
+	// tolérée). Floor : définition sous laquelle on ne descend jamais (0 : aucune). PackShare : part en % des fichiers en
+	// place qu'un pack doit améliorer pour être pris quand rien ne manque (0 : 50).
+	DownGap, UpGap, Floor, PackShare int
 	QualityMode           string // ModeExact (défaut), ModeDefinition ou ModeScore : ce qui passe avant le score
 	resolutions           map[int]int
 	items                 []profileItem
@@ -54,7 +55,9 @@ func ParseProfile(raw []byte) (*Profile, error) {
 		UpgradeAllowed        bool      `json:"upgradeAllowed"`
 		Items                 []rawItem `json:"items"`
 		QualityMode           string    `json:"mhQualityMode"`
-		ScoreGap              int       `json:"mhScoreGap"`
+		DownGap               int       `json:"mhDownGap"`
+		UpGap                 int       `json:"mhUpGap"`
+		Floor                 int       `json:"mhFloor"`
 		PackShare             int       `json:"mhPackShare"`
 		FormatItems           []struct {
 			Format int `json:"format"`
@@ -69,7 +72,7 @@ func ParseProfile(raw []byte) (*Profile, error) {
 	}
 	p := &Profile{ID: in.ID, Name: in.Name, Cutoff: in.Cutoff, CutoffFormatScore: in.CutoffFormatScore,
 		MinFormatScore: in.MinFormatScore, MinUpgradeFormatScore: in.MinUpgradeFormatScore,
-		UpgradeAllowed: in.UpgradeAllowed, scores: map[int]int{}, QualityMode: in.QualityMode, ScoreGap: in.ScoreGap, PackShare: in.PackShare, resolutions: map[int]int{}}
+		UpgradeAllowed: in.UpgradeAllowed, scores: map[int]int{}, QualityMode: in.QualityMode, DownGap: in.DownGap, UpGap: in.UpGap, Floor: in.Floor, PackShare: in.PackShare, resolutions: map[int]int{}}
 	note := func(id, res int, source string) {
 		if res == 0 && source == "dvd" {
 			res = 480

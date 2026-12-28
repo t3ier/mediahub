@@ -40,7 +40,7 @@ func num(v any) float64 {
 
 type ProfileUpdate struct {
 	QualityMode                       string // "", "definition" ou "score"
-	ScoreGap, PackShare               int
+	DownGap, UpGap, Floor, PackShare  int
 	Name                              string
 	UpgradeAllowed                    bool
 	Cutoff                            int
@@ -177,10 +177,13 @@ func SaveProfile(db *sql.DB, app string, id int, u ProfileUpdate) error {
 	default:
 		delete(o, "mhQualityMode")
 	}
-	if u.ScoreGap < 0 || u.PackShare < 0 || u.PackShare > 100 {
-		return errors.New("l'écart de score doit être positif et la part d'un pack comprise entre 0 et 100")
+	if u.DownGap > 0 && u.UpGap <= -u.DownGap {
+		return errors.New("la baisse tolérée pour monter de qualité doit rester plus petite que le gain exigé pour descendre, sinon deux releases se remplaceraient sans fin")
 	}
-	o["mhScoreGap"], o["mhPackShare"] = u.ScoreGap, u.PackShare
+	if u.DownGap < 0 || u.PackShare < 0 || u.PackShare > 100 {
+		return errors.New("l'écart pour descendre doit être positif et la part d'un pack comprise entre 0 et 100")
+	}
+	o["mhDownGap"], o["mhUpGap"], o["mhFloor"], o["mhPackShare"] = u.DownGap, u.UpGap, u.Floor, u.PackShare
 	o["cutoffFormatScore"], o["minFormatScore"], o["minUpgradeFormatScore"] = u.CutoffScore, u.MinScore, u.MinUpgrade
 	items, _ := o["items"].([]any)
 	any1 := false

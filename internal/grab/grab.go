@@ -59,8 +59,10 @@ type Service struct {
 	// Source départage deux releases de même rang et de même score ; MinGain est l'écart de score exigé par le profil.
 	Source  func(c observe.Candidate) int
 	MinGain func(c observe.Candidate) int
-	// ScoreGap et PackShare : réglages « score d'abord » et « part d'un pack » du profil.
-	ScoreGap, PackShare func(c observe.Candidate) int
+	// Prefer : règle « score d'abord » du profil (use : elle s'applique ; yes : a remplace b) ; PackShare : part d'un pack
+	// à améliorer.
+	Prefer    func(a, b observe.Candidate) (use, yes bool)
+	PackShare func(c observe.Candidate) int
 	// SavePath est le dossier de téléchargement transmis à qBittorrent (vide : défaut de la catégorie).
 	SavePath string
 	// ImportMode : off, dry_run ou live (voir importstep.go).
@@ -324,12 +326,12 @@ func (s *Service) prio(c observe.Candidate) int {
 // better : meilleure qualité du profil d'abord, puis meilleur score de formats ; à score égal l'indexeur prioritaire, puis
 // le plus de seeders.
 func (s *Service) better(a, b observe.Candidate) bool {
-	if gap := s.gap(a); gap > 0 {
-		if d := a.Result.Score - b.Result.Score; d >= gap || d <= -gap {
-			return d > 0
+	if use, yes := s.prefer(a, b); use {
+		if yes {
+			return true
 		}
-		if q := s.quality(a, b); q != 0 {
-			return q > 0
+		if _, no := s.prefer(b, a); no {
+			return false
 		}
 	}
 	if s.QualityIndex != nil {

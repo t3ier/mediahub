@@ -107,47 +107,53 @@ func (p *Profile) compareFull(a, b int) int {
 	return max(-1, min(1, p.Index(a)-p.Index(b)))
 }
 
-// gapUpgrade : la règle « score d'abord ». Un grand écart de score décide seul, même pour une qualité inférieure ; un
-// petit écart laisse décider la qualité.
+// ScoreFirst : le profil utilise la règle « score d'abord » avec ses deux seuils.
+func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 && p.QualityMode != ModeScore }
+
+// Replaces dit si la qualité et le score « next » l'emportent sur « cur » selon les deux seuils : descendre de qualité
+// demande un gain d'au moins DownGap (et jamais sous Floor), monter demande une variation d'au moins UpGap, et à qualité
+// égale le meilleur score gagne.
+func (p *Profile) Replaces(curID, curScore, nextID, nextScore int) bool {
+	d := nextScore - curScore
+	switch q := p.compareFull(nextID, curID); {
+	case q < 0:
+		return d >= p.DownGap && !(p.resolutions[curID] >= p.Floor && p.resolutions[nextID] < p.Floor)
+	case q > 0:
+		return d >= p.UpGap
+	}
+	return d > 0
+}
+
+// gapUpgrade : Replaces, avec les plafonds du profil et l'écart minimal pour un simple gain de score.
 func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next QualityModel, nextScore int) RejectReason {
 	if !p.UpgradeAllowed {
 		return RejectUpgradesNotAllowed
 	}
-	d := nextScore - curScore
-	// garde-fou : aucun score ne fait descendre d'un fichier en 720p ou plus à une définition SD
-	if r, ok := p.resolutions[next.ID]; ok && r < 720 && p.resolutions[cur.ID] >= 720 {
-		return RejectBetterQuality
-	}
-	switch {
-	case d <= -p.ScoreGap:
-		return RejectScoreDrop
-	case d >= p.ScoreGap:
-		if curScore >= p.CutoffFormatScore {
-			return RejectCustomFormatCutoff
-		}
-		return RejectNone
-	}
-	switch q := p.compareFull(next.ID, cur.ID); {
-	case q < 0:
-		return RejectBetterQuality
-	case q > 0:
-		if p.compareFull(cur.ID, p.Cutoff) >= 0 {
-			return RejectQualityCutoff
-		}
-		return RejectNone
-	}
-	if rev := next.Revision.compare(cur.Revision); s.PreferPropers && rev != 0 && cur.ID == next.ID {
+	q, d := p.compareFull(next.ID, cur.ID), nextScore-curScore
+	if rev := next.Revision.compare(cur.Revision); q == 0 && s.PreferPropers && rev != 0 && cur.ID == next.ID && d >= 0 {
 		if rev > 0 {
 			return RejectNone
 		}
 		return RejectBetterRevision
 	}
-	switch {
-	case d <= 0:
+	if !p.Replaces(cur.ID, curScore, next.ID, nextScore) {
+		switch {
+		case q < 0:
+			return RejectBetterQuality
+		case q > 0:
+			return RejectScoreDrop
+		}
 		return RejectCustomFormatScore
+	}
+	if q > 0 && p.compareFull(cur.ID, p.Cutoff) < 0 { // qualité voulue pas encore atteinte
+		return RejectNone
+	}
+	switch {
 	case curScore >= p.CutoffFormatScore:
 		return RejectCustomFormatCutoff
-	case d < p.MinUpgradeFormatScore:
+	case d <= 0:
+		return RejectQualityCutoff
+	case q >= 0 && d < p.MinUpgradeFormatScore:
 		return RejectMinCustomFormatScore
 	}
 	return RejectNone
@@ -155,7 +161,7 @@ func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next Qu
 
 // IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ».
 func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, next QualityModel, nextFormats []int) RejectReason {
-	if p.ScoreGap > 0 && p.QualityMode != ModeScore {
+	if p.ScoreFirst() {
 		return p.gapUpgrade(s, cur, p.Score(curFormats), next, p.Score(nextFormats))
 	}
 	qualityCompare := p.compareQuality(next.ID, cur.ID)

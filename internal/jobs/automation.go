@@ -84,13 +84,16 @@ func (r *Runner) service() *grab.Service {
 		}
 		return 0
 	}
-	svc.ScoreGap = func(c observe.Candidate) int {
-		return setting(c, func(p *decision.Profile) int {
-			if p.QualityMode == decision.ModeScore {
-				return 0
-			}
-			return p.ScoreGap
-		})
+	svc.Prefer = func(a, b observe.Candidate) (bool, bool) {
+		e := rules()
+		if e == nil {
+			return false, false
+		}
+		p := profileOf(e, a.Result)
+		if p == nil || !p.ScoreFirst() {
+			return false, false
+		}
+		return true, p.Replaces(b.Result.QualityID, b.Result.Score, a.Result.QualityID, a.Result.Score)
 	}
 	svc.PackShare = func(c observe.Candidate) int {
 		return setting(c, func(p *decision.Profile) int { return p.PackShare })

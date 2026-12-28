@@ -25,7 +25,15 @@
   <div class="champ"><label>Score minimum <input type="number" name="score_min" value="{{.MinScore}}" autocomplete="off"></label><p class="aide">Une release dont le score total est en dessous est refusée.</p></div>
   <div class="champ"><label>Score à atteindre <input type="number" name="score_seuil" value="{{.CutoffScore}}" autocomplete="off"></label><p class="aide">Au-delà de ce score, mediahub arrête de chercher mieux.</p></div>
   <div class="champ"><label>Écart minimal pour remplacer <input type="number" name="score_diff" value="{{.MinUpgrade}}" autocomplete="off"></label><p class="aide">Points d'avance qu'une release doit avoir pour remplacer le fichier en place. Négatif : une baisse est tolérée.</p></div>
-  <div class="champ"><label>Écart de score qui l'emporte sur la qualité <input type="number" name="ecart_qualite" value="{{.ScoreGap}}" min="0" autocomplete="off"></label><p class="aide">À partir de cet écart, la release la mieux notée gagne même si sa qualité est inférieure (WEB à la place d'un Bluray). En dessous, la qualité est privilégiée. Jamais en dessous du 720p si le fichier en place est en HD. 0 : la qualité passe toujours d'abord.</p></div>
+  <div class="champ"><label>Gain de score pour descendre de qualité <input type="number" name="ecart_descente" value="{{.DownGap}}" min="0" autocomplete="off"></label><p class="aide">Points d'avance exigés pour qu'une qualité inférieure (WEB à la place d'un Bluray, 720p à la place du 1080p) remplace le fichier. 0 : désactivé, la qualité passe toujours d'abord.</p></div>
+  <div class="champ"><label>Variation de score pour monter de qualité <input type="number" name="ecart_montee" value="{{.UpGap}}" autocomplete="off"></label><p class="aide">Minimum accepté quand la qualité monte. -400 : une meilleure qualité est prise même avec 400 points de moins. 0 : il faut au moins le même score. 200 : il faut 200 points de plus.</p></div>
+  <div class="champ"><label>Ne jamais descendre sous
+   <select name="plancher" autocomplete="off">
+    <option value="0"{{if eq .Floor 0}} selected{{end}}>Aucune limite</option>
+    <option value="480"{{if eq .Floor 480}} selected{{end}}>480p</option>
+    <option value="720"{{if eq .Floor 720}} selected{{end}}>720p</option>
+    <option value="1080"{{if eq .Floor 1080}} selected{{end}}>1080p</option>
+   </select></label><p class="aide">Un fichier à cette définition ou mieux n'est jamais remplacé par une définition inférieure, quel que soit le score.</p></div>
   <div class="champ"><label>Part d'un pack à améliorer (%) <input type="number" name="part_pack" value="{{.PackShare}}" min="1" max="100" autocomplete="off"></label><p class="aide">Quand aucun épisode ne manque, un pack n'est pris que s'il améliore au moins cette part des épisodes en place.</p></div>
  </div>
 </section>
