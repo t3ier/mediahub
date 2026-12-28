@@ -4,7 +4,7 @@ import "testing"
 
 func TestScoreGap(t *testing.T) {
 	p, err := ParseProfile([]byte(`{"id":1,"cutoff":7,"cutoffFormatScore":10000,"minUpgradeFormatScore":100,"upgradeAllowed":true,"mhQualityMode":"definition","mhScoreGap":500,
-		"items":[{"quality":{"id":3,"name":"WEBDL-1080p","resolution":1080},"allowed":true},{"quality":{"id":7,"name":"Bluray-1080p","resolution":1080},"allowed":true}]}`))
+		"items":[{"quality":{"id":8,"name":"WEBDL-480p","resolution":480},"allowed":true},{"quality":{"id":3,"name":"WEBDL-1080p","resolution":1080},"allowed":true},{"quality":{"id":7,"name":"Bluray-1080p","resolution":1080},"allowed":true}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,6 +22,7 @@ func TestScoreGap(t *testing.T) {
 		{"petite baisse, meilleure source", web, 1000, bluray, 900, true},
 		{"grande baisse, meilleure source", web, 1000, bluray, 500, false},
 		{"même qualité, gain suffisant", web, 1000, web, 1100, true},
+		{"jamais de SD à la place de HD", web, 1000, QualityModel{ID: 8}, 3000, false},
 		{"même qualité, gain trop faible", web, 1000, web, 1050, false},
 	} {
 		if got := p.gapUpgrade(Settings{}, c.cur, c.curScore, c.next, c.nextScore); (got == RejectNone) != c.ok {

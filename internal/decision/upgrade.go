@@ -114,6 +114,10 @@ func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next Qu
 		return RejectUpgradesNotAllowed
 	}
 	d := nextScore - curScore
+	// garde-fou : aucun score ne fait descendre d'un fichier en 720p ou plus à une définition SD
+	if r, ok := p.resolutions[next.ID]; ok && r < 720 && p.resolutions[cur.ID] >= 720 {
+		return RejectBetterQuality
+	}
 	switch {
 	case d <= -p.ScoreGap:
 		return RejectScoreDrop

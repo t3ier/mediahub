@@ -33,6 +33,9 @@ func (s *Service) beats(a, b observe.Candidate) bool {
 	ra, rb := s.rank(a), s.rank(b)
 	if gap := s.gap(a); gap > 0 {
 		d := a.Result.Score - b.Result.Score
+		if s.rank(b) >= 720 && s.rank(a) < 720 {
+			return false // jamais de SD à la place de 720p ou plus
+		}
 		if d >= gap || d <= -gap {
 			return d > 0
 		}
