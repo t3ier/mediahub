@@ -26,6 +26,7 @@ type fakeQ struct {
 	mu      sync.Mutex
 	added   []qbit.AddOptions
 	list    map[string][]qbit.Torrent
+	limits  map[string]int
 	deleted []string
 	addErr  error
 }
@@ -40,6 +41,13 @@ func (f *fakeQ) Add(_ context.Context, o qbit.AddOptions) error {
 	return nil
 }
 func (f *fakeQ) List(_ context.Context, c string) ([]qbit.Torrent, error) { return f.list[c], nil }
+func (f *fakeQ) SetSeedLimit(_ context.Context, h string, m int) error {
+	if f.limits == nil {
+		f.limits = map[string]int{}
+	}
+	f.limits[h] = m
+	return nil
+}
 func (f *fakeQ) Delete(_ context.Context, h string, files bool) error {
 	f.deleted = append(f.deleted, h)
 	return nil
@@ -286,6 +294,14 @@ func TestFullLifecycle(t *testing.T) {
 	step(qbit.Torrent{State: "stalledUP", Progress: 1, SeedingTime: 3 * 24 * 3600})
 	if len(e.q.deleted) != 0 || state() != "imported" {
 		t.Fatal("un torrent privé ne doit pas être retiré avant 40 320 minutes")
+	}
+	if len(e.q.limits) != 1 {
+		t.Fatalf("limite confiée à qBittorrent : %v", e.q.limits)
+	}
+	for _, m := range e.q.limits {
+		if m != 40320 {
+			t.Fatalf("limite = %d", m)
+		}
 	}
 	step(qbit.Torrent{State: "stalledUP", Progress: 1, SeedingTime: 40320 * 60})
 	if len(e.q.deleted) != 1 || state() != "removed" {

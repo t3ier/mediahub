@@ -50,7 +50,7 @@ func TestParallelKeepsBest(t *testing.T) {
 	hashA, _ := torrent.InfoHash([]byte(torrentA))
 	track(qbit.Torrent{Hash: hashA, Category: "mh-series", State: "downloading", Progress: 0.5}, top)
 	track(done(torrentA, "Ma.Serie.S01E02.1080p.WEB-DL-BAS"), top)
-	if e.count(`SELECT COUNT(*) FROM download WHERE state='removed' AND title LIKE '%BAS'`) != 1 {
+	if e.count(`SELECT COUNT(*) FROM download WHERE state='imported' AND detail LIKE 'non importé%' AND title LIKE '%BAS'`) != 1 {
 		t.Fatal("le moins bon doit sortir de la file")
 	}
 	if e.count(`SELECT COUNT(*) FROM media_file WHERE media_id=2 AND custom_format_score=300`) != 1 || e.count(`SELECT COUNT(*) FROM media_file WHERE media_id=2`) != 1 {

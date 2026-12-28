@@ -34,6 +34,7 @@ type Torrents interface {
 	Add(ctx context.Context, o qbit.AddOptions) error
 	List(ctx context.Context, category string) ([]qbit.Torrent, error)
 	Delete(ctx context.Context, hash string, deleteFiles bool) error
+	SetSeedLimit(ctx context.Context, hash string, minutes int) error
 }
 
 // Service regroupe ce qu'il faut pour télécharger et suivre.
@@ -553,6 +554,11 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 					_, _ = s.DB.Exec(`UPDATE download SET state='removed', removed_at=? WHERE id=?`, now.UTC().Format(time.RFC3339), r.id)
 					s.event(now, r.kind, r.media, "seed_done", r.title, fmt.Sprintf("seed %d min", t.SeedingTime/60))
 					s.emit("seed_done", r.kind, r.media, r.title, fld("seed", "Seed effectué", humanSeed(int(t.SeedingTime/60))), fld("indexer", "Indexeur", r.indexer))
+				} else if r.seedMin > 0 && t.SeedLimit != r.seedMin {
+					// posée après l'import seulement : un torrent pas encore importé ne doit jamais partir tout seul
+					if err := s.Q.SetSeedLimit(ctx, r.hash, r.seedMin); err != nil {
+						errs = append(errs, err)
+					}
 				}
 			case t.State == "error" || t.State == "missingFiles":
 				if !s.errorLongEnough(r.hash, now) {
@@ -586,8 +592,25 @@ func (s *Service) lost(now time.Time, id int, kind string, media int, title, ind
 	if !s.errorLongEnough(absent+hash, now) {
 		return
 	}
-	if state == "imported" { // déjà importé : le torrent a été retiré à la main, le fichier est dans la bibliothèque
-		_, _ = s.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail='retiré hors de mediahub' WHERE id=?`, now.UTC().Format(time.RFC3339), id)
+	if state == "imported" { // déjà importé : le fichier est dans la bibliothèque
+		var seedMin int
+		var at, why string
+		_ = s.DB.QueryRow(`SELECT seed_minutes, COALESCE(imported_at,''), detail FROM download WHERE id=?`, id).Scan(&seedMin, &at, &why)
+		done := false
+		if t, err := time.Parse(time.RFC3339, at); err == nil && seedMin > 0 {
+			done = now.Sub(t) >= time.Duration(seedMin)*time.Minute // le temps est écoulé : qBittorrent l'a retiré lui-même
+		}
+		if !strings.HasPrefix(why, "non importé") { // gardé : il empêche de reprendre la même release
+			why = "retiré hors de mediahub"
+			if done {
+				why = ""
+			}
+		}
+		_, _ = s.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail=? WHERE id=?`, now.UTC().Format(time.RFC3339), why, id)
+		if done {
+			s.event(now, kind, media, "seed_done", title, "retiré par qBittorrent")
+			s.emit("seed_done", kind, media, title, fld("indexer", "Indexeur", indexer))
+		}
 		return
 	}
 	after := s.StallAfter

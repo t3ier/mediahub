@@ -45,7 +45,8 @@ type Torrent struct {
 	Category    string  `json:"category"`
 	Tags        string  `json:"tags"`
 	Ratio       float64 `json:"ratio"`
-	SeedingTime int64   `json:"seeding_time"` // secondes
+	SeedingTime int64   `json:"seeding_time"`       // secondes
+	SeedLimit   int     `json:"seeding_time_limit"` // minutes ; -2 : réglage global, -1 : aucune
 	CompletedOn int64   `json:"completion_on"`
 	AmountLeft  int64   `json:"amount_left"`
 	DLSpeed     int64   `json:"dlspeed"` // octets par seconde
@@ -213,6 +214,20 @@ func (c *Client) Delete(ctx context.Context, hash string, deleteFiles bool) erro
 		return strings.NewReader(f.Encode()), "application/x-www-form-urlencoded"
 	}
 	_, err := c.req(ctx, http.MethodPost, "/api/v2/torrents/delete", mk)
+	return err
+}
+
+// SetSeedLimit confie à qBittorrent la fin du partage : passé ce temps, il applique son action de fin (retrait avec
+// les fichiers, selon ses réglages), même sans mediahub. -1 : ni ratio ni inactivité ne l'avancent.
+func (c *Client) SetSeedLimit(ctx context.Context, hash string, minutes int) error {
+	if len(hash) != 40 {
+		return errors.New("qbittorrent: infohash invalide")
+	}
+	mk := func() (io.Reader, string) {
+		f := url.Values{"hashes": {hash}, "ratioLimit": {"-1"}, "seedingTimeLimit": {fmt.Sprint(minutes)}, "inactiveSeedingTimeLimit": {"-1"}}
+		return strings.NewReader(f.Encode()), "application/x-www-form-urlencoded"
+	}
+	_, err := c.req(ctx, http.MethodPost, "/api/v2/torrents/setShareLimits", mk)
 	return err
 }
 

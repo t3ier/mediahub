@@ -156,11 +156,11 @@ func (s *Service) dropKept(id int, kind string, media int, title string, now tim
 	return nil
 }
 
-// dropSuperseded sort le téléchargement de la file sans rien importer. Le torrent reste dans qBittorrent : le
-// supprimer couperait son partage.
+// dropSuperseded sort le téléchargement de la file sans rien importer. Il reste suivi comme importé : le torrent finit
+// son partage, puis est retiré avec ses fichiers à la durée de l'indexeur.
 func (s *Service) dropSuperseded(id int, kind string, media int, title string, now time.Time) error {
-	const why = "non importé : un meilleur fichier est déjà en place (le torrent reste dans qBittorrent)"
-	if _, err := s.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail=? WHERE id=?`, now.UTC().Format(time.RFC3339), why, id); err != nil {
+	const why = "non importé : un meilleur fichier est déjà en place"
+	if _, err := s.DB.Exec(`UPDATE download SET state='imported', imported_at=?, detail=? WHERE id=?`, now.UTC().Format(time.RFC3339), why, id); err != nil {
 		return err
 	}
 	s.event(now, kind, media, "duplicate_skipped", title, why)
