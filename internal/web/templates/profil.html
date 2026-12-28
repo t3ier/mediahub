@@ -27,7 +27,7 @@
     <option value="480"{{if eq .Floor 480}} selected{{end}}>480p</option>
     <option value="720"{{if eq .Floor 720}} selected{{end}}>720p</option>
     <option value="1080"{{if eq .Floor 1080}} selected{{end}}>1080p</option>
-   </select></label><p class="aide">Un fichier à cette définition ou mieux n'est jamais remplacé par une définition inférieure, quel que soit le score.</p></div>
+   </select></label><p class="aide">Un fichier à cette définition ou mieux n'est jamais remplacé par une définition inférieure, quel que soit le score. Un fichier en dessous est remplacé par cette définition ou mieux, sauf s'il y perd plus de la moitié de ses points.</p></div>
   <div class="champ"><label>Pack de saison : épisodes à améliorer (%) <input type="number" name="part_pack" value="{{.PackShare}}" min="1" max="100" autocomplete="off"></label><p class="aide">Sert quand tu as déjà tous les épisodes et qu'un pack (saison ou intégrale) est trouvé : il n'est téléchargé que s'il fait mieux que tes fichiers pour au moins ce pourcentage d'épisodes. Avec 50, sur une saison de 10 épisodes, il doit en améliorer 5 ; seuls les épisodes améliorés sont remplacés. S'il manque un épisode, le pack est pris sans ce calcul.</p></div>
  </div>
 </section>

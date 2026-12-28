@@ -100,7 +100,7 @@ func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *Quality
 }
 
 // ScoreFirst : le profil utilise la règle « score d'abord » avec ses deux seuils.
-func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 }
+func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 || p.UpGap != 0 || p.Floor > 0 }
 
 // Replaces dit si la qualité et le score « next » l'emportent sur « cur » selon les deux seuils : descendre de qualité
 // demande un gain d'au moins DownGap (et jamais sous Floor), monter demande une variation d'au moins UpGap, et à qualité
@@ -109,8 +109,12 @@ func (p *Profile) Replaces(curID, curScore, nextID, nextScore int) bool {
 	d := nextScore - curScore
 	switch q := p.compareQuality(nextID, curID); {
 	case q < 0:
-		return d >= p.DownGap && !(p.resolutions[curID] >= p.Floor && p.resolutions[nextID] < p.Floor)
+		return p.DownGap > 0 && d >= p.DownGap && !(p.resolutions[curID] >= p.Floor && p.resolutions[nextID] < p.Floor)
 	case q > 0:
+		// sortir d'une définition sous le plancher passe toujours (on n'y redescend jamais), sauf à perdre plus de la moitié des points
+		if p.resolutions[curID] < p.Floor && p.resolutions[nextID] >= p.Floor && 2*nextScore >= curScore {
+			return true
+		}
 		return d >= p.UpGap
 	}
 	return d > 0

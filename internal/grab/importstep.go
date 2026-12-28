@@ -142,6 +142,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	s.checkAudio(mediaID)
 	s.event(now, kind, media, "imported", title, importDetail(res))
 	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs)
 	return nil

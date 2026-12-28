@@ -20,6 +20,7 @@ type Info struct {
 	AudioCodec            string // AAC, AC3, EAC3, EAC3 Atmos, Opus…
 	AudioChannels         string // « 2.0 », « 5.1 »
 	AudioLanguages        string // codes ISO 639-2 séparés par « / » (ordre des pistes)
+	AudioUntagged         bool   // au moins une piste audio sans langue : impossible d'affirmer qu'une langue manque
 	Subtitles             string
 	Resolution            string // « 1920x1080 »
 	RunTime               string // « 23:04 »
@@ -101,6 +102,8 @@ func Parse(jsonOut []byte, sceneName string) (*Info, error) {
 		for _, t := range audios {
 			if l := s(t, "Language"); l != "" {
 				langs = append(langs, iso3(l))
+			} else {
+				info.AudioUntagged = true
 			}
 		}
 		info.AudioLanguages = strings.Join(langs, "/")

@@ -345,12 +345,16 @@ func (s *Service) recordSeriesImport(id int, mediaID int64, mpath string, res *i
 	if _, err := tx.Exec(`UPDATE download SET state='imported', imported_at=?, detail=? WHERE id=?`, ts, detail, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.checkAudio(mediaID)
+	return nil
 }
 
 // infoJSON : le relevé MediaInfo tel qu'il est gardé avec le fichier.
 func infoJSON(i *mediainfo.Info) string {
-	b, _ := json.Marshal(map[string]any{"audioCodec": i.AudioCodec, "audioChannels": i.AudioChannels, "audioLanguages": i.AudioLanguages,
+	b, _ := json.Marshal(map[string]any{"audioCodec": i.AudioCodec, "audioChannels": i.AudioChannels, "audioLanguages": i.AudioLanguages, "audioUntagged": i.AudioUntagged,
 		"videoCodec": i.VideoCodec, "videoBitDepth": i.VideoBitDepth, "videoDynamicRangeType": i.VideoDynamicRangeType,
 		"resolution": i.Resolution, "runTime": i.RunTime, "subtitles": i.Subtitles})
 	return string(b)

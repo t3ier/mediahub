@@ -24,6 +24,8 @@ func TestScoreGap(t *testing.T) {
 		{"même définition, autre source, gain suffisant", bluray, 1000, web, 1100, true},
 		{"même définition, meilleure source, score égal", web, 1000, bluray, 1000, false},
 		{"même définition, gain trop faible", bluray, 1000, web, 1050, false},
+		{"sortir du SD malgré des points en moins", sd, 3800, web, 2000, true},
+		{"sortir du SD en perdant presque tout : non", sd, 3800, web, 250, false},
 		{"jamais de SD à la place de HD", web, 1000, sd, 3000, false},
 	} {
 		if got := p.gapUpgrade(Settings{}, c.cur, c.curScore, c.next, c.nextScore); (got == RejectNone) != c.ok {
