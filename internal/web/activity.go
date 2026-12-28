@@ -25,8 +25,9 @@ type dlRow struct {
 	Ago, Class, Icon                            string
 	Actionable                                  bool
 	Hash                                        string
-	Paused                                      bool   // torrent arrêté dans qBittorrent
-	HasPct                                      bool   // avancement en direct connu (qBittorrent a répondu)
+	Paused                                      bool // torrent arrêté dans qBittorrent
+	HasPct                                      bool // avancement en direct connu (qBittorrent a répondu)
+	Importing                                   bool
 	InfoURL                                     string // page de la release chez l'indexeur
 	Pct                                         int
 	Speed                                       string
@@ -185,14 +186,15 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 				x.Scope = strings.Join(codes, " ")
 			}
 			x.Actionable = x.State != "dry_run"
-			if grab.Importing(int(x.ID)) {
-				x.StateLabel, x.Class, x.Icon = "import en cours", "info", "telechargement"
-			}
 			srcs = append(srcs, msrc)
 			d.Queue = append(d.Queue, x)
 		}
 		rows.Close()
 		s.queueProgress(r.Context(), d.Queue)
+		for i := range d.Queue {
+			pct, importing := grab.Importing(int(d.Queue[i].ID))
+			markImport(&d.Queue[i], pct, importing)
+		}
 		for i := range d.Queue { // avant le tri : les affiches suivent leur ligne
 			if m, ok := ref(d.Queue[i].Kind, srcs[i]); ok {
 				d.Queue[i].MediaID, d.Queue[i].Poster = m.ID, m.Poster
@@ -606,9 +608,34 @@ var queueSorts = []struct{ Key, Label, First string }{
 	{"date", "Date", "desc"}, {"avancement", "Avancement", "desc"}, {"etat", "État", "asc"}, {"nom", "Nom", "asc"},
 }
 
+// markImport : un import en attente est un téléchargement fini (100 %) ; pendant l'import, la barre suit l'import.
+func markImport(x *dlRow, pct int, importing bool) {
+	if importing || x.State == "completed" {
+		x.HasPct, x.Pct, x.Paused, x.Wait, x.Speed = true, 100, false, 0, ""
+	}
+	if importing {
+		x.Importing, x.HasPct, x.Pct, x.StateLabel, x.Class, x.Icon = true, true, pct, "import en cours", "import", "telechargement"
+	}
+}
+
+// progressGroup : ordre par avancement demandé : import en cours, terminé, en cours de téléchargement, puis le reste.
+func progressGroup(x dlRow) int {
+	switch {
+	case x.Importing:
+		return 3
+	case x.State != "failed" && x.State != "quarantine" && x.HasPct && x.Pct >= 100:
+		return 2
+	case (x.State == "downloading" || x.State == "grabbed") && !x.Paused && x.Wait == 0:
+		return 1
+	}
+	return 0
+}
+
 // stateRank classe les états du plus actif au plus terminé ; ce qui attend qBittorrent passe en dernier.
 func stateRank(x dlRow) int {
 	switch {
+	case x.Importing:
+		return -1
 	case x.Wait > 0 && !x.Paused:
 		return 10 + x.Wait
 	case x.State == "downloading" && !x.Paused:
@@ -662,6 +689,9 @@ func sortQueue(rows []dlRow, qs url.Values) ([]colHead, string) {
 				return first
 			case !a.HasPct && b.HasPct:
 				return -first
+			}
+			if c := cmpInt(int64(progressGroup(a)), int64(progressGroup(b))); c != 0 && a.HasPct {
+				return c
 			}
 			return cmpInt(int64(a.Pct), int64(b.Pct))
 		},

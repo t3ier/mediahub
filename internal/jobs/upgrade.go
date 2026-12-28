@@ -194,7 +194,9 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 			kept[t.key] = at
 		}
 	}
-	for _, t := range targets {
+	defer r.busy(key)()
+	for i, t := range targets {
+		r.progress(key, i, len(targets))
 		if at, ok := kept[t.key]; ok && r.now().Sub(time.Unix(at, 0)) < skip {
 			continue
 		}

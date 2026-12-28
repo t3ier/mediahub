@@ -195,7 +195,7 @@ func libraryJobs(db *sql.DB) (out []job, err error) {
 
 // Warm télécharge à l'avance les affiches de la bibliothèque (trois tailles), doucement : 3 à la fois.
 // Un seul passage à la fois ; les images déjà en cache sont ignorées sans réseau.
-func (c *Cache) Warm(ctx context.Context, db *sql.DB) (fetched, failed int) {
+func (c *Cache) Warm(ctx context.Context, db *sql.DB, progress ...func(done, total int)) (fetched, failed int) {
 	if !c.warm.TryLock() {
 		return
 	}
@@ -228,7 +228,12 @@ func (c *Cache) Warm(ctx context.Context, db *sql.DB) (fetched, failed int) {
 		}()
 	}
 loop:
-	for _, j := range jobs {
+	for i, j := range jobs {
+		if i%25 == 0 {
+			for _, p := range progress {
+				p(i, len(jobs))
+			}
+		}
 		select {
 		case ch <- j:
 		case <-ctx.Done():

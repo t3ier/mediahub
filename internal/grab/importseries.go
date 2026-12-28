@@ -198,9 +198,13 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		rel, err := filepath.Rel(mpath, old)
 		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
 	}
+	read := 0 // fichiers dont les pistes ont été lues
+	in.Progress = func(done, total int) { step(id, 70, 90, done, total) }
 	if s.Probe != nil {
 		in.MediaInfo = func(path, scene string) naming.MediaInfo {
 			mi, err := s.Probe(path, scene)
+			read++
+			step(id, 5, 70, read, len(wanted))
 			if err != nil || mi == nil {
 				s.log().Warn("mediainfo indisponible, le nom de fichier n'aura pas ces champs", "fichier", filepath.Base(path), "erreur", err)
 				return naming.MediaInfo{}
@@ -220,6 +224,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		}
 		return renumber.Translate(s.DB, mediaID, season, eps)
 	}
+	enCours.Store(id, 5)
 	res, err := importer.ImportEpisodes(in)
 	var q *importer.ErrQuarantine
 	switch {
@@ -259,6 +264,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		}
 		return nil
 	}
+	enCours.Store(id, 90)
 	if err := s.recordSeriesImport(id, mediaID, mpath, res, infos, quality, formats, langs, score, title, qid, now, detail); err != nil {
 		return err
 	}

@@ -20,17 +20,25 @@ import (
 // Import : modes ModeOff (n'importe rien), ModeDryRun (journalise le plan sans toucher aux fichiers) et ModeLive.
 // Réglage distinct de Mode : on peut télécharger pour de vrai sans encore écrire dans la bibliothèque.
 
-// enCours : les imports en train de se faire, pour que l'écran Activité le dise.
+// enCours : les imports en train de se faire et leur avancement en %, pour l'écran Activité.
 var enCours sync.Map
 
-// Importing dit si le téléchargement est en cours d'import.
-func Importing(id int) bool {
-	_, ok := enCours.Load(id)
-	return ok
+// Importing dit si le téléchargement est en cours d'import, et où il en est (0 à 100).
+func Importing(id int) (pct int, ok bool) {
+	v, ok := enCours.Load(id)
+	pct, _ = v.(int)
+	return pct, ok
+}
+
+// step note l'avancement de l'import : « done » sur « total » de la tranche from-to.
+func step(id, from, to, done, total int) {
+	if total > 0 {
+		enCours.Store(id, from+(to-from)*min(done, total)/total)
+	}
 }
 
 func (s *Service) importOne(id int, contentPath string, now time.Time) error {
-	enCours.Store(id, true)
+	enCours.Store(id, 0)
 	defer enCours.Delete(id)
 	if s.ImportMode == "" || s.ImportMode == ModeOff {
 		return nil
@@ -89,6 +97,8 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if mc := rename.LoadMovieConfig(s.DB); mc.Rename { // réglage « Renommer les films » (Réglages › Nommage des fichiers)
 		in.Name = func(video string) string { return s.movieName(mc, mediaID, video, title, quality, formats) }
 	}
+	in.Progress = func(done, total int) { step(id, 30, 70, done, total) }
+	enCours.Store(id, 10)
 	res, err := importer.ImportMovie(in)
 	var q *importer.ErrQuarantine
 	switch {
@@ -120,6 +130,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 		rel = filepath.Base(res.Dest)
 	}
 	raw := fmt.Sprintf(`{"quality":{"quality":{"id":%d},"revision":{"version":1,"real":0}},"customFormats":%s}`, qid, customFormatsJSON(formats))
+	enCours.Store(id, 70)
 	prev := s.previousFile(mediaID)
 	var mi, audio, subs string // pistes réelles du film : fiche et notification
 	if s.Probe != nil {
@@ -154,6 +165,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	enCours.Store(id, 90)
 	s.checkAudio(mediaID)
 	s.event(now, kind, media, "imported", title, importDetail(res))
 	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs)

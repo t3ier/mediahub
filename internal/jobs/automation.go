@@ -171,6 +171,7 @@ func (r *Runner) track(ctx context.Context, now time.Time) {
 		return
 	}
 	r.lastTrack = now
+	defer r.busy("downloads")()
 	if err := svc.Track(ctx, now); err != nil {
 		r.Log.Warn("suivi des téléchargements", "err", err)
 		r.Store.RecordJob("downloads", false, err.Error())

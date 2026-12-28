@@ -189,3 +189,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Imports** : le suivi et les imports ont leur propre boucle ; une recherche de plusieurs heures ne les retarde jamais.
 - **Titre d’onglet** : « mediahub - Page ».
 - **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.
+- **Tâches planifiées** : triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
+- **File d’activité** : « import en cours » est une pastille orange pleine, avec la barre de l’import ; ordre par défaut : import en cours, terminé, en cours, puis le reste.

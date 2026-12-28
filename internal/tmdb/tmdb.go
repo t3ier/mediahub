@@ -148,7 +148,7 @@ type Summary struct {
 
 // RefreshEpisodes ajoute les épisodes manquants des séries en cours. Ne supprime jamais un épisode et ne complète que
 // la date (et le titre) d'un épisode annoncé sans date.
-func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client) (Summary, error) {
+func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...func(done, total int)) (Summary, error) {
 	var sum Summary
 	rows, err := db.Query(`SELECT id, title, tmdb_id, monitored FROM media WHERE kind='series' AND tmdb_id IS NOT NULL AND tmdb_id>0 AND status<>'ended' ORDER BY id`)
 	if err != nil {
@@ -168,9 +168,12 @@ func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client) (Summary, error
 		}
 	}
 	rows.Close()
-	for _, s := range list {
+	for i, s := range list {
 		if ctx.Err() != nil {
 			return sum, ctx.Err()
+		}
+		for _, p := range progress {
+			p(i, len(list))
 		}
 		sum.Series++
 		added, why, err := refreshOne(ctx, db, c, s.id, s.tmdb, s.monitored)

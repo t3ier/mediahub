@@ -892,6 +892,19 @@
       .catch(function () {});
   }, 5000);
 
+  // --- tâches planifiées : la barre de progression avance sans recharger ------------------------------------------------
+  setInterval(function () {
+    var bloc = $("#taches-table");
+    if (!bloc || document.hidden || $("dialog[open]") || bloc.contains(document.activeElement)) return;
+    fetch(location.pathname, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok && !r.redirected ? r.text() : ""; })
+      .then(function (h) {
+        var neuf = $("#taches-table", new DOMParser().parseFromString(h, "text/html"));
+        if (neuf && bloc.isConnected && !$("dialog[open]") && bloc.innerHTML !== neuf.innerHTML) bloc.innerHTML = neuf.innerHTML;
+      })
+      .catch(function () {});
+  }, 3000);
+
   // --- pastilles d'Activité (onglets et filtres) : à jour sans recharger, quel que soit l'onglet ------------------------
   setInterval(function () {
     var bloc = $("#activite");
@@ -912,6 +925,7 @@
   // --- file d'attente d'Activité : avancement des téléchargements, actualisé toutes les 5 secondes -----------------------
   // Seul le tableau est remplacé (les graphiques ne bougent pas). On saute un tour si l'onglet est caché, si une fenêtre est
   // ouverte, si le focus est dans le tableau (une confirmation en cours) ou si l'on change d'onglet.
+  var qDernier = 0;
   var qEnCours = false; // une requête lente (qBittorrent surchargé) ne doit pas être annulée par la suivante : on saute le tour
   setInterval(function () {
     var bloc = $("#activite"), tab = bloc && $("table", bloc);
@@ -921,8 +935,8 @@
     var cadre = tab.closest(".table-wrap");
     if (!cadre || cadre.contains(document.activeElement) || $(".redim", cadre)) return; // ni pendant qu'on élargit une colonne
     if ($("input[name=id]:checked", cadre)) return; // ni pendant une sélection : les lignes pourraient changer de place
-    if (qEnCours) return;
-    qEnCours = true;
+    if (qEnCours || (!$(".badge.import", cadre) && Date.now() - qDernier < 4500)) return;
+    qEnCours = true; qDernier = Date.now();
     var adresse = location.pathname + location.search;
     fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
       .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
@@ -947,7 +961,7 @@
       })
       .catch(function () { /* au prochain tour */ })
       .then(function () { qEnCours = false; });
-  }, 5000);
+  }, 2000);
 
   // --- formulaire à étapes (data-etapes) : une étape visible, fil des étapes en tête ------------------------------------
   // Chaque <section data-etape="Titre court"> est une étape. Sans script, toutes les étapes s'affichent à la suite.

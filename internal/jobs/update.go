@@ -29,6 +29,7 @@ func (r *Runner) checkUpdate(ctx context.Context, now time.Time) {
 			return
 		}
 	}
+	defer r.busy("update")()
 	_ = r.fetchUpdate(ctx, now)
 }
 

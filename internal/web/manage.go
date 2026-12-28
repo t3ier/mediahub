@@ -875,6 +875,8 @@ type taskRow struct {
 	Unit                            string // « minutes » ou « heure »
 	Value                           int
 	OK, Ran, Enabled, Locked        bool
+	Running                         bool
+	Done, Total                     int
 }
 type backupRow struct{ Name, At, Size string }
 type systemData struct {
@@ -899,6 +901,14 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 	for _, t := range jobs.Tasks {
 		st := jobs.LoadTask(s.Store, s.Cfg, t.Key)
 		row := taskRow{Key: t.Key, Label: t.Label, Every: jobs.Every(t, st), Unit: t.Unit, Enabled: st.Enabled, Value: st.Value}
+		// avancement « faites/total/heure » (total 0 : inconnu), vide quand la tâche ne tourne pas
+		if v, ok, _ := s.Store.Setting(t.Key + ".progress"); ok {
+			var done, total int
+			var at int64
+			if n, _ := fmt.Sscanf(v, "%d/%d/%d", &done, &total, &at); n == 3 {
+				row.Running, row.Done, row.Total = true, done, total
+			}
+		}
 		if t.Key == "feeds" && !s.Cfg.Feeds.Enabled {
 			row.Every, row.Locked = "désactivée dans la configuration du serveur", true
 		}
@@ -914,6 +924,7 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 		}
 		d.Tasks = append(d.Tasks, row)
 	}
+	sort.SliceStable(d.Tasks, func(i, j int) bool { return d.Tasks[i].Label < d.Tasks[j].Label })
 	_ = backup.Prune(s.Cfg.Backup.Dir) // jamais plus de 7 sauvegardes
 	for _, b := range backup.List(s.Cfg.Backup.Dir) {
 		d.Backups = append(d.Backups, backupRow{b.Name, fr.DateTime(b.At), humanSize(b.Size)})

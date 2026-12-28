@@ -25,6 +25,7 @@ func (r *Runner) refreshEpisodes(ctx context.Context, now time.Time) {
 		return
 	}
 	r.Store.SetSetting("episodes.last_refresh", today)
+	defer r.busy("episodes")()
 	client := tmdb.New(key)
 	// d'abord passer à la numérotation TMDB ce qui ne l'est pas encore
 	if rep, err := renumber.MigrateAll(ctx, r.Store.DB, client.Episodes); err != nil {
@@ -35,7 +36,7 @@ func (r *Runner) refreshEpisodes(ctx context.Context, now time.Time) {
 			r.Log.Info("numérotation TMDB appliquée", "séries", strings.Join(rep.Done, ", "))
 		}
 	}
-	sum, err := tmdb.RefreshEpisodes(ctx, r.Store.DB, client)
+	sum, err := tmdb.RefreshEpisodes(ctx, r.Store.DB, client, func(done, total int) { r.progress("episodes", done, total) })
 	if err != nil {
 		r.Store.RecordJob("episodes", false, err.Error())
 		r.Log.Warn("actualisation des épisodes", "err", err)

@@ -21,9 +21,10 @@ func (r *Runner) maintainPosters(ctx context.Context, now time.Time) {
 	r.Store.SetSetting("posters.last", today)
 	c := imgcache.New(filepath.Join(r.Cfg.DataDir, "imgcache"))
 	go func() {
+		defer r.busy("posters")()
 		bg := context.WithoutCancel(ctx)
 		r.addBackdrops(bg)
-		fetched, failed := c.Warm(bg, r.Store.DB)
+		fetched, failed := c.Warm(bg, r.Store.DB, func(done, total int) { r.progress("posters", done, total) })
 		removed, err := c.Purge(r.Store.DB, 48*time.Hour)
 		detail := fmt.Sprintf("%d téléchargées, %d en échec, %d supprimées", fetched, failed, removed)
 		if err != nil {

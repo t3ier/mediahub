@@ -217,6 +217,7 @@
   --p-vert-400: #4fd18a;
   --p-orange-700: #9a5300;
   --p-orange-400: #f5ae45;
+  --p-orange-import: #c2410c;
   --p-rouge-600: #b92b26;
   --p-rouge-400: #ff7b72;
   --p-bleu-600: #1962b5;
@@ -287,6 +288,8 @@
   --serie-2: light-dark(var(--p-serie-orange), var(--p-serie-orange-nuit));
   --serie-3: light-dark(var(--p-serie-eau), var(--p-serie-eau-nuit));
   --sur-danger: light-dark(var(--p-blanc), var(--p-blanc));
+  --fond-import: light-dark(var(--p-orange-import), var(--p-orange-import));
+  --sur-import: light-dark(var(--p-blanc), var(--p-blanc));
   --fond-danger: light-dark(var(--p-rouge-600), var(--p-rouge-600));
   --succes: light-dark(var(--p-vert-600), var(--p-vert-400));
   --attention: light-dark(var(--p-orange-700), var(--p-orange-400));

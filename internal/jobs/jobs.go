@@ -56,6 +56,9 @@ func (r *Runner) now() time.Time {
 
 // Run boucle jusqu'à l'annulation du contexte, en vérifiant les tâches une fois par minute.
 func (r *Runner) Run(ctx context.Context) {
+	for _, t := range Tasks {
+		_ = r.Store.SetSetting(t.Key+".progress", "")
+	}
 	// deux boucles : les grandes recherches durent des heures et ne doivent jamais retarder le suivi ni les imports
 	go every(ctx, r.searches)
 	every(ctx, r.follow)
@@ -129,6 +132,7 @@ func (r *Runner) dailyBackup(now time.Time) {
 	if st := r.task("backup"); !st.Enabled || last == today || now.Hour() < st.Value {
 		return
 	}
+	defer r.busy("backup")()
 	path, err := backup.Run(r.Store.DB, r.Cfg.Backup.Dir, r.Cfg.Backup.Keep, now)
 	if err != nil {
 		r.Log.Error("sauvegarde quotidienne", "err", err)
@@ -164,6 +168,7 @@ func (r *Runner) observe(ctx context.Context, now time.Time) {
 	}
 	// L'horodatage est posé avant la lecture : un échec ne déclenche pas de nouvelle tentative à la minute.
 	r.Store.SetSetting("feeds.last_run", now.UTC().Format(time.RFC3339))
+	defer r.busy("feeds")()
 	key, err := r.Cfg.ProwlarrKey()
 	if err != nil {
 		r.Log.Error("flux RSS", "err", err)

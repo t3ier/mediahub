@@ -217,6 +217,7 @@ dl.meta dd { overflow-wrap: anywhere; }
 .badge.warn { background: var(--attention-doux); color: var(--attention); }
 .badge.err { background: var(--danger-doux); color: var(--danger); }
 .badge.info { background: var(--info-doux); color: var(--info); }
+.badge.import { background: var(--fond-import); color: var(--sur-import); }
 
 /* Messages */
 .flash { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); border-radius: var(--rayon-m); background: var(--info-doux); color: var(--texte); animation: monte var(--duree-lente) var(--sortie); }
@@ -821,6 +822,7 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 .metrique-bulle.a-gauche { transform: translateX(-100%); }
 /* Avancement en direct d'un téléchargement (file d'attente d'Activité) */
 .avance { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
+.avance-tache { max-width: var(--larg-nom-court); }
 /* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
    média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {

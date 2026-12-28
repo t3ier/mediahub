@@ -21,6 +21,7 @@ type EpisodeRef struct {
 }
 
 type EpisodeInput struct {
+	Progress    func(done, total int) // avancement de la mise en place ; peut être nil
 	ContentPath string
 	SeriesDir   string                                      // dossier de la série (chemin enregistré, jamais recalculé)
 	Wanted      []EpisodeRef                                // épisodes visés par le téléchargement
@@ -345,6 +346,9 @@ func ImportEpisodes(in EpisodeInput) (*EpisodeResult, error) {
 		}()
 	}
 	for i := range res.Placed {
+		if in.Progress != nil {
+			in.Progress(i, len(res.Placed))
+		}
 		p := &res.Placed[i]
 		var srts []file
 		for _, f := range files {

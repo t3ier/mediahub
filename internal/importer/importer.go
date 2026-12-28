@@ -34,6 +34,7 @@ var MinFreeBytes uint64 = 100 << 20
 var ErrNoVideo = errors.New("aucune vidéo dans le téléchargement")
 
 type MovieInput struct {
+	Progress func(done, total int) // avancement de la mise en place ; peut être nil
 	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
 	SameName    func(old string) bool
 	ContentPath string   // fichier ou dossier téléchargé
@@ -223,6 +224,9 @@ func ImportMovie(in MovieInput) (*MovieResult, error) {
 			return nil, err
 		}
 		res.Linked = linked
+	}
+	if in.Progress != nil {
+		in.Progress(1, 1)
 	}
 	for _, f := range files {
 		if strings.ToLower(filepath.Ext(f.path)) != ".srt" || isSample(f.path) {
