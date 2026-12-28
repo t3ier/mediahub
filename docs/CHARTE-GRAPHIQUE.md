@@ -202,3 +202,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **MULTi à prouver** : sans mention du français, groupe français connu ou indexeur français, « MULTi » ne compte pas.
 - **Comptes** : tableau et fenêtres « Ajouter »/« Modifier », comme les indexeurs.
 - **Scores à jour** : modifier un profil ou un format recalcule les fichiers en place.
+- **Langues des « MULTi »** : case dans la fiche de chaque indexeur ; aucune règle propre à un tracker.
+- **Points d’un profil** : les fichiers gardent leurs étiquettes, leur score est recalculé à l’enregistrement.

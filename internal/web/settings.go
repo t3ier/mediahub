@@ -54,6 +54,16 @@ func (s *Server) rescore() {
 	}()
 }
 
+// revalue : après un changement de points, les étiquettes restent, les scores suivent.
+func (s *Server) revalue() {
+	if s.Auto == nil || s.Auto() == nil {
+		return
+	}
+	if _, err := s.Auto().Revalue(); err != nil {
+		s.Log.Warn("mise à jour des scores", "err", err)
+	}
+}
+
 func (s *Server) settingsIndex(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	s.render(w, "reglages", http.StatusOK, view{Title: "Réglages", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"),
 		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState(),
@@ -250,7 +260,7 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 		redirectMsg(w, r, back, "Non enregistré : "+err.Error())
 		return
 	}
-	s.rescore()
+	s.revalue()
 	redirectMsg(w, r, "/reglages/profils", "Profil enregistré. Une sauvegarde de la base a été faite juste avant.")
 }
 
@@ -561,7 +571,7 @@ func (s *Server) movieNamingSave(w http.ResponseWriter, r *http.Request, sess *s
 
 type idxRow struct {
 	Name, Impl, URL, APIPath, Cats, Slug string
-	RSS, Auto, Inter                     bool
+	RSS, Auto, Inter, MultiFR            bool
 	Priority, Seed, MinSeeders           int
 	Result                               string
 	CatSource                            string      // indexeur, memoire ou standard
@@ -631,6 +641,9 @@ func (s *Server) loadIdx() []idxRow {
 				if v, ok := f["value"].(float64); ok {
 					r.Seed = int(v)
 				}
+			case "multiLanguages":
+				l, _ := f["value"].([]any)
+				r.MultiFR = slices.Contains(l, any(float64(2)))
 			case "minimumSeeders":
 				if v, ok := f["value"].(float64); ok {
 					r.MinSeeders = int(v)
@@ -664,11 +677,12 @@ func (s *Server) indexerSave(w http.ResponseWriter, r *http.Request, sess *store
 	cats := strings.Join(r.PostForm["categories"], ",") // une case par catégorie, ou la saisie libre « 2000, 5000 »
 	u := cfgedit.IndexerUpdate{NewName: r.PostFormValue("nouveau_nom"), APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"), RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: r.PostFormValue("inter") == "1",
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
-		Categories: cats, SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders"))}
+		Categories: cats, SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiFrench: r.PostFormValue("multi_fr") == "1"}
 	if err := s.mutate("indexeur "+name+" modifié", func() error { return cfgedit.SaveIndexer(s.Store.DB, name, u) }); err != nil {
 		redirectMsg(w, r, "/reglages/indexeurs", "Non enregistré : "+err.Error())
 		return
 	}
+	s.rescore()
 	redirectMsg(w, r, "/reglages/indexeurs", "Indexeur enregistré.")
 }
 
@@ -678,11 +692,12 @@ func (s *Server) indexerAdd(w http.ResponseWriter, r *http.Request, sess *store.
 		APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"),
 		RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: r.PostFormValue("inter") == "1",
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
-		Categories: r.PostFormValue("categories"), SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders"))}}
+		Categories: r.PostFormValue("categories"), SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiFrench: r.PostFormValue("multi_fr") == "1"}}
 	if err := s.mutate("indexeur "+n.Name+" ajouté", func() error { return cfgedit.AddIndexer(s.Store.DB, n) }); err != nil {
 		redirectMsg(w, r, "/reglages/indexeurs", "Non ajouté : "+err.Error())
 		return
 	}
+	s.rescore()
 	redirectMsg(w, r, "/reglages/indexeurs", "Indexeur ajouté. Teste la connexion avec le bouton radar.")
 }
 

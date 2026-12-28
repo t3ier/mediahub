@@ -22,6 +22,9 @@
   <div class="champ"><label><input type="checkbox" name="inter" value="1"{{if .Inter}} checked{{end}}> Recherche interactive</label></div>
  </div>
 </section>
+<section class="etape" data-etape="Langues">
+ <div class="champ"><label><input type="checkbox" name="multi_fr" value="1"{{if .MultiFR}} checked{{end}}> Les releases « MULTi » contiennent le français et la VO</label><p class="aide">À cocher pour un tracker francophone. Sinon, un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></div>
+</section>
 <section class="etape" data-etape="Priorité et partage">
  <div class="grille-champs">
   <div class="champ"><label>Priorité <input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label><p class="aide">1 passe en premier, 50 en dernier. Elle ne départage que les releases de même score.</p></div>

@@ -20,6 +20,7 @@ type IndexerUpdate struct {
 	Categories             string // « 2000, 5000 »
 	SeedMinutes            int
 	MinSeeders             int
+	MultiFrench            bool // les releases « MULTi » de cet indexeur contiennent le français et la VO
 }
 
 var nyaaCat = regexp.MustCompile(`^[0-9]_[0-9]$`)
@@ -117,6 +118,11 @@ func SaveIndexer(db *sql.DB, name string, u IndexerUpdate) error {
 			setField(o, "seedCriteria.seedTime", u.SeedMinutes)
 			setField(o, "seedCriteria.seasonPackSeedTime", u.SeedMinutes)
 			setField(o, "minimumSeeders", u.MinSeeders)
+			languages := []int{}
+			if u.MultiFrench {
+				languages = []int{2, -2} // français et langue originale (identifiants Sonarr/Radarr)
+			}
+			setField(o, "multiLanguages", languages)
 		}
 		b, _ := json.Marshal(list)
 		if _, err := db.Exec(`UPDATE arr_config SET json=? WHERE app=? AND name='indexer'`, string(b), app); err != nil {
