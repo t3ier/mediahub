@@ -37,28 +37,13 @@
 {{if .NoKey}}<p class="err">La recherche de nouveaux titres est indisponible : ajoute la clé TMDB dans la configuration du serveur.</p>{{else}}
 {{if not .Q}}<p class="vide">Cherche un film ou une série dans la barre du haut.</p>{{end}}
 {{if .Err}}<p class="err">{{.Err}}</p>{{end}}
-{{if .Hits}}<div class="resultats">{{end}}
-{{range .Hits}}
-<div class="card resultat">
-  <a href="/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}" title="Voir la fiche de {{.Title}}">{{if .Poster}}<img class="vignette" src="{{poster .Poster 185}}" width="185" height="278" alt="Affiche de {{.Title}}" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-vide">{{iconl "image"}}</span>{{end}}</a>
-  <div class="resultat-corps">
-  <h2><a href="/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}">{{.Title}}</a>{{if .Year}} <span class="muted">({{.Year}})</span>{{end}}</h2>
-  {{if and .Original (ne .Original .Title)}}<p class="muted">Titre original : {{.Original}}</p>{{end}}
-  <p class="synopsis">{{.Overview}}</p>
-  {{with index $.Data.Exists .ID}}<p><span class="badge ok">Dans la bibliothèque</span> <a href="/media/{{.}}">ouvrir</a></p>
-  {{else}}
-  <details class="ajout"><summary class="btn btn-secondaire btn-s">Ajouter à la bibliothèque</summary>
-  <form method="post" action="/ajouter">
-    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="type" value="{{$.Data.Kind}}"><input type="hidden" name="tmdb" value="{{.ID}}">
-    {{template "champs-ajout" $.Data}}
-    <button type="submit">{{icon "ajouter"}}Ajouter</button>
-  </form>
-  </details>
-  {{end}}
-  </div>
-</div>
-{{end}}
-{{if .Hits}}</div>{{end}}
+{{if .Hits}}<ul class="affiches">
+  {{range .Hits}}{{$id := index $.Data.Exists .ID}}<li class="affiche">
+    <a class="affiche-lien" href="{{if $id}}/media/{{$id}}{{else}}/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}{{end}}" title="{{.Title}}{{if not $id}} (à ajouter){{end}}">
+      <span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}{{if not $id}}<span class="pastille-plus" title="À ajouter">{{icon "signe-plus"}}</span>{{end}}</span>
+      <span class="affiche-nom">{{.Title}}</span><span class="affiche-detail">{{if .Year}}{{.Year}}{{end}}</span></a>
+  </li>{{end}}
+</ul>{{end}}
 {{end}}
 </div>
 {{end}}

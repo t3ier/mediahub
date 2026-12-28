@@ -433,17 +433,8 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 .titre-ligne .detail { display: block; color: var(--texte-discret); font-size: var(--texte-xs); }
 
 /* Résultats de recherche (affiche + texte) */
-.resultats { display: grid; gap: var(--e4); grid-template-columns: repeat(auto-fill, minmax(var(--larg-resultat), 1fr)); }
-.resultat { display: grid; grid-template-columns: calc(var(--larg-affiche) * 0.8) minmax(0, 1fr); gap: var(--e4); align-items: start; }
-.resultat .vignette { width: 100%; border-radius: var(--rayon-m); }
-.resultat h2 { font-size: var(--texte-l); }
-.resultat .synopsis { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: var(--texte-discret); font-size: var(--texte-s); }
-.resultat details > summary { cursor: pointer; font-weight: var(--graisse-moyenne); color: var(--accent); }
 @media (max-width: 639px) {
-  .resultats { grid-template-columns: minmax(0, 1fr); }
   /* Formulaire d'ajout ouvert : il prend toute la largeur de la carte, l'affiche et le résumé s'effacent. */
-  .resultat:has(.ajout[open]) { grid-template-columns: minmax(0, 1fr); }
-  .resultat:has(.ajout[open]) > .vignette, .resultat:has(.ajout[open]) .synopsis { display: none; }
 }
 
 /* Suggestions avec vignette */
@@ -483,15 +474,6 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 .suppression[open] { flex-basis: 100%; margin-left: var(--e0); }
 
 /* Résultats d'ajout : le bouton reste toujours en bas de la carte */
-.resultat { align-items: stretch; }
-.resultat .vignette { align-self: start; }
-.resultat-corps { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
-.resultat .synopsis { min-height: var(--haut-synopsis); }
-.resultat .ajout { margin-top: auto; padding-top: var(--e2); }
-.resultat .ajout > summary { display: inline-flex; list-style: none; }
-.resultat .ajout > summary::-webkit-details-marker { display: none; }
-.resultat .ajout[open] > summary { margin-bottom: var(--e3); /* exception : contenu d'un <details> */ }
-.resultat .ajout form { display: grid; gap: var(--e2); }
 
 /* Réglages : tuiles à hauteur égale */
 .titre-section { font-size: var(--texte-xl); font-weight: var(--graisse-titre); }
