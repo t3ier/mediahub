@@ -326,7 +326,8 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 @keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes brille { to { background-position: -200% 0; } }
-.contenu > *:not(.barre-haut, .carrousel) { animation: fondu var(--duree) var(--sortie); }
+/* À l’accueil, rien ne s’anime à l’ouverture : la première affiche est là d’emblée, le carrousel ne s’anime qu’au premier changement. */
+.contenu:not(:has(> .carrousel)) > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: var(--duree-instant) !important; animation-iteration-count: 1 !important; transition-duration: var(--duree-instant) !important; scroll-behavior: auto !important; } }
 .search select, .options select { width: auto; }
 
@@ -468,6 +469,7 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Compteur d'onglet */
 .compte { display: inline-flex; align-items: center; justify-content: center; min-width: var(--taille-compte); height: var(--taille-compte-h); padding: var(--e0) var(--e1); border-radius: var(--rayon-rond); background: var(--accent-doux); color: var(--accent); font-size: var(--texte-xs); font-weight: var(--graisse-forte); font-variant-numeric: tabular-nums; }
 .compte.zero { background: var(--surface-2); color: var(--texte-discret); }
+.compte.compte-dl .icone { width: var(--e3); height: var(--e3); }
 .compte.compte-dl { gap: var(--e0); background: var(--info-doux); color: var(--info); }
 
 /* Barres d'actions : tout sur une ligne qui passe à la suivante seulement si nécessaire */
@@ -592,6 +594,7 @@ details[open] > summary.btn::after { rotate: 180deg; }
 .affiche-image > .badge { position: absolute; inset: auto var(--e1) var(--e1) auto; background: var(--fond); }
 .pastille-plus { display: inline-flex; padding: var(--e1); border-radius: var(--rayon-rond); background: var(--fond); color: var(--texte); }
 .affiche-image > .pastille-plus { position: absolute; inset: auto auto var(--e1) var(--e1); }
+.contenu:has(> .fiche [data-ouvre="fiche-ajout"], > .fiche > .fiche-corps) > .titre-tel { display: none; }
 .heros-ajout { display: flex; align-items: center; gap: var(--e2); }
 .affiche-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-s); font-weight: var(--graisse-moyenne); }
 .affiche-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-xs); color: var(--texte-discret); }
@@ -699,6 +702,7 @@ select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte);
   .fiche-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; }
   .fiche-actions > form { display: grid; }
   .fiche-actions .btn-s { flex-direction: column; justify-content: center; gap: var(--e1); width: 100%; min-width: 0; height: auto; padding: var(--e2) var(--e0); border-radius: var(--rayon-m); font-size: var(--texte-xs); }
+  .fiche-actions > .btn-s[data-ouvre="fiche-ajout"] { flex-direction: row; gap: var(--e2); padding-block: var(--e3); font-size: var(--texte-corps); }
   .fiche-actions > a.btn-s.cache-tel { display: none; } /* l'import manuel reste disponible sur grand écran */
 }
 /* Agenda : la date en séparateur sur le fond, avec l'écart en jours, puis les sorties du jour. */
@@ -1016,12 +1020,14 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
 /* Carrousel d'accueil : une image par écran, défilement au doigt, points pour choisir. */
 .carrousel { position: relative; margin-inline: calc(var(--pad) * -1); /* exception : les images occupent toute la largeur */ }
 .carrousel-piste { display: grid; touch-action: pan-y; list-style: none; padding: var(--e0); margin: var(--e0); -webkit-mask-image: var(--fondu-bas); mask-image: var(--fondu-bas); }
-.carrousel-piste > .heros { grid-area: 1 / 1; min-width: 0; margin: var(--e0); opacity: 0; visibility: hidden; transition: opacity var(--duree-fondu) linear, visibility var(--duree-fondu) linear; }
+.carrousel-piste > .heros { grid-area: 1 / 1; min-width: 0; margin: var(--e0); opacity: 0; visibility: hidden; }
+.anime .carrousel-piste > .heros { transition: opacity var(--duree-fondu) linear, visibility var(--duree-fondu) linear; }
 .carrousel-piste > .heros.actif { opacity: 1; visibility: visible; }
 .heros-lien { position: absolute; inset: 0; z-index: 2; }
 /* Zoom lent de l'image affichée ; en partant elle garde sa taille le temps du fondu, puis revient sans qu'on le voie. */
-.carrousel-piste .heros > img { transition: transform 0s linear var(--duree-fondu); }
-.carrousel-piste .heros.actif > img { transform: scale(1.1); transition: transform var(--duree-diapo) linear; }
+.anime .carrousel-piste .heros > img { transition: transform 0s linear var(--duree-fondu); }
+.carrousel-piste .heros.actif > img { transform: scale(1.1); }
+.anime .carrousel-piste .heros.actif > img { transition: transform var(--duree-diapo) linear; }
 @media (prefers-reduced-motion: reduce) { .carrousel-piste .heros.actif > img { transform: none; } }
 .carrousel-points { position: absolute; inset: auto 0 var(--e0); z-index: 3; display: flex; justify-content: center; }
 .carrousel-points > button.carrousel-point { width: auto; min-width: 0; height: var(--haut-tactile); min-height: 0; padding: var(--e0) var(--e1); border: 0; background: transparent; color: var(--texte); }
@@ -1030,7 +1036,8 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
 /* Ambiance : l'image affichée, très floutée, éclaire la page autour d'elle. */
 .carrousel, .fiche { position: relative; isolation: isolate; }
 .ambiance { position: absolute; inset: var(--decal-ambiance) var(--e0) auto; z-index: -1; height: var(--haut-ambiance); pointer-events: none; }
-.ambiance > img { position: absolute; top: var(--e0); left: var(--e0); width: 20%; height: 20%; object-fit: cover; transform: scale(5); transform-origin: top left; filter: blur(calc(var(--flou-ambiance) / 5)) saturate(1.6); opacity: 0; transition: opacity var(--duree-fondu) linear; }
+.ambiance > img { position: absolute; top: var(--e0); left: var(--e0); width: 20%; height: 20%; object-fit: cover; transform: scale(5); transform-origin: top left; filter: blur(calc(var(--flou-ambiance) / 5)) saturate(1.6); opacity: 0; }
+.anime .ambiance > img { transition: opacity var(--duree-fondu) linear; }
 .ambiance > img.actif { opacity: var(--force-ambiance); }
 .eco .ambiance { display: none; }
 /* L'image se fond vers le bas dans la page : pas de bord net, le halo la prolonge. */

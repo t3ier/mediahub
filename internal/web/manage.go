@@ -69,6 +69,12 @@ type addData struct {
 	Roots    []string
 	NoKey    bool
 	Err      string
+	Fiche    *ficheAjout // fiche d'un titre absent de la bibliothèque
+}
+
+type ficheAjout struct {
+	tmdb.Details
+	Extrait string
 }
 
 func (s *Server) tmdbClient() *tmdb.Client {
@@ -86,9 +92,25 @@ func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Ses
 	}
 	d := addData{Kind: kind, Q: strings.TrimSpace(r.URL.Query().Get("q")), Exists: map[int]int64{},
 		Profiles: addmedia.Profiles(s.Store.DB, kind), Roots: addmedia.RootsFor(s.Store.DB, kind)}
+	title := "Ajouter"
 	c := s.tmdbClient()
 	if c == nil {
 		d.NoKey = true
+	} else if id, _ := strconv.Atoi(r.URL.Query().Get("tmdb")); id > 0 {
+		var have int64
+		if s.Store.DB.QueryRow(`SELECT id FROM media WHERE kind=? AND tmdb_id=?`, kind, id).Scan(&have) == nil {
+			http.Redirect(w, r, fmt.Sprintf("/media/%d", have), http.StatusSeeOther)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		det, err := c.Details(ctx, kind, id)
+		if err != nil {
+			s.Log.Warn("fiche TMDB", "err", err)
+			d.Err = "La fiche n'a pas pu être lue sur TMDB. Réessaie dans un instant."
+		} else {
+			d.Fiche, title = &ficheAjout{*det, extrait(det.Overview, 250)}, det.Title
+		}
 	} else if d.Q != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
@@ -105,7 +127,7 @@ func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Ses
 			}
 		}
 	}
-	s.render(w, "ajouter", http.StatusOK, view{Title: "Ajouter", Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+	s.render(w, "ajouter", http.StatusOK, view{Title: title, Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
 }
 
 func (s *Server) addSubmit(w http.ResponseWriter, r *http.Request, sess *store.Session) {

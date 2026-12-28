@@ -2,9 +2,9 @@
 {{with .Data}}
 <h1 class="sr-only">Accueil</h1>
 {{if .Heroes}}<section class="carrousel" aria-label="À la une" data-carrousel>
-  <div class="ambiance" aria-hidden="true">{{range $i, $h := .Heroes}}<img{{if not $i}} class="actif"{{end}} src="{{poster .Image 342}}" width="300" height="169" alt="" loading="lazy" decoding="async">{{end}}</div>
+  <div class="ambiance" aria-hidden="true">{{range $i, $h := .Heroes}}<img{{if not $i}} class="actif"{{end}} src="{{poster .Image 342}}" width="300" height="169" alt="" loading="{{if $i}}lazy{{else}}eager{{end}}" decoding="async">{{end}}</div>
   <ul class="carrousel-piste" data-piste>{{range $i, $h := .Heroes}}<li class="heros{{if not $i}} actif{{end}}">
-    <img src="{{poster .Image 1280}}" srcset="{{poster .Image 780}} 780w, {{poster .Image 1280}} 1280w, {{poster .Image 1920}} 1920w" sizes="(max-width: 639px) 140vw, 100vw" width="1280" height="720" alt="" decoding="async" loading="{{if $i}}lazy{{else}}eager{{end}}">
+    <img src="{{poster .Image 1280}}" srcset="{{poster .Image 780}} 780w, {{poster .Image 1280}} 1280w, {{poster .Image 1920}} 1920w" sizes="(max-width: 639px) 140vw, 100vw" width="1280" height="720" alt="" {{if $i}}loading="lazy" decoding="async"{{else}}loading="eager" fetchpriority="high" decoding="sync"{{end}}>
     <div class="heros-texte"><p class="heros-titre">{{.Title}}</p>{{if not .ID}}<p class="heros-ajout"><span class="pastille-plus" title="À ajouter">{{icon "signe-plus"}}</span>{{.Sub}}</p>{{else if .Sub}}<p>{{.Sub}}</p>{{end}}</div>
     <a class="heros-lien" href="{{.Href}}" aria-label="{{if .ID}}Voir la fiche de{{else}}Ajouter{{end}} {{.Title}}"></a>
   </li>{{end}}</ul>

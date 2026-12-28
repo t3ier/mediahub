@@ -1,5 +1,35 @@
 {{define "content"}}
 {{with .Data}}
+{{if .Fiche}}{{with .Fiche}}
+<div class="fiche{{if .Backdrop}} avec-fond{{end}}">
+{{if or .Backdrop .Poster}}<div class="ambiance" aria-hidden="true"><img class="actif" src="{{if .Backdrop}}{{poster .Backdrop 342}}{{else}}{{poster .Poster 92}}{{end}}" width="300" height="169" alt="" loading="lazy" decoding="async"></div>{{end}}
+{{if .Poster}}<img class="fiche-affiche" src="{{poster .Poster 342}}" srcset="{{poster .Poster 342}} 1x, {{poster .Poster 780}} 2x" width="342" height="513" alt="Affiche de {{.Title}}" loading="lazy" decoding="async">{{end}}
+<div class="fiche-corps">
+{{if .Backdrop}}<section class="heros">
+  <img src="{{poster .Backdrop 1280}}" srcset="{{poster .Backdrop 780}} 780w, {{poster .Backdrop 1280}} 1280w, {{poster .Backdrop 1920}} 1920w" sizes="(max-width: 639px) 140vw, 100vw" width="1280" height="720" alt="" loading="eager" decoding="async">
+  <div class="heros-texte"><h1 class="heros-titre">{{.Title}}</h1>{{template "ajout-reperes" .}}</div>
+</section>{{else}}<h1 class="fiche-titre">{{.Title}}</h1>
+{{template "ajout-reperes" .}}{{end}}
+  <div class="fiche-actions" role="toolbar" aria-label="Actions sur {{.Title}}">
+    <button type="button" class="btn-s" data-ouvre="fiche-ajout">{{icon "signe-plus"}}Ajouter à la bibliothèque</button>
+  </div>
+{{if .Extrait}}<div class="synopsis replie"><p class="replie-debut">{{.Extrait}}</p><p class="replie-suite">{{.Overview}}</p><label class="bascule"><input type="checkbox" class="sr-only" autocomplete="off"><span class="ouvrir">Afficher la suite</span><span class="masquer">Masquer</span></label></div>
+{{else if .Overview}}<p class="synopsis">{{.Overview}}</p>{{end}}
+<dl class="meta">
+  {{if .Genres}}<dt>Genres</dt><dd class="pastilles">{{range .Genres}}<span class="badge">{{.}}</span>{{end}}</dd>{{end}}
+  {{if and .Original (ne .Original .Title)}}<dt>Titre original</dt><dd>{{.Original}}</dd>{{end}}
+</dl>
+</div></div>
+<dialog id="fiche-ajout" class="fenetre fenetre-petite" aria-labelledby="fiche-ajout-t">
+<form method="post" action="/ajouter"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="type" value="{{.Kind}}"><input type="hidden" name="tmdb" value="{{.ID}}">
+  <div class="fenetre-tete"><span class="puce accent">{{icon "signe-plus"}}</span><div><h2 id="fiche-ajout-t">Ajouter « {{.Title}} »</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps">
+    {{template "champs-ajout" $.Data}}
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+</form>
+</dialog>
+{{end}}{{else}}
 {{/* data-partiel="liens" : le choix Série / Film ne recharge que ce bloc */}}
 <div id="ajouter" class="pile" data-partiel="liens">
 <div class="entete"><h1 class="sr-only">Ajouter {{if eq .Kind "movie"}}un film{{else}}une série{{end}}</h1>
@@ -10,9 +40,9 @@
 {{if .Hits}}<div class="resultats">{{end}}
 {{range .Hits}}
 <div class="card resultat">
-  {{if .Poster}}<img class="vignette" src="{{poster .Poster 185}}" width="185" height="278" alt="Affiche de {{.Title}}" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-vide">{{iconl "image"}}</span>{{end}}
+  <a href="/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}" title="Voir la fiche de {{.Title}}">{{if .Poster}}<img class="vignette" src="{{poster .Poster 185}}" width="185" height="278" alt="Affiche de {{.Title}}" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-vide">{{iconl "image"}}</span>{{end}}</a>
   <div class="resultat-corps">
-  <h2>{{.Title}}{{if .Year}} <span class="muted">({{.Year}})</span>{{end}}</h2>
+  <h2><a href="/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}">{{.Title}}</a>{{if .Year}} <span class="muted">({{.Year}})</span>{{end}}</h2>
   {{if and .Original (ne .Original .Title)}}<p class="muted">Titre original : {{.Original}}</p>{{end}}
   <p class="synopsis">{{.Overview}}</p>
   {{with index $.Data.Exists .ID}}<p><span class="badge ok">Dans la bibliothèque</span> <a href="/media/{{.}}">ouvrir</a></p>
@@ -20,15 +50,7 @@
   <details class="ajout"><summary class="btn btn-secondaire btn-s">Ajouter à la bibliothèque</summary>
   <form method="post" action="/ajouter">
     <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="type" value="{{$.Data.Kind}}"><input type="hidden" name="tmdb" value="{{.ID}}">
-    <label>Profil de qualité <select name="profil">{{range $.Data.Profiles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <label>Dossier racine <select name="racine">{{range $.Data.Roots}}<option>{{.}}</option>{{end}}</select></label>
-    {{if eq $.Data.Kind "series"}}
-    <label>Type <select name="serie_type"><option value="standard">Standard</option><option value="anime">Anime</option><option value="daily">Quotidienne</option></select></label>
-    <label>Épisodes surveillés <select name="episodes"><option value="all">Tous</option><option value="future">À venir seulement</option><option value="none">Aucun</option></select></label>
-    {{else}}
-    <label>Disponibilité minimale <select name="disponibilite"><option value="released">Sorti</option><option value="inCinemas">En salles</option><option value="announced">Annoncé</option></select></label>
-    {{end}}
-    <label><input type="checkbox" name="recherche" value="1" checked> Lancer une recherche après l'ajout</label>
+    {{template "champs-ajout" $.Data}}
     <button type="submit">{{icon "ajouter"}}Ajouter</button>
   </form>
   </details>
@@ -40,4 +62,17 @@
 {{end}}
 </div>
 {{end}}
+{{end}}
+{{end}}
+{{define "ajout-reperes"}}<p class="reperes">{{if .Year}}<span>{{.Year}}</span>{{end}}<span>{{if eq .Kind "movie"}}{{if .Runtime}}{{.Runtime}} min{{else}}Film{{end}}{{else}}Série{{end}}</span></p>{{end}}
+{{define "champs-ajout"}}
+    <label>Profil de qualité <select name="profil">{{range .Profiles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label>Dossier racine <select name="racine">{{range .Roots}}<option>{{.}}</option>{{end}}</select></label>
+    {{if eq .Kind "series"}}
+    <label>Type <select name="serie_type"><option value="standard">Standard</option><option value="anime">Anime</option><option value="daily">Quotidienne</option></select></label>
+    <label>Épisodes surveillés <select name="episodes"><option value="all">Tous</option><option value="future">À venir seulement</option><option value="none">Aucun</option></select></label>
+    {{else}}
+    <label>Disponibilité minimale <select name="disponibilite"><option value="released">Sorti</option><option value="inCinemas">En salles</option><option value="announced">Annoncé</option></select></label>
+    {{end}}
+    <label><input type="checkbox" name="recherche" value="1" checked> Lancer une recherche après l'ajout</label>
 {{end}}

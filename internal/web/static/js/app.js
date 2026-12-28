@@ -369,7 +369,7 @@
     var fixe = matchMedia("(prefers-reduced-motion: reduce)").matches, minuteur, courante = 0, depart = null;
     function attend() { clearTimeout(minuteur); if (n > 1 && !fixe) minuteur = setTimeout(function () { if (document.hidden) attend(); else montre(courante + 1); }, 7000); }
     function montre(i) {
-      courante = (i + n) % n;
+      courante = (i + n) % n; c.classList.add("anime");
       [diapos, halos].forEach(function (l) { l.forEach(function (x, k) { x.classList.toggle("actif", k === courante); }); });
       points.forEach(function (p, k) { p.setAttribute("aria-current", k === courante ? "true" : "false"); });
       attend();

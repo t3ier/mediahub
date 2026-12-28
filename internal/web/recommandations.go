@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -55,7 +54,7 @@ func (s *Server) owned(ctx context.Context, h tmdb.Hit) bool {
 }
 
 func addURL(h tmdb.Hit) string {
-	return "/ajouter?type=" + h.Kind + "&q=" + url.QueryEscape(h.Title)
+	return "/ajouter?type=" + h.Kind + "&tmdb=" + strconv.Itoa(h.ID)
 }
 
 // genreIDs : identifiants TMDB (film, série) de chaque thème ; 0 : TMDB n'a pas ce genre pour ce type.

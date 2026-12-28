@@ -104,14 +104,21 @@ type themeRow struct {
 	Items []posterRow
 }
 
-// themeRows : trois thèmes différents chaque jour, films et séries mêlés ; un thème trop maigre (moins de 8 titres)
+// themeRows : neuf thèmes, qui changent chaque jour (Romance toujours), films et séries mêlés ; un thème trop maigre (moins de 8 titres)
 // est passé, et un titre n'apparaît que dans une rangée.
 func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 	tmdb, stop := context.WithTimeout(ctx, 4*time.Second) // l'accueil n'attend pas TMDB plus longtemps
 	defer stop()
-	vus := map[int64]bool{}
-	for i := 0; i < len(themeNames) && len(out) < 3; i++ {
-		t := themeNames[(day*3+i)%len(themeNames)]
+	vus, proposes := map[int64]bool{}, map[string]bool{}
+	var order [][2]string
+	for i := range themeNames {
+		if t := themeNames[(day*3+i)%len(themeNames)]; t[0] != "Romance" {
+			order = append(order, t)
+		}
+	}
+	order = slices.Insert(order, 2, [2]string{"Romance", "Romance"})
+	for i := 0; i < len(order) && len(out) < 9; i++ {
+		t := order[i]
 		rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+posterSQL+` FROM media m
 			WHERE EXISTS (SELECT 1 FROM json_each(m.raw,'$.genres') g WHERE g.value=?) AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
 			ORDER BY (m.id*?)%1009, m.id LIMIT 60`, t[0], day%997+2)
@@ -126,12 +133,20 @@ func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 			}
 		}
 		rows.Close()
-		if len(row.Items) >= 8 {
+		// ce que la bibliothèque n'a pas encore, pour compléter la rangée
+		var news []posterRow
+		for _, p := range s.discover(tmdb, t[0], max(6, 14-len(row.Items)), day) {
+			if !proposes[p.Add] {
+				news = append(news, p)
+			}
+		}
+		if len(row.Items)+len(news) >= 8 {
 			for _, p := range row.Items {
 				vus[p.ID] = true
 			}
 			// un titre à ajouter tous les trois, pour qu'on les voie sans faire défiler
-			for i, p := range s.discover(tmdb, t[0], 6, day) {
+			for i, p := range news {
+				proposes[p.Add] = true
 				row.Items = slices.Insert(row.Items, min(3*i+2, len(row.Items)), p)
 			}
 			out = append(out, row)
