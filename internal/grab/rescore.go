@@ -4,15 +4,20 @@ import (
 	"encoding/json"
 	"path"
 	"slices"
+	"sync"
 
 	"mediahub/internal/decide"
 	"mediahub/internal/observe"
 )
 
+var rescoreMu sync.Mutex
+
 // Rescore recalcule formats et score de tous les fichiers en place et des téléchargements en cours, après un
 // changement de format ou de profil : sans cela, d'anciens scores seraient comparés à de nouveaux. Les pistes audio
 // réelles ont ensuite le dernier mot. Renvoie le nombre de fichiers dont le score a changé.
 func (s *Service) Rescore() (int, error) {
+	rescoreMu.Lock() // deux recalculs à la fois écriraient chacun leurs points
+	defer rescoreMu.Unlock()
 	env, err := observe.LoadEnv(s.DB)
 	if err != nil {
 		return 0, err
@@ -98,7 +103,11 @@ func (s *Service) Rescore() (int, error) {
 			changed++
 		}
 	}
-	_, err = s.CheckAudio(0, false)
+	if _, err = s.CheckAudio(0, false); err != nil {
+		return changed, err
+	}
+	// le contrôle des pistes est long : un profil modifié entre-temps a le dernier mot sur les points
+	_, err = s.Revalue()
 	return changed, err
 }
 
