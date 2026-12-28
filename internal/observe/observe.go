@@ -37,6 +37,7 @@ func LoadApp(db *sql.DB, app string) (*decide.App, error) {
 			rows.Close()
 			return nil, fmt.Errorf("profil %s: %w", app, err)
 		}
+		p.QualityMode = decision.ModeDefinition // une seule méthode : la définition puis le score
 		a.Profiles[p.ID] = p
 	}
 	rows.Close()

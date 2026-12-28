@@ -99,23 +99,15 @@ func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *Quality
 	return p.QualityCutoffNotMet(cur, next) || p.customFormatCutoffNotMet(curFormats)
 }
 
-// compareFull départage deux qualités par la définition puis la source (l'ordre du profil).
-func (p *Profile) compareFull(a, b int) int {
-	if c := p.compareQuality(a, b); c != 0 {
-		return c
-	}
-	return max(-1, min(1, p.Index(a)-p.Index(b)))
-}
-
 // ScoreFirst : le profil utilise la règle « score d'abord » avec ses deux seuils.
-func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 && p.QualityMode != ModeScore }
+func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 }
 
 // Replaces dit si la qualité et le score « next » l'emportent sur « cur » selon les deux seuils : descendre de qualité
 // demande un gain d'au moins DownGap (et jamais sous Floor), monter demande une variation d'au moins UpGap, et à qualité
 // égale le meilleur score gagne.
 func (p *Profile) Replaces(curID, curScore, nextID, nextScore int) bool {
 	d := nextScore - curScore
-	switch q := p.compareFull(nextID, curID); {
+	switch q := p.compareQuality(nextID, curID); {
 	case q < 0:
 		return d >= p.DownGap && !(p.resolutions[curID] >= p.Floor && p.resolutions[nextID] < p.Floor)
 	case q > 0:
@@ -129,7 +121,7 @@ func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next Qu
 	if !p.UpgradeAllowed {
 		return RejectUpgradesNotAllowed
 	}
-	q, d := p.compareFull(next.ID, cur.ID), nextScore-curScore
+	q, d := p.compareQuality(next.ID, cur.ID), nextScore-curScore
 	if rev := next.Revision.compare(cur.Revision); q == 0 && s.PreferPropers && rev != 0 && cur.ID == next.ID && d >= 0 {
 		if rev > 0 {
 			return RejectNone
@@ -145,7 +137,7 @@ func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next Qu
 		}
 		return RejectCustomFormatScore
 	}
-	if q > 0 && p.compareFull(cur.ID, p.Cutoff) < 0 { // qualité voulue pas encore atteinte
+	if q > 0 && p.compareQuality(cur.ID, p.Cutoff) < 0 { // qualité voulue pas encore atteinte
 		return RejectNone
 	}
 	switch {

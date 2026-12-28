@@ -84,7 +84,7 @@ func (s *Server) heroes(ctx context.Context, today string) (out []heroRow) {
 			continue
 		}
 		if season > 0 {
-			h.Sub = fmt.Sprintf("Saison %d, épisode %d, le %s", season, num, fr.ISODate(date))
+			h.Sub = fmt.Sprintf("S%02dE%02d le %s", season, num, fr.ISODate(date))
 		} else {
 			h.Sub = "Sorti le " + fr.ISODate(date)
 		}

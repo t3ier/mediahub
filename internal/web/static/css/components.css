@@ -1009,7 +1009,8 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
 /* Zoom lent de l'image affichée ; en partant elle garde sa taille le temps du fondu, puis revient sans qu'on le voie. */
 .anime .carrousel-piste .heros > img { transition: transform 0s linear var(--duree-fondu); }
 .carrousel-piste .heros.actif > img { transform: scale(1.1); }
-.anime .carrousel-piste .heros.actif > img { transition: transform var(--duree-diapo) linear; }
+.carrousel-piste .heros.actif > img { transition: transform var(--duree-diapo) linear; }
+@starting-style { .carrousel-piste .heros.actif > img { transform: none; } } /* la première affiche zoome aussi à l'ouverture */
 @media (prefers-reduced-motion: reduce) { .carrousel-piste .heros.actif > img { transform: none; } }
 .carrousel-points { position: absolute; inset: auto 0 var(--e0); z-index: 3; display: flex; justify-content: center; }
 .carrousel-points > button.carrousel-point { width: auto; min-width: 0; height: var(--haut-tactile); min-height: 0; padding: var(--e0) var(--e1); border: 0; background: transparent; color: var(--texte); }

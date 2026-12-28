@@ -183,3 +183,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Meilleures versions** : deux tâches réglables, toutes les 3 h pour ce qui a moins d’un mois, une fois par semaine pour le reste ; jamais pour un fichier au plafond de son profil.
 - **Score ou qualité** (réglable par profil) : un grand écart de score l’emporte sur la qualité, un petit écart laisse décider la qualité ; part minimale d’un pack à améliorer réglable.
 - **Fin de partage** : après l’import, la durée de l’indexeur est confiée à qBittorrent, qui retire seul le torrent et ses fichiers, même mediahub éteint. Un torrent écarté à l’import suit la même règle.
+- **Une seule méthode de comparaison** : la définition puis le score (la source ne départage que les égalités) ; plus de choix dans les profils. Carrousel : « S01E02 le JJ/MM/AAAA », zoom dès la première affiche.

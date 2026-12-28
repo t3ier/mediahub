@@ -149,7 +149,6 @@ type profScore struct {
 	Score int
 }
 type profEdit struct {
-	QualityMode                       string
 	DownGap, UpGap, Floor, PackShare  int
 	App, Label                        string
 	ID                                int
@@ -175,7 +174,6 @@ func (s *Server) profileForm(w http.ResponseWriter, r *http.Request, sess *store
 	n := func(k string) int { f, _ := o[k].(float64); return int(f) }
 	d := profEdit{App: app, Label: appNames[app], ID: id, Name: fmt.Sprint(o["name"]), Cutoff: n("cutoff"), CutoffScore: n("cutoffFormatScore"), MinScore: n("minFormatScore"), MinUpgrade: n("minUpgradeFormatScore")}
 	d.UpgradeAllowed, _ = o["upgradeAllowed"].(bool)
-	d.QualityMode, _ = o["mhQualityMode"].(string)
 	d.DownGap, d.UpGap, d.Floor, d.PackShare = n("mhDownGap"), n("mhUpGap"), n("mhFloor"), n("mhPackShare")
 	if d.PackShare == 0 {
 		d.PackShare = 50
@@ -215,7 +213,7 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 		return
 	}
 	_ = r.ParseForm()
-	u := cfgedit.ProfileUpdate{Name: r.PostFormValue("nom"), UpgradeAllowed: r.PostFormValue("upgrade") == "1", QualityMode: r.PostFormValue("mode"), DownGap: atoi(r.PostFormValue("ecart_descente")), UpGap: atoi(r.PostFormValue("ecart_montee")), Floor: atoi(r.PostFormValue("plancher")), PackShare: atoi(r.PostFormValue("part_pack")), Cutoff: atoi(r.PostFormValue("seuil")),
+	u := cfgedit.ProfileUpdate{Name: r.PostFormValue("nom"), UpgradeAllowed: r.PostFormValue("upgrade") == "1", DownGap: atoi(r.PostFormValue("ecart_descente")), UpGap: atoi(r.PostFormValue("ecart_montee")), Floor: atoi(r.PostFormValue("plancher")), PackShare: atoi(r.PostFormValue("part_pack")), Cutoff: atoi(r.PostFormValue("seuil")),
 		CutoffScore: atoi(r.PostFormValue("score_seuil")), MinScore: atoi(r.PostFormValue("score_min")), MinUpgrade: atoi(r.PostFormValue("score_diff")),
 		Allowed: map[int]bool{}, Scores: map[int]int{}}
 	for k, v := range r.PostForm {

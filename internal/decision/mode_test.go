@@ -31,7 +31,6 @@ func TestModeDefinition(t *testing.T) {
 		{"définition : sous l'écart minimal, non", ModeDefinition, bluray, web, []int{1}, []int{3}, false},
 		{"définition : jamais une définition inférieure", ModeDefinition, bluray, hd, []int{1}, []int{2}, false},
 		{"définition : le REPACK d'une autre source ne compte pas", ModeDefinition, bluray, repack, []int{2}, []int{1}, false},
-		{"score seul : un 720p mieux noté remplace", ModeScore, bluray, hd, []int{1}, []int{2}, true},
 	} {
 		got := parse(c.mode).IsUpgradable(s, c.cur, c.curF, c.next, c.newF)
 		if (got == RejectNone) != c.ok {

@@ -22,15 +22,15 @@ type Profile struct {
 	MinFormatScore        int
 	MinUpgradeFormatScore int
 	UpgradeAllowed        bool
-	// DownGap : gain de score exigé pour passer à une qualité inférieure (0 : règle désactivée, la qualité passe d'abord
-	// comme le décrit QualityMode). UpGap : variation de score minimale pour monter de qualité (négative : une baisse est
-	// tolérée). Floor : définition sous laquelle on ne descend jamais (0 : aucune). PackShare : part en % des fichiers en
-	// place qu'un pack doit améliorer pour être pris quand rien ne manque (0 : 50).
+	// DownGap : gain de score exigé pour passer à une définition inférieure (0 : jamais). UpGap : variation de score
+	// minimale pour monter de définition (négative : une baisse est tolérée). Floor : définition sous laquelle on ne
+	// descend jamais (0 : aucune). PackShare : part en % des épisodes en place qu'un pack doit améliorer pour être pris
+	// quand rien ne manque (0 : 50).
 	DownGap, UpGap, Floor, PackShare int
-	QualityMode           string // ModeExact (défaut), ModeDefinition ou ModeScore : ce qui passe avant le score
-	resolutions           map[int]int
-	items                 []profileItem
-	scores                map[int]int
+	QualityMode                      string // ModeDefinition dans l'application ; ModeExact sert à vérifier la fidélité à Sonarr/Radarr
+	resolutions                      map[int]int
+	items                            []profileItem
+	scores                           map[int]int
 }
 
 // ParseProfile lit le JSON d'un profil de qualité de l'API.
@@ -135,7 +135,6 @@ func (p *Profile) Index(id int) int {
 const (
 	ModeExact      = ""           // ordre des qualités du profil (comme Sonarr/Radarr)
 	ModeDefinition = "definition" // la définition (1080p, 4K…), puis le score ; la source ne départage que les égalités
-	ModeScore      = "score"      // le score seul, parmi les qualités acceptées
 )
 
 // Rank est le rang d'une qualité (ou d'un groupe) avant le score, selon le mode du profil (plus grand = meilleur).
@@ -151,11 +150,6 @@ func (p *Profile) Rank(id int) int {
 			}
 		}
 		return 0
-	case ModeScore:
-		if len(p.items) > 0 && p.items[p.Index(id)].Allowed {
-			return 0
-		}
-		return -1
 	}
 	return p.Index(id)
 }

@@ -39,7 +39,6 @@ func num(v any) float64 {
 // ---------- profils ----------
 
 type ProfileUpdate struct {
-	QualityMode                       string // "", "definition" ou "score"
 	DownGap, UpGap, Floor, PackShare  int
 	Name                              string
 	UpgradeAllowed                    bool
@@ -171,12 +170,7 @@ func SaveProfile(db *sql.DB, app string, id int, u ProfileUpdate) error {
 		return errors.New("un profil porte déjà ce nom")
 	}
 	o["name"], o["upgradeAllowed"] = name, u.UpgradeAllowed
-	switch u.QualityMode {
-	case "definition", "score":
-		o["mhQualityMode"] = u.QualityMode
-	default:
-		delete(o, "mhQualityMode")
-	}
+	delete(o, "mhQualityMode") // ancien choix de méthode, retiré
 	if u.DownGap > 0 && u.UpGap <= -u.DownGap {
 		return errors.New("la baisse tolérée pour monter de qualité doit rester plus petite que le gain exigé pour descendre, sinon deux releases se remplaceraient sans fin")
 	}
