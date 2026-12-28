@@ -6,7 +6,7 @@
   <ul class="carrousel-piste" data-piste>{{range $i, $h := .Heroes}}<li class="heros{{if not $i}} actif{{end}}">
     <img src="{{poster .Image 1280}}" srcset="{{poster .Image 780}} 780w, {{poster .Image 1280}} 1280w, {{poster .Image 1920}} 1920w" sizes="(max-width: 639px) 140vw, 100vw" width="1280" height="720" alt="" decoding="async" loading="{{if $i}}lazy{{else}}eager{{end}}">
     <div class="heros-texte"><p class="heros-titre">{{.Title}}</p>{{if .Sub}}<p>{{.Sub}}</p>{{end}}</div>
-    <a class="heros-lien" href="/media/{{.ID}}" aria-label="Voir la fiche de {{.Title}}"></a>
+    <a class="heros-lien" href="{{.Href}}" aria-label="{{if .ID}}Voir la fiche de{{else}}Ajouter{{end}} {{.Title}}"></a>
   </li>{{end}}</ul>
   {{if gt (len .Heroes) 1}}<div class="carrousel-points">{{range $i, $h := .Heroes}}<button type="button" class="carrousel-point" data-diapo="{{$i}}" title="{{.Title}}" aria-label="Afficher {{.Title}}"{{if not $i}} aria-current="true"{{end}}></button>{{end}}</div>{{end}}
 </section>{{end}}

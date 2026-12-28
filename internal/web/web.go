@@ -70,6 +70,7 @@ type Server struct {
 	assets    *assetSet
 	Imgs      *imgcache.Cache
 	usage     usageCache
+	reco      recoCache
 	caps      capsCache
 	bgSearch  sync.Mutex // recherches en arrière-plan : un lot à la fois
 	metr      metricsRing

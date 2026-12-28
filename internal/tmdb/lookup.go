@@ -9,6 +9,7 @@ import (
 
 // Hit : un résultat de recherche.
 type Hit struct {
+	Backdrop string // grande image (Recent seulement)
 	ID       int
 	Title    string
 	Original string
@@ -41,6 +42,27 @@ func year(d string) int {
 		fmt.Sscanf(d[:4], "%d", &y)
 	}
 	return y
+}
+
+// Recent : films populaires sortis en numérique ou en disque en France entre from et to (donc trouvables), titres en
+// français, avec leur grande image.
+func (c *Client) Recent(ctx context.Context, from, to string) ([]Hit, error) {
+	var hits []Hit
+	for _, page := range []string{"1", "2"} {
+		var out struct {
+			Results []hitRaw `json:"results"`
+		}
+		if err := c.getQ(ctx, "/discover/movie", "fr-FR", url.Values{"region": {"FR"}, "with_release_type": {"4|5"}, "release_date.gte": {from},
+			"release_date.lte": {to}, "sort_by": {"popularity.desc"}, "vote_count.gte": {"100"}, "include_adult": {"false"}, "page": {page}}, &out); err != nil {
+			return hits, err
+		}
+		for _, r := range out.Results {
+			if r.BackdropPath != "" {
+				hits = append(hits, Hit{ID: r.ID, Kind: "movie", Title: r.Title, Year: year(r.ReleaseDate), Backdrop: "https://image.tmdb.org/t/p/original" + r.BackdropPath})
+			}
+		}
+	}
+	return hits, nil
 }
 
 // Search cherche un film (kind "movie") ou une série (kind "series"), titres en français.

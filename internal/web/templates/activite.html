@@ -26,7 +26,7 @@
   <a href="/activite"{{if eq .Tab "file"}} aria-current="page"{{end}}>File d'attente{{template "n" .QueueN}}</a>
   <a href="/activite?onglet=historique"{{if eq .Tab "historique"}} aria-current="page"{{end}}>Historique{{template "n" .HistoryN}}</a>
   <a href="/activite?onglet=blocklist"{{if eq .Tab "blocklist"}} aria-current="page"{{end}}>Liste de blocage{{template "n" .BlockN}}</a>
-  <a href="/activite?onglet=manquants"{{if eq .Tab "manquants"}} aria-current="page"{{end}}>Manquants{{template "n" .MissingN}}</a>
+  <a href="/activite?onglet=manquants"{{if eq .Tab "manquants"}} aria-current="page"{{end}}>Manquants{{template "n" .MissingN}}{{if .MissingDL}}<span class="compte compte-dl" title="En cours de téléchargement">{{icon "telecharger"}}{{.MissingDL}}</span>{{end}}</a>
 </nav>
 
 {{if eq .Tab "file"}}
@@ -84,7 +84,7 @@
 </table></div>
 
 {{else}}
-<div class="entete"><p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis).{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
+<div class="entete"><p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis){{if .MissingDL}}, dont {{.MissingDL}} {{if gt .MissingDL 1}}sont actuellement{{else}}est actuellement{{end}} en téléchargement{{end}}.{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
 <form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "recherche"}}Rechercher les manquants</button></form></div>
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>
   <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th></tr></thead>

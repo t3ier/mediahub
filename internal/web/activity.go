@@ -64,6 +64,7 @@ type activityData struct {
 	Level       string
 	LoadErr     string
 	MissingN    int
+	MissingDL   int // manquants qu'un téléchargement en cours va apporter
 	Searching   string // « 12 / 160 (films et saisons) » pendant une recherche des manquants
 	QueueN      int
 	HistoryN    int
@@ -134,6 +135,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 	_ = db.QueryRow(`SELECT COUNT(*) FROM history`).Scan(&d.HistoryN)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM blocklist`).Scan(&d.BlockN)
 	d.MissingN = s.missingCount()
+	d.MissingDL = s.missingDownloading()
 	d.Searching = s.missingProgress()
 	// Les affiches sont cherchées une fois le curseur de la liste refermé : la base n'a qu'une connexion, une requête
 	// lancée pendant le parcours des lignes attendrait indéfiniment.
@@ -471,6 +473,29 @@ func (s *Server) missingCount() int {
 	today := time.Now().Format("2006-01-02")
 	_ = s.Store.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM media m WHERE m.kind='movie' AND m.monitored=1 AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id))
 		+ (SELECT COUNT(*) FROM episode e JOIN media m ON m.id=e.media_id WHERE m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0 AND e.air_date<>'' AND e.air_date<=?)`, today).Scan(&n)
+	return n
+}
+
+// missingDownloading compte, parmi les manquants, ceux qu'un téléchargement en cours doit apporter.
+func (s *Server) missingDownloading() (n int) {
+	file := s.queued()
+	if len(file) == 0 {
+		return 0
+	}
+	rows, err := s.Store.DB.Query(`SELECT m.id, 0, 0 FROM media m WHERE m.kind='movie' AND m.monitored=1 AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
+		UNION ALL SELECT m.id, e.season, e.number FROM episode e JOIN media m ON m.id=e.media_id
+		WHERE m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0 AND e.air_date<>'' AND e.air_date<=?`, time.Now().Format("2006-01-02"))
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var season, num int
+		if rows.Scan(&id, &season, &num) == nil && (file[fmt.Sprint(id)] || season > 0 && (file[fmt.Sprintf("%d:%d", id, season)] || file[fmt.Sprintf("%d:%d:%d", id, season, num)])) {
+			n++
+		}
+	}
 	return n
 }
 

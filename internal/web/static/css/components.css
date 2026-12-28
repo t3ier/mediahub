@@ -468,6 +468,7 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Compteur d'onglet */
 .compte { display: inline-flex; align-items: center; justify-content: center; min-width: var(--taille-compte); height: var(--taille-compte-h); padding: var(--e0) var(--e1); border-radius: var(--rayon-rond); background: var(--accent-doux); color: var(--accent); font-size: var(--texte-xs); font-weight: var(--graisse-forte); font-variant-numeric: tabular-nums; }
 .compte.zero { background: var(--surface-2); color: var(--texte-discret); }
+.compte.compte-dl { gap: var(--e0); background: var(--info-doux); color: var(--info); }
 
 /* Barres d'actions : tout sur une ligne qui passe à la suivante seulement si nécessaire */
 .pousse, form.inline.pousse { margin-left: auto; }

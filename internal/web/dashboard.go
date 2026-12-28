@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"mediahub/internal/fr"
@@ -26,6 +27,7 @@ type dashData struct {
 type heroRow struct {
 	ID                int64
 	Title, Image, Sub string
+	Href              string
 }
 
 type posterRow struct {
@@ -84,6 +86,7 @@ func (s *Server) heroes(ctx context.Context, today string) (out []heroRow) {
 		} else {
 			h.Sub = "Sorti le " + fr.ISODate(date)
 		}
+		h.Href = "/media/" + strconv.FormatInt(h.ID, 10)
 		out = append(out, h)
 	}
 	return out
@@ -191,7 +194,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 		rows.Close()
 	}
 	day := time.Now().In(fr.Paris).YearDay()
-	d.Heroes = s.heroes(ctx, today)
+	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(ctx, heroMax/2, day))
 	d.Films, d.SeriesRow = s.posterRows(ctx, "movie", day), s.posterRows(ctx, "series", day)
 	d.Themes = s.themeRows(ctx, day)
 	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d})
