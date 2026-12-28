@@ -30,6 +30,7 @@ type Runner struct {
 	Disp      *notify.Dispatcher // notifications détaillées (peut être nil)
 
 	tickMu       sync.Mutex // le passage à la minute et « lancer maintenant » ne se chevauchent pas
+	searchMu     sync.Mutex
 	retries      sync.Mutex // recherches après échec : une à la fois
 	forceMu      sync.Mutex
 	force        map[string]bool // tâches lancées à la main, à exécuter au prochain Tick
@@ -55,7 +56,13 @@ func (r *Runner) now() time.Time {
 
 // Run boucle jusqu'à l'annulation du contexte, en vérifiant les tâches une fois par minute.
 func (r *Runner) Run(ctx context.Context) {
-	r.Tick(ctx)
+	// deux boucles : les grandes recherches durent des heures et ne doivent jamais retarder le suivi ni les imports
+	go every(ctx, r.searches)
+	every(ctx, r.follow)
+}
+
+func every(ctx context.Context, run func(context.Context)) {
+	run(ctx)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -63,13 +70,31 @@ func (r *Runner) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			r.Tick(ctx)
+			run(ctx)
 		}
 	}
 }
 
 // Tick exécute les tâches dues. Exporté pour les tests.
 func (r *Runner) Tick(ctx context.Context) {
+	r.follow(ctx)
+	r.searches(ctx)
+}
+
+// searches : manquants et meilleures versions, l'un après l'autre ; un passage déjà en cours n'est pas doublé.
+func (r *Runner) searches(ctx context.Context) {
+	if !r.searchMu.TryLock() {
+		return
+	}
+	defer r.searchMu.Unlock()
+	now := r.now()
+	r.autoMissing(ctx, now)
+	r.autoUpgrade(ctx, now, "upgrades-recent")
+	r.autoUpgrade(ctx, now, "upgrades-old")
+}
+
+// follow : suivi des téléchargements, imports et entretien.
+func (r *Runner) follow(ctx context.Context) {
 	r.tickMu.Lock()
 	defer r.tickMu.Unlock()
 	now := r.now()
@@ -80,9 +105,6 @@ func (r *Runner) Tick(ctx context.Context) {
 	r.refreshEpisodes(ctx, now)
 	r.maintainPosters(ctx, now)
 	r.ensureRoots(now)
-	r.autoMissing(ctx, now)
-	r.autoUpgrade(ctx, now, "upgrades-recent")
-	r.autoUpgrade(ctx, now, "upgrades-old")
 	r.checkUpdate(ctx, now)
 	if err := r.Store.PurgeSessions(); err != nil {
 		r.Log.Warn("purge des sessions", "err", err)
