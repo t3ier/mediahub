@@ -99,8 +99,61 @@ func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *Quality
 	return p.QualityCutoffNotMet(cur, next) || p.customFormatCutoffNotMet(curFormats)
 }
 
+// compareFull départage deux qualités par la définition puis la source (l'ordre du profil).
+func (p *Profile) compareFull(a, b int) int {
+	if c := p.compareQuality(a, b); c != 0 {
+		return c
+	}
+	return max(-1, min(1, p.Index(a)-p.Index(b)))
+}
+
+// gapUpgrade : la règle « score d'abord ». Un grand écart de score décide seul, même pour une qualité inférieure ; un
+// petit écart laisse décider la qualité.
+func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next QualityModel, nextScore int) RejectReason {
+	if !p.UpgradeAllowed {
+		return RejectUpgradesNotAllowed
+	}
+	d := nextScore - curScore
+	switch {
+	case d <= -p.ScoreGap:
+		return RejectScoreDrop
+	case d >= p.ScoreGap:
+		if curScore >= p.CutoffFormatScore {
+			return RejectCustomFormatCutoff
+		}
+		return RejectNone
+	}
+	switch q := p.compareFull(next.ID, cur.ID); {
+	case q < 0:
+		return RejectBetterQuality
+	case q > 0:
+		if p.compareFull(cur.ID, p.Cutoff) >= 0 {
+			return RejectQualityCutoff
+		}
+		return RejectNone
+	}
+	if rev := next.Revision.compare(cur.Revision); s.PreferPropers && rev != 0 && cur.ID == next.ID {
+		if rev > 0 {
+			return RejectNone
+		}
+		return RejectBetterRevision
+	}
+	switch {
+	case d <= 0:
+		return RejectCustomFormatScore
+	case curScore >= p.CutoffFormatScore:
+		return RejectCustomFormatCutoff
+	case d < p.MinUpgradeFormatScore:
+		return RejectMinCustomFormatScore
+	}
+	return RejectNone
+}
+
 // IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ».
 func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, next QualityModel, nextFormats []int) RejectReason {
+	if p.ScoreGap > 0 && p.QualityMode != ModeScore {
+		return p.gapUpgrade(s, cur, p.Score(curFormats), next, p.Score(nextFormats))
+	}
 	qualityCompare := p.compareQuality(next.ID, cur.ID)
 	revisionCompare := next.Revision.compare(cur.Revision)
 	// deux sources différentes jugées égales : un REPACK de l'une ne dit rien de l'autre

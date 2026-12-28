@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mediahub/internal/decide"
+	"mediahub/internal/decision"
 	"mediahub/internal/grab"
 	"mediahub/internal/notify"
 	"mediahub/internal/observe"
@@ -74,6 +75,25 @@ func (r *Runner) service() *grab.Service {
 			return qualitySource(e, c.Result)
 		}
 		return 0
+	}
+	setting := func(c observe.Candidate, get func(*decision.Profile) int) int {
+		if e := rules(); e != nil {
+			if p := profileOf(e, c.Result); p != nil {
+				return get(p)
+			}
+		}
+		return 0
+	}
+	svc.ScoreGap = func(c observe.Candidate) int {
+		return setting(c, func(p *decision.Profile) int {
+			if p.QualityMode == decision.ModeScore {
+				return 0
+			}
+			return p.ScoreGap
+		})
+	}
+	svc.PackShare = func(c observe.Candidate) int {
+		return setting(c, func(p *decision.Profile) int { return p.PackShare })
 	}
 	svc.MinGain = func(c observe.Candidate) int {
 		if e := rules(); e != nil {

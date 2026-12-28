@@ -31,10 +31,37 @@ func (s *Service) rank(c observe.Candidate) int {
 // beats : a remplace avantageusement b. Jamais de baisse de score ni de qualité ; au moins l'un des deux progresse.
 func (s *Service) beats(a, b observe.Candidate) bool {
 	ra, rb := s.rank(a), s.rank(b)
+	if gap := s.gap(a); gap > 0 {
+		d := a.Result.Score - b.Result.Score
+		if d >= gap || d <= -gap {
+			return d > 0
+		}
+		if q := s.quality(a, b); q != 0 {
+			return q > 0
+		}
+		return d > 0
+	}
 	if ra < rb || a.Result.Score < b.Result.Score {
 		return false
 	}
 	return a.Result.Score > b.Result.Score || ra > rb
+}
+
+// gap : l'écart de score du profil à partir duquel le score l'emporte sur la qualité (0 : règle désactivée).
+func (s *Service) gap(c observe.Candidate) int {
+	if s.ScoreGap == nil {
+		return 0
+	}
+	return s.ScoreGap(c)
+}
+
+// quality compare la définition puis la source de deux candidats.
+func (s *Service) quality(a, b observe.Candidate) int {
+	x, y := s.rank(a), s.rank(b)
+	if x == y && s.Source != nil {
+		x, y = s.Source(a), s.Source(b)
+	}
+	return max(-1, min(1, x-y))
 }
 
 // improves : a surclasse b assez pour justifier un second téléchargement (écart minimal du profil).
@@ -42,7 +69,7 @@ func (s *Service) improves(a, b observe.Candidate) bool {
 	if !s.beats(a, b) {
 		return false
 	}
-	return s.MinGain == nil || s.rank(a) > s.rank(b) || a.Result.Score-b.Result.Score >= s.MinGain(a)
+	return s.MinGain == nil || s.rank(a) > s.rank(b) || s.gap(a) > 0 && s.quality(a, b) > 0 || a.Result.Score-b.Result.Score >= s.MinGain(a)
 }
 
 // PackEnough : un pack de la saison est téléchargeable (ou déjà couvert par un téléchargement en cours) et aucun épisode trouvé ne le surclasse.
@@ -413,7 +440,13 @@ func (s *Service) packUseful(c observe.Candidate) bool {
 			better++
 		}
 	}
-	return len(owned) == 0 || 2*better >= len(owned)
+	share := 50
+	if s.PackShare != nil {
+		if v := s.PackShare(c); v > 0 {
+			share = v
+		}
+	}
+	return len(owned) == 0 || 100*better >= share*len(owned)
 }
 
 // stillThere : ce que la release apporte est toujours dans la bibliothèque (le film, ou chacun de ses épisodes).

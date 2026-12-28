@@ -181,3 +181,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Import, même nom** : un fichier en place de même nom n’est plus une quarantaine ; le meilleur reste, le reste du pack est importé.
 - **Packs et intégrales** : pris dès qu’un épisode manque ; à l’import, seuls les épisodes manquants ou mieux notés entrent, les autres fichiers ne bougent pas.
 - **Meilleures versions** : deux tâches réglables, toutes les 3 h pour ce qui a moins d’un mois, une fois par semaine pour le reste ; jamais pour un fichier au plafond de son profil.
+- **Score ou qualité** (réglable par profil) : un grand écart de score l’emporte sur la qualité, un petit écart laisse décider la qualité ; part minimale d’un pack à améliorer réglable.
