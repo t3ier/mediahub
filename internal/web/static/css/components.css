@@ -590,6 +590,9 @@ details[open] > summary.btn::after { rotate: 180deg; }
 .affiche-image > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .affiche-vide { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--texte-discret); }
 .affiche-image > .badge { position: absolute; inset: auto var(--e1) var(--e1) auto; background: var(--fond); }
+.pastille-plus { display: inline-flex; padding: var(--e1); border-radius: var(--rayon-rond); background: var(--fond); color: var(--texte); }
+.affiche-image > .pastille-plus { position: absolute; inset: auto auto var(--e1) var(--e1); }
+.heros-ajout { display: flex; align-items: center; gap: var(--e2); }
 .affiche-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-s); font-weight: var(--graisse-moyenne); }
 .affiche-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-xs); color: var(--texte-discret); }
 @media (hover: hover) { .affiche-lien:hover { text-decoration: none; } .affiche-lien:hover > .affiche-image { transform: scale(1.04); } }

@@ -65,6 +65,32 @@ func (c *Client) Recent(ctx context.Context, from, to string) ([]Hit, error) {
 	return hits, nil
 }
 
+// Popular : titres les plus populaires d'un genre (kind « movie » ou « series »), avec leur affiche.
+func (c *Client) Popular(ctx context.Context, kind string, genre int) ([]Hit, error) {
+	path, votes := "/discover/movie", "500"
+	if kind == "series" {
+		path, votes = "/discover/tv", "300"
+	}
+	var out struct {
+		Results []hitRaw `json:"results"`
+	}
+	if err := c.getQ(ctx, path, "fr-FR", url.Values{"with_genres": {fmt.Sprint(genre)}, "sort_by": {"popularity.desc"}, "vote_count.gte": {votes}, "include_adult": {"false"}}, &out); err != nil {
+		return nil, err
+	}
+	var hits []Hit
+	for _, r := range out.Results {
+		h := Hit{ID: r.ID, Kind: kind, Title: r.Title}
+		if kind == "series" {
+			h.Title = r.Name
+		}
+		if r.PosterPath != "" && h.Title != "" {
+			h.Poster = imgBase + r.PosterPath
+			hits = append(hits, h)
+		}
+	}
+	return hits, nil
+}
+
 // Search cherche un film (kind "movie") ou une série (kind "series"), titres en français.
 func (c *Client) Search(ctx context.Context, kind, query string) ([]Hit, error) {
 	path := "/search/movie"

@@ -883,7 +883,7 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 		if t.Key == "update" && s.Cfg.Update.Repo == "" {
 			row.Every, row.Locked = "désactivée : aucun dépôt GitHub configuré", true
 		}
-		if t.Key == "missing" && !jobs.AutoSearchOn(s.Store) {
+		if (t.Key == "missing" || strings.HasPrefix(t.Key, "upgrades-")) && !jobs.AutoSearchOn(s.Store) {
 			row.Every, row.Locked = "désactivée dans les Réglages (recherche automatique)", true
 		}
 		if j, ok := byName[t.Job]; ok {

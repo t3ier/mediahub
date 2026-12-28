@@ -5,7 +5,7 @@
   <div class="ambiance" aria-hidden="true">{{range $i, $h := .Heroes}}<img{{if not $i}} class="actif"{{end}} src="{{poster .Image 342}}" width="300" height="169" alt="" loading="lazy" decoding="async">{{end}}</div>
   <ul class="carrousel-piste" data-piste>{{range $i, $h := .Heroes}}<li class="heros{{if not $i}} actif{{end}}">
     <img src="{{poster .Image 1280}}" srcset="{{poster .Image 780}} 780w, {{poster .Image 1280}} 1280w, {{poster .Image 1920}} 1920w" sizes="(max-width: 639px) 140vw, 100vw" width="1280" height="720" alt="" decoding="async" loading="{{if $i}}lazy{{else}}eager{{end}}">
-    <div class="heros-texte"><p class="heros-titre">{{.Title}}</p>{{if .Sub}}<p>{{.Sub}}</p>{{end}}</div>
+    <div class="heros-texte"><p class="heros-titre">{{.Title}}</p>{{if not .ID}}<p class="heros-ajout"><span class="pastille-plus" title="À ajouter">{{icon "signe-plus"}}</span>{{.Sub}}</p>{{else if .Sub}}<p>{{.Sub}}</p>{{end}}</div>
     <a class="heros-lien" href="{{.Href}}" aria-label="{{if .ID}}Voir la fiche de{{else}}Ajouter{{end}} {{.Title}}"></a>
   </li>{{end}}</ul>
   {{if gt (len .Heroes) 1}}<div class="carrousel-points">{{range $i, $h := .Heroes}}<button type="button" class="carrousel-point" data-diapo="{{$i}}" title="{{.Title}}" aria-label="Afficher {{.Title}}"{{if not $i}} aria-current="true"{{end}}></button>{{end}}</div>{{end}}
@@ -33,4 +33,4 @@
 </section>
 {{end}}
 {{end}}
-{{define "vignette-accueil"}}<li class="affiche"><a class="affiche-lien" href="/media/{{.ID}}" title="{{.Title}}"><span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="{{.Title}}" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="{{.Title}}">{{.Title}}</span>{{end}}</span></a></li>{{end}}
+{{define "vignette-accueil"}}<li class="affiche"><a class="affiche-lien" href="{{if .Add}}{{.Add}}{{else}}/media/{{.ID}}{{end}}" title="{{.Title}}{{if .Add}} (à ajouter){{end}}"><span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="{{.Title}}" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="{{.Title}}">{{.Title}}</span>{{end}}{{if .Add}}<span class="pastille-plus" title="À ajouter">{{icon "signe-plus"}}</span>{{end}}</span></a></li>{{end}}

@@ -21,6 +21,8 @@ var Tasks = []Task{
 	{"feeds", "Lecture des flux RSS", "feeds", "minutes"},
 	{"downloads", "Suivi des téléchargements", "downloads", "minutes"},
 	{"missing", "Recherche des éléments manquants", "missing", "minutes"},
+	{"upgrades-recent", "Meilleures versions : sorties de moins d'un mois", "upgrades-recent", "minutes"},
+	{"upgrades-old", "Meilleures versions : contenus plus anciens", "upgrades-old", "jours"},
 	{"backup", "Sauvegarde de la base", "backup", "heure"},
 	{"episodes", "Actualisation des épisodes (TMDB)", "episodes", "heure"},
 	{"posters", "Affiches en cache (téléchargement et nettoyage)", "posters", "heure"},
@@ -54,6 +56,10 @@ func taskDefault(cfg *config.Config, key string) int {
 		return 1
 	case "missing":
 		return 60
+	case "upgrades-recent":
+		return 180
+	case "upgrades-old":
+		return 7
 	case "backup":
 		if cfg.Backup.Hour != nil {
 			return *cfg.Backup.Hour
@@ -92,11 +98,15 @@ func SaveTask(st *store.Store, key string, s TaskState) error {
 		if key == "feeds" {
 			lo = 5 // ménager les indexeurs
 		}
-		if key == "missing" || key == "update" {
+		if key == "missing" || key == "upgrades-recent" || key == "update" {
 			lo = 15
 		}
 		if s.Value < lo || s.Value > 1440 {
 			return fmt.Errorf("la fréquence doit être comprise entre %d et 1440 minutes", lo)
+		}
+	case "jours":
+		if s.Value < 1 || s.Value > 60 {
+			return errors.New("la fréquence doit être comprise entre 1 et 60 jours")
 		}
 	default:
 		if s.Value < 0 || s.Value > 23 {
@@ -117,6 +127,12 @@ func SaveTask(st *store.Store, key string, s TaskState) error {
 func Every(t Task, s TaskState) string {
 	if !s.Enabled {
 		return "désactivée"
+	}
+	if t.Unit == "jours" {
+		if s.Value == 1 {
+			return "chaque jour"
+		}
+		return fmt.Sprintf("tous les %d jours", s.Value)
 	}
 	if t.Unit == "minutes" {
 		switch {
@@ -164,6 +180,8 @@ func (r *Runner) RunTask(ctx context.Context, key string) error {
 		return nil
 	case "update":
 		_ = r.Store.SetSetting("update.last_run", "")
+	case "upgrades-recent", "upgrades-old":
+		_ = r.Store.SetSetting(key+".last_run", "")
 	case "downloads":
 	default:
 		return fmt.Errorf("tâche inconnue")

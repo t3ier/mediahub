@@ -23,6 +23,7 @@ import (
 type Runner struct {
 	probeSkip map[int64]bool // fichiers dont les pistes sont illisibles (lu et écrit par Tick seulement)
 	missingMu sync.Mutex     // un seul passage de recherche des manquants à la fois
+	upgradeMu sync.Mutex     // et un seul de recherche de meilleures versions
 	Cfg       *config.Config
 	Store     *store.Store
 	Notify    *notify.Discord
@@ -80,6 +81,8 @@ func (r *Runner) Tick(ctx context.Context) {
 	r.maintainPosters(ctx, now)
 	r.ensureRoots(now)
 	r.autoMissing(ctx, now)
+	r.autoUpgrade(ctx, now, "upgrades-recent")
+	r.autoUpgrade(ctx, now, "upgrades-old")
 	r.checkUpdate(ctx, now)
 	if err := r.Store.PurgeSessions(); err != nil {
 		r.Log.Warn("purge des sessions", "err", err)

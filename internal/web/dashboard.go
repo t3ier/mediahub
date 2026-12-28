@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -33,6 +34,7 @@ type heroRow struct {
 type posterRow struct {
 	ID            int64
 	Title, Poster string
+	Add           string // titre absent de la bibliothèque : lien pour l'ajouter
 }
 
 const posterSQL = `COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'')`
@@ -105,6 +107,8 @@ type themeRow struct {
 // themeRows : trois thèmes différents chaque jour, films et séries mêlés ; un thème trop maigre (moins de 8 titres)
 // est passé, et un titre n'apparaît que dans une rangée.
 func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
+	tmdb, stop := context.WithTimeout(ctx, 4*time.Second) // l'accueil n'attend pas TMDB plus longtemps
+	defer stop()
 	vus := map[int64]bool{}
 	for i := 0; i < len(themeNames) && len(out) < 3; i++ {
 		t := themeNames[(day*3+i)%len(themeNames)]
@@ -125,6 +129,10 @@ func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 		if len(row.Items) >= 8 {
 			for _, p := range row.Items {
 				vus[p.ID] = true
+			}
+			// un titre à ajouter tous les trois, pour qu'on les voie sans faire défiler
+			for i, p := range s.discover(tmdb, t[0], 6, day) {
+				row.Items = slices.Insert(row.Items, min(3*i+2, len(row.Items)), p)
 			}
 			out = append(out, row)
 		}
@@ -194,7 +202,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 		rows.Close()
 	}
 	day := time.Now().In(fr.Paris).YearDay()
-	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(ctx, heroMax/2, day))
+	tmdbCtx, stop := context.WithTimeout(ctx, 4*time.Second) // l'accueil n'attend pas TMDB plus longtemps
+	defer stop()
+	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(tmdbCtx, heroMax/2, day))
 	d.Films, d.SeriesRow = s.posterRows(ctx, "movie", day), s.posterRows(ctx, "series", day)
 	d.Themes = s.themeRows(ctx, day)
 	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d})

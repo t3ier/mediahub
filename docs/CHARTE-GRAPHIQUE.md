@@ -171,7 +171,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Bouton en cours d’envoi** : seul le texte est masqué, la roue reste visible.
 - **Avertissement stockage** : part à garder libre réglable (deux chiffres) (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
 - **Profil de qualité** : « comparer d’abord » (définition, qualité exacte ou score) se règle dans l’étape « Mises à niveau ».
-- **Accueil** : le carrousel alterne les dernières sorties possédées et des films récents à ajouter (« À ajouter »), sans fondu à l’ouverture ; sous « films » et « séries », trois rangées par thème qui changent chaque jour.
+- **Accueil** : le carrousel alterne les dernières sorties possédées et des films récents à ajouter (pastille « + » devant l’année) ; les rangées par thème mêlent aux titres possédés des films et séries absents, pastille « + » en bas à gauche, sans fondu à l’ouverture ; sous « films » et « séries », trois rangées par thème qui changent chaque jour.
 - **Manquants** : une seconde pastille (bleue) compte ceux en cours de téléchargement, repris dans la phrase d’en-tête.
 - **File d’attente sur téléphone** : lignes fixes (média, état, avancement, indexeur · qualité · taille · ancienneté, actions de même largeur) ; l’indexeur est toujours visible.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
@@ -180,3 +180,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Réglages, mise à jour** : l’état (« À jour ») est aligné à droite, suivi du bouton « Vérifier » (bouton secondaire compact).
 - **Import, même nom** : un fichier en place de même nom n’est plus une quarantaine ; le meilleur reste, le reste du pack est importé.
 - **Packs et intégrales** : pris dès qu’un épisode manque ; à l’import, seuls les épisodes manquants ou mieux notés entrent, les autres fichiers ne bougent pas.
+- **Meilleures versions** : deux tâches réglables, toutes les 3 h pour ce qui a moins d’un mois, une fois par semaine pour le reste ; jamais pour un fichier au plafond de son profil.

@@ -228,6 +228,15 @@ func (s *Service) eligible(c observe.Candidate) string {
 	if why := s.overlap(c); why != "" {
 		return why
 	}
+	// déjà pris, ou écarté à l'import : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND indexer=? AND title=? AND (state='imported' OR detail LIKE 'non importé%')`,
+		kind, c.Result.MediaID, c.Item.Indexer, c.Item.Title).Scan(&n)
+	if n > 0 {
+		return "release déjà téléchargée"
+	}
+	if kind == "series" && len(c.Result.Episodes) == 0 && !s.packUseful(c) {
+		return "pack qui n'apporte rien : rien ne manque et la plupart des fichiers en place sont au moins aussi bons"
+	}
 	if s.DiskFull != nil { // téléchargements automatiques seulement : un choix manuel reste possible
 		if why := s.DiskFull(c.Item.Size); why != "" {
 			return why

@@ -25,6 +25,7 @@ func TestPackKeepsBetterEpisode(t *testing.T) {
 		`INSERT INTO media_file(media_id,src_id,relative_path,size,quality,release_group,scene_name,custom_format_score,languages,media_info,added_at,raw)
 			VALUES(?,9001,'Season 01/ancien S01E01.mkv',10,'WEBDL-1080p','','',5000,'','','','{"quality":{"quality":{"id":3}}}')`,
 		`UPDATE episode SET file_src_id=9001 WHERE media_id=? AND season=1 AND number=1`,
+		`UPDATE episode SET air_date='2020-01-01' WHERE media_id=?`,
 	} {
 		if _, err := e.st.DB.Exec(q, mid); err != nil {
 			t.Fatal(err)
@@ -52,5 +53,13 @@ func TestPackKeepsBetterEpisode(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(dir, "Season 01", "*-PACK.mkv")); len(m) != 2 {
 		t.Errorf("épisodes importés du pack : %v", m)
+	}
+	// au passage suivant, rien n'est repris : ni la même release, ni un pack qui n'améliore plus rien
+	if n, _ := e.svc.ProcessSeries(context.Background(), []observe.Candidate{pack}, map[int][]int{1: {2, 3}}, e.now); n != 0 {
+		t.Errorf("la même release a été reprise : %d", n)
+	}
+	worse := scored(e.seriesCand("/b.torrent", "Ma.Serie.S01.1080p.WEB-DL-AUTRE", 1, nil), 50)
+	if why := e.svc.eligible(worse); !strings.HasPrefix(why, "pack qui n'apporte rien") {
+		t.Errorf("pack moins bon sur une saison complète : %q", why)
 	}
 }

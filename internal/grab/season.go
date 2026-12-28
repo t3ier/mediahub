@@ -365,3 +365,49 @@ func (s *Service) waits(id int) bool {
 		WHERE d.id=? AND p.state IN ('grabbed','downloading','completed')`, id).Scan(&n)
 	return n > 0
 }
+
+// packUseful : un pack (saison ou intégrale) n'est téléchargé de lui-même que s'il manque un épisode dans ses saisons,
+// ou s'il surclasse au moins la moitié des fichiers déjà là (les épisodes isolés passent par leurs propres releases).
+func (s *Service) packUseful(c observe.Candidate) bool {
+	seasons := c.Result.Seasons
+	if len(seasons) == 0 {
+		seasons = []int{c.Result.Season}
+	}
+	var mediaID int64
+	if s.DB.QueryRow(`SELECT id FROM media WHERE kind='series' AND src_id=?`, c.Result.MediaID).Scan(&mediaID) != nil {
+		return true
+	}
+	today := time.Now().Format("2006-01-02")
+	var owned []string
+	for _, n := range seasons {
+		rows, err := s.DB.Query(`SELECT COALESCE(f.relative_path,''), e.monitored, e.air_date FROM episode e
+			LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id WHERE e.media_id=? AND e.season=?`, mediaID, n)
+		if err != nil {
+			return true
+		}
+		missing := false
+		for rows.Next() {
+			var rel, air string
+			var mon int
+			if rows.Scan(&rel, &mon, &air) != nil {
+				continue
+			}
+			if rel != "" {
+				owned = append(owned, rel)
+			} else if mon == 1 && air != "" && air <= today {
+				missing = true
+			}
+		}
+		rows.Close()
+		if missing {
+			return true
+		}
+	}
+	better := 0
+	for _, rel := range owned {
+		if s.replacesFile(mediaID, rel, "series", c.Result.MediaID, c.Result.QualityID, c.Result.Score) {
+			better++
+		}
+	}
+	return len(owned) == 0 || 2*better >= len(owned)
+}

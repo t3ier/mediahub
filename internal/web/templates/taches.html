@@ -16,6 +16,7 @@
   <div class="fenetre-corps">
     <div class="champ"><label><input type="checkbox" name="active" value="1"{{if .Enabled}} checked{{end}}> Lancer cette tâche automatiquement</label></div>
     {{if eq .Unit "heure"}}<div class="champ"><label>Heure de lancement (0 à 23) <input type="number" name="valeur" value="{{.Value}}" min="0" max="23" required autocomplete="off"></label><p class="aide">Une fois par jour, à cette heure (heure du serveur).</p></div>
+    {{else if eq .Unit "jours"}}<div class="champ"><label>Tous les (jours) <input type="number" name="valeur" value="{{.Value}}" min="1" max="60" required autocomplete="off"></label><p class="aide">De 1 à 60 jours.</p></div>
     {{else}}<div class="champ"><label>Toutes les (minutes) <input type="number" name="valeur" value="{{.Value}}" min="1" max="1440" required autocomplete="off"></label><p class="aide">De 1 à 1440 minutes (24 heures).{{if eq .Key "feeds"}} Pas moins de 5 minutes pour les flux, par égard pour les indexeurs.{{end}}</p></div>{{end}}
   </div>
   <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
