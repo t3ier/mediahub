@@ -53,7 +53,7 @@ func (s *Service) Rescore() (int, error) {
 		return 0, err
 	}
 	if err := read(`SELECT d.id, m.kind, d.title, '', '', `+media+`, d.score, d.indexer FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id
-		WHERE d.state IN ('grabbed','downloading','completed','quarantine')`, true); err != nil {
+		WHERE d.state IN ('grabbed','downloading','completed','quarantine','imported')`, true); err != nil {
 		return 0, err
 	}
 	changed := 0
@@ -136,7 +136,7 @@ func (s *Service) Revalue() (int, error) {
 		return 0, err
 	}
 	if err := read(`SELECT d.id, m.kind, COALESCE(d.formats,''), COALESCE(m.quality_profile_id,0), d.score
-		FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id WHERE d.state IN ('grabbed','downloading','completed','quarantine')`, true); err != nil {
+		FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id WHERE d.state IN ('grabbed','downloading','completed','quarantine','imported')`, true); err != nil {
 		return 0, err
 	}
 	changed := 0

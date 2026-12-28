@@ -182,7 +182,8 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 		sansFR := id(fmtSansFR) != 0 && p.Score([]int{id(fmtSansFR)}) != 0
 		french := f.original == "French"
 		vo := ""
-		if f.original == "Japanese" {
+		// profil d'anime (il note le VOSTFR) : MULTi veut dire français et japonais ; ailleurs, français et une autre langue suffisent
+		if f.original == "Japanese" && p.Score([]int{id(fmtVOSTFR)}) > 0 {
 			vo = "jpn"
 		}
 		subs, _ := stored["subtitles"].(string)
