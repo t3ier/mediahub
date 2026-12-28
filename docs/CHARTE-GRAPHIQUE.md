@@ -171,6 +171,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Bouton en cours d’envoi** : seul le texte est masqué, la roue reste visible.
 - **Avertissement stockage** : part à garder libre réglable (deux chiffres) (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
 - **Profil de qualité** : « comparer d’abord » (définition, qualité exacte ou score) se règle dans l’étape « Mises à niveau ».
+- **Accueil** : le carrousel montre les dernières sorties possédées, sans fondu à l’ouverture ; sous « films » et « séries », trois rangées par thème qui changent chaque jour.
 - **File d’attente sur téléphone** : lignes fixes (média, état, avancement, indexeur · qualité · taille · ancienneté, actions de même largeur) ; l’indexeur est toujours visible.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
 - **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.

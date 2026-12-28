@@ -326,7 +326,7 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 @keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes brille { to { background-position: -200% 0; } }
-.contenu > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
+.contenu > *:not(.barre-haut, .carrousel) { animation: fondu var(--duree) var(--sortie); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: var(--duree-instant) !important; animation-iteration-count: 1 !important; transition-duration: var(--duree-instant) !important; scroll-behavior: auto !important; } }
 .search select, .options select { width: auto; }
 

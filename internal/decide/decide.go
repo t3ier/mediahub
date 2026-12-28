@@ -203,10 +203,8 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 			return res
 		}
 	}
-	ambigu := e.Ambiguous != nil && !absolu && e.Ambiguous(series.ID, info.SeasonNumber, info.EpisodeNumbers)
-	for _, n := range multi { // pack de plusieurs saisons
-		ambigu = ambigu || (e.Ambiguous != nil && e.Ambiguous(series.ID, n, nil))
-	}
+	// un pack de plusieurs saisons contient tout quel que soit l'ordre des numéros : rien à vérifier avant de le prendre
+	ambigu := len(multi) == 0 && e.Ambiguous != nil && !absolu && e.Ambiguous(series.ID, info.SeasonNumber, info.EpisodeNumbers)
 	if e.Alias != nil {
 		if season, nums, ok := e.Alias(series.ID, info.SeasonNumber, info.EpisodeNumbers); ok {
 			info.SeasonNumber, info.EpisodeNumbers = season, nums

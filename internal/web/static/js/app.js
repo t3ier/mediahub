@@ -385,9 +385,7 @@
     piste.addEventListener("touchcancel", function () { depart = null; attend(); }, { passive: true });
     c.addEventListener("focusin", function (e) { if (e.target.matches(":focus-visible")) clearTimeout(minuteur); }); // au clavier seulement
     c.addEventListener("focusout", attend);
-    diapos[0].classList.remove("actif");
-    void piste.offsetWidth; // état de départ calculé, le zoom de la première image peut démarrer
-    montre(0);
+    attend(); // la première affiche est déjà en place : la retirer pour la remettre rejouait son fondu à l'ouverture
   })();
 
   // --- mise à jour en cours : la page se recharge quand le service a changé de version (ou au bout de 3 minutes) ------

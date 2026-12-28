@@ -180,7 +180,7 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 	rows, err := r.Store.DB.Query(`SELECT m.id, 0, m.raw FROM media m WHERE m.kind='movie' AND m.monitored=1
 			AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
 		UNION ALL
-		SELECT DISTINCT m.id, e.season, '' FROM episode e JOIN media m ON m.id=e.media_id
+		SELECT DISTINCT m.id, 0, '' FROM episode e JOIN media m ON m.id=e.media_id
 			WHERE m.kind='series' AND m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0
 			AND e.air_date<>'' AND e.air_date<=?
 		ORDER BY 1, 2`, today)
@@ -343,7 +343,7 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 		return ctx.Err() == nil
 	}
 	run := func() {
-		if t.Season == 0 && len(seasons) > 1 {
+		if t.Season == 0 && len(seasons) > 0 { // une intégrale ne nomme aucune saison : elle se cherche sous le titre seul
 			multi := t
 			multi.Season, multi.Episodes, multi.Absolute, multi.Packs = 0, nil, 0, true
 			if !collect(multi) {

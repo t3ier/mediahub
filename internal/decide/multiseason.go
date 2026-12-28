@@ -20,6 +20,7 @@ var (
 	seasonToken = regexp.MustCompile(`(?i)(?:^|[ ._\[(-])(?:s|saisons?[ ._]?|seasons?[ ._]?)(\d{1,2})(?:$|[ ._\])-])`)
 	// toute la série, sans numéro de saison
 	completeWord = regexp.MustCompile(`(?i)(?:^|[ ._\[(-])(int[ée]grale?s?|(?:the[ ._])?complete[ ._]series|complete|all[ ._]seasons|toutes[ ._]les[ ._]saisons)(?:$|[ ._\])-])`)
+	yearToken    = regexp.MustCompile(`[ ._\[(-](?:19|20)\d{2}[\])]?([ ._\[(-])`)
 	episodeToken = regexp.MustCompile(`(?i)(?:^|[ ._\[(-])s\d{1,2}[ ._-]?e\d{1,3}|\d{1,2}x\d{2,3}`)
 )
 
@@ -32,7 +33,12 @@ func multiSeason(title string) (seasons []int, all bool, norm string, ok bool) {
 		return nil, false, "", false // « S01E02 » : jamais un pack de plusieurs saisons
 	}
 	// L'analyseur y lit un épisode (« [Groupe] Titre S2 - 05 », numéro absolu d'anime…) : ce n'est pas un pack.
-	if info := parser.ParseEpisode(title); info != nil && (len(info.EpisodeNumbers) > 0 || len(info.AbsoluteEpisodeNumbers) > 0 || info.IsDaily) {
+	// « Titre.2014.INTEGRALE » : sans retirer l'année, l'analyseur y lit la saison 20, épisode 14.
+	probe := title
+	if completeWord.MatchString(title) {
+		probe = yearToken.ReplaceAllString(title, "$1")
+	}
+	if info := parser.ParseEpisode(probe); info != nil && (len(info.EpisodeNumbers) > 0 || len(info.AbsoluteEpisodeNumbers) > 0 || info.IsDaily) {
 		return nil, false, "", false
 	}
 	cut := len(title)

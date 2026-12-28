@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"mediahub/internal/fr"
@@ -20,6 +19,7 @@ type dashData struct {
 	Next                                     []nextRow
 	Heroes                                   []heroRow
 	Films, SeriesRow                         []posterRow
+	Themes                                   []themeRow
 }
 
 // heroRow : la grande image en tête de l'accueil.
@@ -56,36 +56,75 @@ func (s *Server) posterRows(ctx context.Context, kind string, day int) (out []po
 // heroMax : nombre d'images du carrousel d'accueil.
 const heroMax = 6
 
-// heroes : d'abord les prochaines sorties qui ont une grande image (trois au plus), puis des médias de la bibliothèque,
-// différents chaque jour. Un média n'apparaît qu'une fois.
-func (s *Server) heroes(ctx context.Context, next []nextRow, day int) (out []heroRow) {
-	db := s.Store.DB
-	vus := map[int64]bool{}
-	for _, n := range next {
-		if len(out) == heroMax/2 {
-			break
-		}
-		h := heroRow{ID: n.ID, Title: n.Title, Sub: fmt.Sprintf("Saison %d, épisode %d le %s", n.Season, n.Num, n.AirDay)}
-		if !vus[n.ID] && db.QueryRowContext(ctx, `SELECT `+fanartSQL+` FROM media m WHERE m.id=?`, n.ID).Scan(&h.Image) == nil && h.Image != "" {
-			vus[n.ID], out = true, append(out, h)
-		}
-	}
-	rows, err := db.QueryContext(ctx, `SELECT m.id, m.title, COALESCE(m.year,0), `+fanartSQL+` AS img FROM media m
-		WHERE img<>'' AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id) ORDER BY (m.id*?)%1009, m.id LIMIT ?`, day%997+2, heroMax*2)
+// heroes : les films et séries de la bibliothèque sortis le plus récemment (pour une série, son dernier épisode
+// diffusé qu'on possède), avec une grande image.
+func (s *Server) heroes(ctx context.Context, today string) (out []heroRow) {
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+fanartSQL+` AS img,
+			substr(COALESCE(json_extract(m.raw,'$.digitalRelease'), json_extract(m.raw,'$.physicalRelease'), json_extract(m.raw,'$.inCinemas'), ''),1,10) AS sortie, 0, 0
+		FROM media m WHERE m.kind='movie' AND img<>'' AND sortie<>'' AND sortie<=?1 AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
+		UNION ALL
+		SELECT m.id, m.title, `+fanartSQL+` AS img, e.air_date AS sortie, e.season, MAX(e.number)
+		FROM media m JOIN episode e ON e.media_id=m.id AND e.file_src_id<>0 AND e.season>0 AND e.air_date<>'' AND e.air_date<=?1
+			AND e.air_date=(SELECT MAX(x.air_date) FROM episode x WHERE x.media_id=m.id AND x.file_src_id<>0 AND x.season>0 AND x.air_date<=?1)
+		WHERE m.kind='series' AND img<>'' GROUP BY m.id
+		ORDER BY sortie DESC, 1 LIMIT ?2`, today, heroMax)
 	if err != nil {
-		return out
+		return nil
 	}
 	defer rows.Close()
-	for rows.Next() && len(out) < heroMax {
+	for rows.Next() {
 		var h heroRow
-		var year int
-		if rows.Scan(&h.ID, &h.Title, &year, &h.Image) != nil || vus[h.ID] {
+		var date string
+		var season, num int
+		if rows.Scan(&h.ID, &h.Title, &h.Image, &date, &season, &num) != nil {
 			continue
 		}
-		if year > 0 {
-			h.Sub = strconv.Itoa(year)
+		if season > 0 {
+			h.Sub = fmt.Sprintf("Saison %d, épisode %d, le %s", season, num, fr.ISODate(date))
+		} else {
+			h.Sub = "Sorti le " + fr.ISODate(date)
 		}
-		vus[h.ID], out = true, append(out, h)
+		out = append(out, h)
+	}
+	return out
+}
+
+// themeNames : les genres de la bibliothèque, dans l'ordre et le nom sous lesquels l'accueil les propose.
+var themeNames = [][2]string{{"Action", "Action"}, {"Comedy", "Comédies"}, {"Thriller", "Thrillers"}, {"Science Fiction", "Science-fiction"},
+	{"Adventure", "Aventure"}, {"Crime", "Policier"}, {"Animation", "Animation"}, {"Fantasy", "Fantastique"}, {"Drama", "Drames"},
+	{"War", "Guerre"}, {"History", "Histoire"}, {"Horror", "Horreur"}, {"Romance", "Romance"}, {"Mystery", "Mystère"}, {"Western", "Westerns"}}
+
+type themeRow struct {
+	Title string
+	Items []posterRow
+}
+
+// themeRows : trois thèmes différents chaque jour, films et séries mêlés ; un thème trop maigre (moins de 8 titres)
+// est passé, et un titre n'apparaît que dans une rangée.
+func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
+	vus := map[int64]bool{}
+	for i := 0; i < len(themeNames) && len(out) < 3; i++ {
+		t := themeNames[(day*3+i)%len(themeNames)]
+		rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+posterSQL+` FROM media m
+			WHERE EXISTS (SELECT 1 FROM json_each(m.raw,'$.genres') g WHERE g.value=?) AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
+			ORDER BY (m.id*?)%1009, m.id LIMIT 60`, t[0], day%997+2)
+		if err != nil {
+			return out
+		}
+		row := themeRow{Title: t[1]}
+		for rows.Next() && len(row.Items) < 18 {
+			var p posterRow
+			if rows.Scan(&p.ID, &p.Title, &p.Poster) == nil && !vus[p.ID] {
+				row.Items = append(row.Items, p)
+			}
+		}
+		rows.Close()
+		if len(row.Items) >= 8 {
+			for _, p := range row.Items {
+				vus[p.ID] = true
+			}
+			out = append(out, row)
+		}
 	}
 	return out
 }
@@ -152,7 +191,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 		rows.Close()
 	}
 	day := time.Now().In(fr.Paris).YearDay()
-	d.Heroes = s.heroes(ctx, d.Next, day)
+	d.Heroes = s.heroes(ctx, today)
 	d.Films, d.SeriesRow = s.posterRows(ctx, "movie", day), s.posterRows(ctx, "series", day)
+	d.Themes = s.themeRows(ctx, day)
 	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d})
 }
