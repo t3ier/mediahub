@@ -43,7 +43,12 @@ func (r *Runner) refreshEpisodes(ctx context.Context, now time.Time) {
 		return
 	}
 	_ = r.Store.SetSetting("episodes.divergent", strings.Join(sum.Divergent, ", "))
-	detail := fmt.Sprintf("séries : %d, épisodes ajoutés : %d, erreurs : %d", sum.Series, sum.Added, sum.Errors)
+	films, filmErrs, err := tmdb.RefreshReleases(ctx, r.Store.DB, client)
+	if err != nil {
+		r.Log.Warn("dates de sortie des films", "err", err)
+	}
+	sum.Errors += filmErrs
+	detail := fmt.Sprintf("séries : %d, épisodes ajoutés : %d, dates de films mises à jour : %d, erreurs : %d", sum.Series, sum.Added, films, sum.Errors)
 	if len(sum.Divergent) > 0 {
 		detail += "; numérotation divergente (non mises à jour) : " + strings.Join(sum.Divergent, ", ")
 	}

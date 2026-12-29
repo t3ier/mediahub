@@ -33,7 +33,7 @@ func queueGroup(x dlRow) string {
 	return "attente"
 }
 
-// filterQueue applique ?etat= et ?q= puis ne garde que la page demandée. Les liens de tri et de page conservent les filtres.
+// filterQueue applique ?etat= et ?q= et garde tout ce qui correspond. Les liens de tri conservent les filtres.
 func filterQueue(d *activityData, r *http.Request) {
 	qs := r.URL.Query()
 	d.Filter, d.Q = qs.Get("etat"), strings.TrimSpace(qs.Get("q"))
@@ -85,12 +85,7 @@ func filterQueue(d *activityData, r *http.Request) {
 			d.Sorts[i].URL += "&q=" + url.QueryEscape(d.Q)
 		}
 	}
-	base := "/activite"
-	if len(keep) > 0 {
-		base += "?" + keep.Encode()
-	}
-	off := d.paginate(r, len(shown), base)
-	d.Queue = shown[min(off, len(shown)):min(off+activityPage, len(shown))]
+	d.Queue = shown
 }
 
 // scopeText : « saison 3, épisode 7 », « saison 1, épisodes 1 à 4, 6 », « saison 2 complète ».

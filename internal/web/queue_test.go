@@ -29,12 +29,12 @@ func TestFilterQueue(t *testing.T) {
 	}
 	all := d.Queue
 	filterQueue(&d, httptest.NewRequest("GET", "/activite?page=3", nil))
-	if len(d.Queue) != 20 || d.Pages != 3 || d.Chips[0].N != 120 || d.Chips[1].N != 3 {
-		t.Fatalf("page 3 : %d lignes, %d pages, %+v", len(d.Queue), d.Pages, d.Chips)
+	if len(d.Queue) != 120 || d.Chips[0].N != 120 || d.Chips[1].N != 3 {
+		t.Fatalf("tout est affiché : %d lignes, %+v", len(d.Queue), d.Chips)
 	}
 	d = activityData{Queue: all}
 	filterQueue(&d, httptest.NewRequest("GET", "/activite?etat=attente&q=film&tri=nom", nil))
-	if d.Pages != 3 || d.Next != "/activite?etat=attente&q=film&tri=nom&page=2" {
-		t.Fatalf("filtre : %d pages, suivante %q", d.Pages, d.Next)
+	if len(d.Queue) != 117 {
+		t.Fatalf("filtre : %d lignes", len(d.Queue))
 	}
 }

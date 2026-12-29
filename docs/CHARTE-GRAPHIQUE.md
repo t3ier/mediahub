@@ -211,3 +211,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Manquants** : colonnes Diffusion, Statut, Dernier résultat (une phrase : nombre de releases, motif de refus ou erreur).
 - **Résoudre** : association des fichiers aux épisodes dans l'ordre (dans les deux sens), à partir d'un épisode choisi.
 - **Scripts** : les lignes de commentaire ne sont pas envoyées au navigateur.
+- **Accueil** : carrousel, prochaines sorties, catégories, stockage. Ni rangées « films » et « séries », ni pastille des manquants.
+- **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.

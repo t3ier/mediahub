@@ -50,7 +50,7 @@
   {{range .Queue}}
   <tr>
     <td class="cellule-media"><div class="file-media">{{if .Actionable}}<input type="checkbox" class="coche-file" name="id" value="{{.ID}}" form="file-lot" aria-label="Sélectionner {{.Target}}">{{else}}<span class="coche-file"></span>{{end}}{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
-      <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">{{.Scope}}</span>{{end}}</div>
+      <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">({{.Scope}})</span>{{end}}</div>
       {{if .InfoURL}}<a class="mono tronque release muted" data-bulle-rogne href="{{.InfoURL}}" target="_blank" rel="noopener noreferrer" title="{{.Title}}">{{.Title}}</a>{{else}}<span class="mono tronque release muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span>{{end}}</div></div></td>
     <td class="cellule-source muted"><span class="tronque" data-bulle-rogne title="{{.Indexer}}">{{.Indexer}}</span></td>
     <td class="cellule-qualite">{{if .Quality}}<span class="badge">{{.Quality}}</span>{{end}}</td>
@@ -58,7 +58,7 @@
     <td class="cellule-progres">{{if .HasPct}}<span class="avance"><progress max="100" value="{{.Pct}}" aria-label="Avancement" title="{{.Pct}} % de {{.Size}}"></progress></span>{{end}}</td>
     <td class="nowrap cache-etroit cellule-taille">{{.Size}}</td><td class="nowrap muted cache-etroit cellule-depuis" title="{{.When}}">{{.Ago}}</td>
     <td class="col-actions">{{if .Actionable}}<div class="actions-ligne">
-      {{if .HasPct}}<form method="post" action="/activite/pause" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">{{if .Paused}}<button type="submit" name="action" value="reprendre" class="btn-icone btn-discret" title="Reprendre" aria-label="Reprendre le téléchargement">{{icon "play"}}</button>{{else}}<button type="submit" name="action" value="pause" class="btn-icone btn-discret" title="Pause" aria-label="Mettre en pause le téléchargement">{{icon "pause"}}</button>{{end}}</form>{{end}}
+      {{if and .HasPct (ne .State "quarantine") (ne .State "failed")}}<form method="post" action="/activite/pause" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">{{if .Paused}}<button type="submit" name="action" value="reprendre" class="btn-icone btn-discret" title="Reprendre" aria-label="Reprendre le téléchargement">{{icon "play"}}</button>{{else}}<button type="submit" name="action" value="pause" class="btn-icone btn-discret" title="Pause" aria-label="Mettre en pause le téléchargement">{{icon "pause"}}</button>{{end}}</form>{{end}}
       {{if or (eq .State "failed") (eq .State "quarantine")}}<a class="btn btn-icone btn-secondaire" href="/activite/resoudre?id={{.ID}}" data-fenetre data-titre="Résoudre" title="Résoudre" aria-label="Résoudre le blocage">{{icon "reglages"}}</a>{{end}}
       <form method="post" action="/activite/retirer" class="inline" data-confirme="Retirer ce téléchargement ? Le suivi et le torrent sont retirés ; les fichiers téléchargés sont supprimés du disque, la bibliothèque n'est pas touchée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer le téléchargement">{{icon "corbeille"}}</button></form>
     </div>{{end}}</td>
@@ -91,11 +91,6 @@
   <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}</td><td class="nowrap muted" data-libelle="Diffusion">{{.Air}}</td><td class="nowrap">{{if .Queued}}<span class="badge info">{{icon "telechargement"}}En file</span>{{else}}<span class="badge">Manquant</span>{{end}}</td><td class="muted" data-libelle="Dernier résultat">{{if .Last}}{{.Last}}{{if .LastAt}}<span class="detail">{{.LastAt}}</span>{{end}}{{else}}Pas encore cherché{{end}}</td></tr>{{else}}<tr><td colspan="5">Rien ne manque.</td></tr>{{end}}</tbody>
 </table></div>
 {{end}}
-{{if gt .Pages 1}}<nav class="pager" aria-label="Pagination">
-  {{if .Prev}}<a class="btn btn-secondaire" href="{{.Prev}}" rel="prev">{{icon "retour"}}Précédent</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">{{icon "retour"}}Précédent</span>{{end}}
-  <span class="muted">Page {{.Page}} / {{.Pages}}</span>
-  {{if .Next}}<a class="btn btn-secondaire" href="{{.Next}}" rel="next">Suivant{{icon "deplier"}}</a>{{else}}<span class="btn btn-secondaire" aria-disabled="true">Suivant{{icon "deplier"}}</span>{{end}}
-</nav>{{end}}
 </div>
 {{end}}
 {{end}}

@@ -97,6 +97,11 @@ func rawJSON(d *tmdb.Details, srcID int, o Options, folder string) (string, erro
 		m["seasonFolder"] = true
 	} else {
 		m["minimumAvailability"] = o.MinAvailability
+		for k, date := range map[string]string{"inCinemas": d.InCinemas, "digitalRelease": d.Digital, "physicalRelease": d.Physical} {
+			if date != "" {
+				m[k] = date + "T00:00:00Z"
+			}
+		}
 	}
 	b, err := json.Marshal(m)
 	return string(b), err

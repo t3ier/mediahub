@@ -218,6 +218,6 @@ func fillDate(ctx context.Context, tx *sql.Tx, mediaID int64, season, number int
 	if air == "" {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE episode SET air_date=?, title=? WHERE media_id=? AND season=? AND number=? AND air_date=''`, air, title, mediaID, season, number)
+	_, err := tx.ExecContext(ctx, `UPDATE episode SET air_date=?, title=? WHERE media_id=? AND season=? AND number=? AND (air_date='' OR air_date>date('now'))`, air, title, mediaID, season, number)
 	return err
 }

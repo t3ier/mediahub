@@ -854,7 +854,7 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-fi
 /* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
    média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {
-  table.file-attente tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
+  table.file-attente tbody tr { display: grid; grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr) auto; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
   table.file-attente td.cellule-media { grid-area: media; }
   table.file-attente td.cellule-etat { grid-area: etat; justify-self: start; }
   table.file-attente td.cellule-progres { grid-area: progres; }
@@ -934,6 +934,7 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
 .tirer.pret { background: var(--fond-accent); color: var(--sur-accent); }
 
 /* File d'attente : recherche, filtre et tri sur une seule ligne, sur téléphone aussi. */
+@media (max-width: 639px) { .file-media > .vignette-carree { width: var(--haut-controle); height: var(--haut-controle); } .file-titre a.nom, .file-titre span.nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .barre-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
 .barre-file form[role=search] { flex: 1 1 0; min-width: 0; max-width: var(--larg-champ); }
 .barre-file .menu-tri-liste { inset-inline: auto 0; }
@@ -1074,7 +1075,7 @@ label.btn.choisir { flex-direction: row; align-items: center; justify-content: c
 /* Téléphone : un bouton qui porte un libellé est rectangulaire ; le rond reste aux boutons sans texte. */
 @media (max-width: 639px) { .actions-ligne .btn-icone { border-radius: var(--rayon-m); } .episodes .actions-ligne .btn-icone { border-radius: var(--rayon-rond); } table.stack.avec-affiche td { min-width: 0; } }
 /* Téléphone : un titre long passe à la ligne au lieu d'être coupé. */
-@media (max-width: 639px) { .file-titre { flex-wrap: wrap; white-space: normal; } .file-titre a.nom, .file-titre span.nom { display: block; white-space: normal; overflow-wrap: anywhere; } .card strong, .card h2, .card h3 { min-width: 0; overflow-wrap: anywhere; } }
+@media (max-width: 639px) { .card strong, .card h2, .card h3 { min-width: 0; overflow-wrap: anywhere; } }
 @media (max-width: 639px) { table.stack td .badge { max-width: 100%; white-space: normal; } }
 .outils-recherche { display: flex; flex-wrap: wrap; gap: var(--e2); }
 .puce-filtre { border-radius: var(--rayon-rond); }

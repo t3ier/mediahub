@@ -58,48 +58,27 @@ type wantRow struct {
 }
 
 type activityData struct {
-	Tab         string
-	Queue       []dlRow
-	History     []histRow
-	Blocklist   []blockRow
-	Missing     []wantRow
-	Level       string
-	LoadErr     string
-	MissingN    int
-	MissingDL   int    // manquants qu'un téléchargement en cours va apporter
-	Searching   string // « 12 / 160 (films et saisons) » pendant une recherche des manquants
-	QueueN      int
-	HistoryN    int
-	BlockN      int
-	Events      []evOpt
-	Event       string
-	Page, Pages int
-	Prev, Next  string
-	Sorts       []colHead // tri de la file d'attente (liens)
-	SortLabel   string
-	Filter, Q   string // file d'attente : filtre d'état et recherche
-	Chips       []chip
-	FailedN     int // téléchargements en échec dans la file (bouton « Tout relancer »)
-}
-
-const activityPage = 50
-
-// paginate renseigne Page/Pages/Prev/Next pour `total` lignes et renvoie le décalage SQL.
-func (d *activityData) paginate(r *http.Request, total int, base string) int {
-	d.Pages = max(1, (total+activityPage-1)/activityPage)
-	p, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	d.Page = min(max(p, 1), d.Pages)
-	sep := "?"
-	if strings.Contains(base, "?") {
-		sep = "&"
-	}
-	if d.Page > 1 {
-		d.Prev = base + sep + "page=" + strconv.Itoa(d.Page-1)
-	}
-	if d.Page < d.Pages {
-		d.Next = base + sep + "page=" + strconv.Itoa(d.Page+1)
-	}
-	return (d.Page - 1) * activityPage
+	Tab        string
+	Queue      []dlRow
+	History    []histRow
+	Blocklist  []blockRow
+	Missing    []wantRow
+	Level      string
+	LoadErr    string
+	MissingN   int
+	MissingDL  int    // manquants qu'un téléchargement en cours va apporter
+	Searching  string // « 12 / 160 (films et saisons) » pendant une recherche des manquants
+	QueueN     int
+	HistoryN   int
+	BlockN     int
+	Events     []evOpt
+	Event      string
+	Prev, Next string
+	Sorts      []colHead // tri de la file d'attente (liens)
+	SortLabel  string
+	Filter, Q  string // file d'attente : filtre d'état et recherche
+	Chips      []chip
+	FailedN    int // téléchargements en échec dans la file (bouton « Tout relancer »)
 }
 
 var stateLabels = map[string]string{
@@ -211,15 +190,8 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			where = ` WHERE event=?`
 			args = append(args, d.Event)
 		}
-		var total int
-		_ = db.QueryRow(`SELECT COUNT(*) FROM (SELECT 1 FROM history`+where+groupeEchecs+`)`, args...).Scan(&total)
-		base := "/activite?onglet=historique"
-		if d.Event != "" {
-			base += "&evenement=" + url.QueryEscape(d.Event)
-		}
-		off := d.paginate(r, total, base)
 		// MAX(id) : les autres colonnes viennent alors de la dernière des lignes regroupées (SQLite).
-		rows, err := db.Query(`SELECT MAX(id), COUNT(*), at, event, title, detail, kind, media_src_id FROM history`+where+groupeEchecs+` ORDER BY 1 DESC LIMIT ? OFFSET ?`, append(args, activityPage, off)...)
+		rows, err := db.Query(`SELECT MAX(id), COUNT(*), at, event, title, detail, kind, media_src_id FROM history`+where+groupeEchecs+` ORDER BY 1 DESC`, args...)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -264,10 +236,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			sort.Slice(d.Events, func(i, j int) bool { return d.Events[i].Label < d.Events[j].Label })
 		}
 	case "blocklist":
-		var total int
-		_ = db.QueryRow(`SELECT COUNT(*) FROM blocklist`).Scan(&total)
-		off := d.paginate(r, total, "/activite?onglet=blocklist")
-		rows, err := db.Query(`SELECT b.id, b.title, b.indexer, b.reason, b.created_at, b.kind, b.media_src_id FROM blocklist b ORDER BY b.id DESC LIMIT ? OFFSET ?`, activityPage, off)
+		rows, err := db.Query(`SELECT b.id, b.title, b.indexer, b.reason, b.created_at, b.kind, b.media_src_id FROM blocklist b ORDER BY b.id DESC`)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -295,12 +264,11 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 		}
 	case "manquants":
 		today := time.Now().Format("2006-01-02")
-		off := d.paginate(r, d.MissingN, "/activite?onglet=manquants")
 		rows, err := db.Query(`SELECT m.id, m.title, 'Film', substr(COALESCE(json_extract(m.raw,'$.digitalRelease'), json_extract(m.raw,'$.physicalRelease'), json_extract(m.raw,'$.inCinemas'), ''), 1, 10), 0, 0, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media m WHERE m.kind='movie' AND m.monitored=1 AND NOT EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
 			UNION ALL
 			SELECT m.id, m.title, printf('S%02dE%02d - %s', e.season, e.number, e.title), e.air_date, e.season, e.number, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM episode e JOIN media m ON m.id=e.media_id
 			WHERE m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.file_src_id=0 AND e.air_date<>'' AND e.air_date<=?
-			ORDER BY 4 DESC, 2 LIMIT ? OFFSET ?`, today, activityPage, off)
+			ORDER BY 4 DESC, 2`, today)
 		if err != nil {
 			s.fail(w, err)
 			return

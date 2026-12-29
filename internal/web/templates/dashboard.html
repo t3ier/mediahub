@@ -10,18 +10,9 @@
   </li>{{end}}</ul>
   {{if gt (len .Heroes) 1}}<div class="carrousel-points">{{range $i, $h := .Heroes}}<button type="button" class="carrousel-point" data-diapo="{{$i}}" title="{{.Title}}" aria-label="Afficher {{.Title}}"{{if not $i}} aria-current="true"{{end}}></button>{{end}}</div>{{end}}
 </section>{{end}}
-{{if .Missing}}<p><a class="btn btn-secondaire btn-s" href="/activite?onglet=manquants">{{icon "attention"}}{{.Missing}} manquant{{if gt .Missing 1}}s{{end}}</a></p>{{end}}
 {{if .Next}}<section class="rangee" aria-labelledby="t-sorties">
   <h2 id="t-sorties"><a href="/calendrier">Prochaines sorties{{icon "deplier"}}</a></h2>
   <ul class="defile-x" data-defile-x>{{range .Next}}<li class="affiche"><a class="affiche-lien" href="/media/{{.ID}}" title="{{.Title}}"><span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}</span><span class="affiche-nom">{{.Title}}</span><span class="affiche-detail">{{.AirDay}}</span></a></li>{{end}}</ul>
-</section>{{end}}
-{{if .Films}}<section class="rangee" aria-labelledby="t-films">
-  <h2 id="t-films"><a href="/bibliotheque?type=movie">{{.Movies}} films{{icon "deplier"}}</a></h2>
-  <ul class="defile-x">{{range .Films}}{{template "vignette-accueil" .}}{{end}}</ul>
-</section>{{end}}
-{{if .SeriesRow}}<section class="rangee" aria-labelledby="t-series">
-  <h2 id="t-series"><a href="/bibliotheque?type=series">{{.Series}} séries{{icon "deplier"}}</a></h2>
-  <ul class="defile-x">{{range .SeriesRow}}{{template "vignette-accueil" .}}{{end}}</ul>
 </section>{{end}}
 {{range $i, $t := .Themes}}<section class="rangee" aria-labelledby="t-theme-{{$i}}">
   <h2 id="t-theme-{{$i}}">{{$t.Title}}</h2>

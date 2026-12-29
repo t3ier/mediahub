@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -141,14 +142,19 @@ type Details struct {
 	Genres     []string
 	Alternates []string
 	Release    string // date de sortie / première diffusion
+	// films : sorties en salles, numérique et sur disque (AAAA-MM-JJ, vide si inconnue)
+	InCinemas, Digital, Physical string
 }
 
 type detailRaw struct {
 	hitRaw
-	Runtime     int                     `json:"runtime"`
-	EpisodeRT   []int                   `json:"episode_run_time"`
-	Status      string                  `json:"status"`
-	ImdbID      string                  `json:"imdb_id"`
+	Runtime   int    `json:"runtime"`
+	EpisodeRT []int  `json:"episode_run_time"`
+	Status    string `json:"status"`
+	ImdbID    string `json:"imdb_id"`
+	Releases  struct {
+		Results []releaseCountry `json:"results"`
+	} `json:"release_dates"`
 	Genres      []struct{ Name string } `json:"genres"`
 	ExternalIDs struct {
 		ImdbID string `json:"imdb_id"`
@@ -163,7 +169,7 @@ type detailRaw struct {
 // Details lit la fiche en français et en anglais, avec identifiants externes et titres alternatifs.
 func (c *Client) Details(ctx context.Context, kind string, id int) (*Details, error) {
 	path := fmt.Sprintf("/movie/%d", id)
-	app := "alternative_titles"
+	app := "alternative_titles,release_dates"
 	if kind == "series" {
 		path = fmt.Sprintf("/tv/%d", id)
 		app = "alternative_titles,external_ids"
@@ -199,6 +205,7 @@ func fill(d *Details, fr, en *detailRaw) *Details {
 	} else {
 		d.Title, d.TitleEN, d.Original = fr.Title, en.Title, fr.OrigTitle
 		d.Release = fr.ReleaseDate
+		d.InCinemas, d.Digital, d.Physical = releaseDate(fr.Releases.Results, 2, 3), releaseDate(fr.Releases.Results, 4), releaseDate(fr.Releases.Results, 5)
 		d.Runtime = fr.Runtime
 		d.Status = "released"
 		if fr.Status != "Released" {
@@ -232,6 +239,37 @@ func fill(d *Details, fr, en *detailRaw) *Details {
 		add(a.Title)
 	}
 	return d
+}
+
+type releaseCountry struct {
+	Country string `json:"iso_3166_1"`
+	Dates   []struct {
+		Type int    `json:"type"`
+		Date string `json:"release_date"`
+	} `json:"release_dates"`
+}
+
+// releaseDate : la première sortie d'un des types voulus, en France, à défaut aux États-Unis, à défaut ailleurs.
+func releaseDate(countries []releaseCountry, types ...int) string {
+	best, rank := "", 3
+	for _, c := range countries {
+		r := 2
+		switch c.Country {
+		case "FR":
+			r = 0
+		case "US":
+			r = 1
+		}
+		for _, d := range c.Dates {
+			if len(d.Date) < 10 || !slices.Contains(types, d.Type) {
+				continue
+			}
+			if day := d.Date[:10]; r < rank || r == rank && day < best {
+				best, rank = day, r
+			}
+		}
+	}
+	return best
 }
 
 // Episode : un épisode TMDB.
