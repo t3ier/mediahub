@@ -45,7 +45,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Ombres** : seulement sur ce qui flotte (listes ouvertes, fenêtres). Une carte n'a ni cadre ni ombre : sa teinte la détache.
 - **Texte sur une image** : toujours blanc (`--sur-image`) sur un voile sombre (`--voile-image`), dans les deux thèmes.
 - **Espacement** : grille de 4 px, `--e1`…`--e8` (4, 8, 12, 16, 24, 32, 48, 64). Marge de page 16 px sur téléphone, 24 px au-delà.
-- **Mouvement** : 120, 200 et 320 ms (changement d’onglet : 160, 420 et 450 ms, voir « Mouvements ») ; `prefers-reduced-motion` respecté.
+- **Mouvement** : 120, 200 et 320 ms (changement d’onglet : 420 et 450 ms, voir « Mouvements ») ; `prefers-reduced-motion` respecté.
 
 ## 4. Espacement et alignement
 
@@ -101,7 +101,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 | Ordinateur | ≥ 1280 px | navigation latérale avec libellés |
 
 - **Navigation** : Accueil, Médias, Agenda, Activité, Réglages. L'ajout d'un média passe par la recherche.
-- **Barre d'onglets (téléphone)** : pleine largeur, collée en bas, unie, avec une ligne fine au-dessus ; l'onglet courant est posé sur une pastille à l'encre (texte inverse, en gras), les autres en gris.
+- **Barre d'onglets (téléphone)** : pleine largeur, collée en bas, unie, avec une ligne fine au-dessus ; l'onglet courant est à l'encre et en gras, avec un trait rouge au bord de la barre ; les autres en gris. Jamais de fond derrière un onglet, même à l'appui.
 - **Barre du haut (à partir de 640 px)** : logo, liens en texte, recherche à droite ; l'onglet courant est souligné en rouge.
 - **Recherche** : sur téléphone, à côté du logo, collée au défilement.
 - **Repères** : un grand titre sur chaque page (sauf quand une image de tête s'affiche), et un bouton de retour sur les sous-pages au téléphone.
@@ -116,7 +116,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 
 - **Navigation sans rechargement** (`app.js`, « navigation sans recharger la page ») : un lien interne ne remplace que le contenu ; la barre d'onglets et la recherche restent en place. L'onglet touché est marqué et son titre affiché aussitôt. Une page déjà vue revient telle quelle, à la même position, puis se met à jour en silence (seul ce qui a changé est touché). Une page nouvelle montre un squelette. Session expirée, nouvelle version ou réponse inattendue : navigation classique. Toute initialisation propre à une page passe par `equipePage()`, qui doit pouvoir être rappelée sans effet double.
 - **Squelettes** à la forme exacte de la page attendue (`squelettePage`), avec les classes des vraies pages : rien ne bouge à l'arrivée du contenu. Ils pulsent en opacité, sans reflet qui glisse. Une nouvelle page principale demande son squelette.
-- **Mouvements** : sur téléphone, une sous-page entre par la droite et le retour la ramène par la gauche ; un onglet glisse du côté où il se trouve dans la barre (36 px, 420 ms, courbe de ressort, 100 ms après le départ de l'ancienne vue, effacée en 160 ms), et le curseur de la barre (pastille sur téléphone, trait rouge sur ordinateur) le rejoint en 450 ms. Même mouvement si le squelette laisse place au contenu en route. Rien au premier affichage ni en mouvement réduit. À l'ouverture, l'accueil et la fiche d'un titre à ajouter restent sans animation. Affiches et vignettes de l'Agenda apparaissent en fondu une fois chargées.
+- **Mouvements** : sur téléphone, une sous-page entre par la droite et le retour la ramène par la gauche ; un onglet glisse du côté où il se trouve dans la barre (36 px, 420 ms, courbe de ressort) après que l'ancienne page s'est effacée sur place (120 ms), et le trait rouge de la barre le rejoint en 450 ms. Rien ne change dans la page pendant le mouvement : contenu reçu et mise à jour attendent la fin. Rien au premier affichage ni en mouvement réduit. À l'ouverture, l'accueil et la fiche d'un titre à ajouter restent sans animation. Affiches et vignettes de l'Agenda apparaissent en fondu une fois chargées.
 - **Tirer pour actualiser** met la page à jour sur place. **Retoucher l'onglet courant** remonte en haut.
 - **Barre de progression fine** pour les envois de formulaire et les changements de tri ou de page.
 - **Mise à jour immédiate** de l'écran pour les actions réversibles, avec retour arrière si le serveur refuse ; jamais pour une suppression.

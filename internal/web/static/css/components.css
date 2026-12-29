@@ -354,6 +354,15 @@ body { overflow-x: clip; }
   .contenu.avance:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: avance var(--duree-lente) var(--sortie); }
   .contenu.recule:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: recule var(--duree-lente) var(--sortie); }
 }
+/* Onglets : la page quittée s'efface sur place, la nouvelle glisse du côté de son onglet (va, dans app.js). Le léger retard
+   laisse le navigateur peindre la page avant de la déplacer ; pendant ce temps, aucune affiche n'apparaît en fondu. */
+.contenu.droite { --pas: var(--glisse); }
+.contenu.gauche { --pas: calc(var(--glisse) * -1); }
+.contenu.part > *:not(.barre-haut) { animation: part var(--duree-rapide) ease-in forwards; }
+.contenu.vient > *:not(.barre-haut) { animation: vient var(--duree-onglet) var(--ressort) var(--duree-pose) backwards; will-change: transform, opacity; }
+.js .contenu.vient :is(.affiche-image, .agenda-image) > img { transition: none; }
+@keyframes part { to { opacity: 0; transform: translate3d(calc(var(--pas) / -2), 0, 0); } }
+@keyframes vient { from { opacity: 0; transform: translate3d(var(--pas), 0, 0); } }
 /* Images : fondu à l'arrivée, sur le fond neutre déjà en place. */
 .js :is(.affiche-image, .agenda-image) > img { opacity: 0; transition: opacity var(--duree-lente) var(--sortie); }
 .js :is(.affiche-image, .agenda-image) > img.vue { opacity: 1; }

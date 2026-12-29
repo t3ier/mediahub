@@ -174,7 +174,10 @@
   --duree: 200ms;
   --duree-lente: 320ms;
   --duree-lancement: 480ms;
-  --duree-couleur: 250ms; /* nom de l'onglet, sous le curseur qui arrive */
+  --duree-onglet: 420ms;
+  --duree-pose: 40ms; /* le temps de peindre la page avant de la déplacer */
+  --glisse: 36px; /* décalage de la page d'un onglet à son arrivée ; la moitié à son départ */
+  --ressort: cubic-bezier(0.32, 0.72, 0, 1);
   --douce: cubic-bezier(0.4, 0, 0.2, 1); /* départ et arrivée progressifs */
   --duree-boucle: 1.4s;
   --une-ligne: 1lh; /* hauteur d'une ligne de texte de l'élément qui l'utilise */
@@ -321,7 +324,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --duree-rapide: 1ms; --duree: 1ms; --duree-lente: 1ms; --duree-lancement: 1ms; --duree-couleur: 1ms; }
+  :root { --duree-rapide: 1ms; --duree: 1ms; --duree-lente: 1ms; --duree-lancement: 1ms; --duree-onglet: 1ms; }
 }@media (prefers-color-scheme: dark) { :root { --force-ambiance: 0.55; } }
 :root[data-theme="sombre"] { --force-ambiance: 0.55; }
 :root[data-theme="clair"] { --force-ambiance: 0.4; }

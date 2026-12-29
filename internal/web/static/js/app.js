@@ -1215,54 +1215,21 @@
     page = null;
   }
   function haut(y, doux) { window.scrollTo(doux ? { top: y } : { top: y, behavior: "instant" }); }
-  // --- changement d'onglet : la vue quittée s'efface vite, la nouvelle glisse du côté de son onglet, le curseur suit ---
-  var RESSORT = "cubic-bezier(.32,.72,0,1)", sortie = null;
-  function bouge() { return Element.prototype.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches; }
-  // Le curseur est le ::before du lien courant : il part de là où il se trouve à l'écran, même en plein mouvement.
-  function curseur(de, a) {
-    if (!de || !a || de === a || !bouge()) return;
-    var m = new DOMMatrix(getComputedStyle(de, "::before").transform), x = de.getBoundingClientRect(), y = a.getBoundingClientRect();
-    return function () {
-      a.animate([{ transform: "translateX(" + (x.left + m.e - y.left) + "px) scaleX(" + x.width * m.a / y.width + ")" }, { transform: "none" }],
-        { duration: 450, easing: RESSORT, pseudoElement: "::before" });
-    };
-  }
-  // entre : le mouvement commencé avec le squelette se poursuit sur le contenu qui le remplace, sans repartir de zéro
-  function entre(g) {
-    sansBarre(principal).forEach(function (n) {
-      if (n.nodeType === 1) n.animate([{ opacity: 0, transform: "translateX(" + g.sens * 36 + "px)" }, { opacity: 1, transform: "none" }],
-        { duration: 420, delay: 100 - (Date.now() - g.t), easing: RESSORT, fill: "backwards" });
-    });
-  }
-  function sort(v, y, sens) { // les nœuds de la page quittée passent dans un calque fixe, à la même place, puis sont rangés
-    var calque = document.createElement("div"), vue = document.createElement("div"), barre = barreHaut.cloneNode(true);
-    calque.className = "vue-sort"; calque.inert = true; vue.className = "contenu directe";
-    vue.appendChild(barre); vue.appendChild(v.noeuds); calque.appendChild(vue);
-    principal.after(calque); calque.scrollTop = y;
-    $$(".defile-x", vue).forEach(function (n, i) { n.scrollLeft = v.rangees[i] || 0; });
-    sortie = function () {
-      sortie = null; barre.remove();
-      while (vue.firstChild) v.noeuds.appendChild(vue.firstChild);
-      calque.remove();
-    };
-    var fin = sortie;
-    calque.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + sens * -18 + "px)" }], { duration: 160, easing: "ease-in", fill: "forwards" })
-      .onfinish = function () { if (sortie === fin) fin(); };
-  }
+  // Le trait de l'onglet courant (son ::before) part de là où il se trouve à l'écran, même en plein mouvement.
   function marque(lien) {
-    var suit = curseur($(".nav a[aria-current]"), lien);
+    var de = $(".nav a[aria-current]"), x = de && lien && de !== lien && lien.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches && de.getBoundingClientRect();
+    var m = x && new DOMMatrix(getComputedStyle(de, "::before").transform), y = x && lien.getBoundingClientRect();
+    if (x) lien.animate([{ transform: "translateX(" + (x.left + m.e - y.left) + "px) scaleX(" + x.width * m.a / y.width + ")", easing: "cubic-bezier(.32,.72,0,1)" }, { transform: "none" }], { duration: 450, pseudoElement: "::before" });
     $$(".nav a").forEach(function (a) { if (a === lien) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    if (suit) suit();
   }
   function tete(n) { if (n && barreHaut) barreHaut.replaceChild(n, barreHaut.firstElementChild); } // logo ou bouton de retour
-  function anime(classe) { // « directe » : aucune animation ; « avance », « recule » : glissement sur téléphone
-    principal.classList.remove("directe", "avance", "recule");
-    if (classe) principal.classList.add(classe);
+  function anime(classes) { // « directe » : aucune animation ; « avance », « recule » : sous-pages ; « part », « vient » : onglets
+    principal.classList.remove("directe", "avance", "recule", "part", "vient", "gauche", "droite");
+    if (classes) principal.classList.add.apply(principal.classList, classes.split(" "));
   }
-  function montre(v, y, classe, g) {
-    vide(); anime(g ? "directe" : classe);
+  function montre(v, y, classe) {
+    vide(); anime(classe);
     principal.appendChild(v.noeuds); v.noeuds = null;
-    if (g) entre(g);
     page = v; document.title = v.titre;
     marque($$(".nav a")[v.onglet]); tete(v.tete);
     var q = barreHaut && $("input", barreHaut);
@@ -1309,8 +1276,12 @@
     });
   }
   // va affiche une page. sens : "avance" (vers une sous-page), "recule" (retour), "" (onglet) ou "directe" (historique).
+  // Changement d'onglet : la page en place s'efface là où elle est, puis la nouvelle, déjà construite, glisse du côté de son
+  // onglet. Une seule page à l'écran à la fois et rien d'autre à calculer pendant le mouvement : c'est ce qui le rend fluide.
   function va(url, o) {
-    var moi = ++jeton, debut = Date.now(), y = window.scrollY, avance = o.sens === "avance";
+    var moi = ++jeton, debut = Date.now(), recu = null, liens = $$(".nav a");
+    var pas = o.lien ? liens.indexOf(o.lien) - liens.indexOf($(".nav a[aria-current]")) : 0;
+    var cote = page && pas && !matchMedia("(prefers-reduced-motion: reduce)").matches ? (pas > 0 ? " droite" : " gauche") : "";
     if (navCtrl) navCtrl.abort();
     navCtrl = new AbortController();
     if (pCtrl) pCtrl.abort();
@@ -1320,42 +1291,54 @@
     $$(".suggestions").forEach(function (b) { b.hidden = true; });
     clearTimeout(timer); if (ctrl) ctrl.abort(); // suggestions en route
     if (document.activeElement) document.activeElement.blur(); // le clavier du téléphone se referme
-    if (sortie) sortie(); // changement pendant une sortie : la page précédente est rangée tout de suite
-    if (page) page.y = y;
-    var quittee = page, liens = $$(".nav a"), pas = o.lien ? liens.indexOf(o.lien) - liens.indexOf($(".nav a[aria-current]")) : 0;
-    var g = pas && bouge() ? { sens: pas > 0 ? 1 : -1, t: debut } : null; // changement d'onglet
-    range();
-    if (g && quittee) sort(quittee, y, g.sens);
-    if (o.pousse) { history.scrollRestoration = "manual"; history.pushState(null, "", url); }
-    var v = gardees.filter(function (g) { return g.url === url; })[0];
-    if (v) {
-      gardees.splice(gardees.indexOf(v), 1);
-      montre(v, avance ? 0 : v.y, o.sens || "directe", g);
-      actualise();
-      return;
+    var v = gardees.filter(function (g) { return g.url === url; })[0], p;
+    if (!v) {
+      p = anticipe && anticipe.url === url && Date.now() - anticipe.t < 5000 ? anticipe.p : demande(url, navCtrl.signal);
+      p.then(function (r) { recu = r; }, function () {});
     }
-    anime("directe");
-    principal.appendChild(squelettePage(url, o.titre));
-    if (g) entre(g);
-    if (o.lien) {
-      marque(o.lien);
-      var logo = document.createElement("span"); logo.className = "marque-mobile"; logo.appendChild($(".nav .logo").cloneNode());
-      tete(logo);
-    }
-    haut(0);
-    var p = anticipe && anticipe.url === url && Date.now() - anticipe.t < 5000 ? anticipe.p : demande(url, navCtrl.signal);
     anticipe = null;
-    p.then(function (r) {
+    if (o.lien) marque(o.lien);
+    if (cote) { anime("part" + cote); setTimeout(suite, 120); } else suite();
+
+    function repos(f) { // une fois la nouvelle page posée
+      setTimeout(function () { if (moi === jeton) { anime("directe"); f(); } }, 480);
+    }
+    function suite() {
       if (moi !== jeton) return;
-      if (r.classique) { location.replace(url); return; }
-      if (r.url !== url) history.replaceState(null, "", r.url);
-      montre(deDoc(r.doc), 0, Date.now() - debut < 150 && o.sens !== "directe" ? o.sens : "", Date.now() - debut < 520 && g); // squelette déjà vu : simple fondu
-      if (o.clavier) { principal.tabIndex = -1; principal.focus({ preventScroll: true }); }
-    }).catch(function (err) {
-      if (moi !== jeton || err.name === "AbortError") return;
-      vide();
-      principal.insertAdjacentHTML("beforeend", '<div class="card vide"><p>Connexion impossible. Vérifie le réseau puis réessaie.</p><button type="button" data-recommence>Réessayer</button></div>');
-    });
+      if (page) page.y = window.scrollY;
+      range();
+      if (o.pousse) { history.scrollRestoration = "manual"; history.pushState(null, "", url); }
+      if (v) {
+        gardees = gardees.filter(function (g) { return g !== v; });
+        montre(v, o.sens === "avance" ? 0 : v.y, cote ? "vient" + cote : o.sens || "directe");
+        if (cote) repos(actualise); else actualise();
+        return;
+      }
+      var attente = !recu, pose = Date.now();
+      if (attente) {
+        anime(cote ? "vient" + cote : "directe");
+        principal.appendChild(squelettePage(url, o.titre));
+        if (o.lien) {
+          var logo = document.createElement("span"); logo.className = "marque-mobile"; logo.appendChild($(".nav .logo").cloneNode());
+          tete(logo);
+        }
+        haut(0);
+      }
+      p.then(function (r) { // le squelette finit son entrée avant de laisser la place
+        return attente && cote ? new Promise(function (ok) { setTimeout(ok, Math.max(0, 480 - (Date.now() - pose)), r); }) : r;
+      }).then(function (r) {
+        if (moi !== jeton) return;
+        if (r.classique) { location.replace(url); return; }
+        if (r.url !== url) history.replaceState(null, "", r.url);
+        if (cote && !attente) { montre(deDoc(r.doc), 0, "vient" + cote); repos(function () {}); }
+        else montre(deDoc(r.doc), 0, !cote && Date.now() - debut < 150 && o.sens !== "directe" ? o.sens : ""); // squelette déjà vu : simple fondu
+        if (o.clavier) { principal.tabIndex = -1; principal.focus({ preventScroll: true }); }
+      }).catch(function (err) {
+        if (moi !== jeton || err.name === "AbortError") return;
+        vide();
+        principal.insertAdjacentHTML("beforeend", '<div class="card vide"><p>Connexion impossible. Vérifie le réseau puis réessaie.</p><button type="button" data-recommence>Réessayer</button></div>');
+      });
+    }
   }
 
   // Page déjà à l'écran : on compare l'ancien et le nouveau HTML du serveur et on ne touche que ce qui diffère. Rien ne bouge
