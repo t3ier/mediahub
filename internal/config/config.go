@@ -25,6 +25,10 @@ type Config struct {
 	// Vide par défaut. Ne PAS l'activer derrière un proxy inverse : toutes les requêtes semblent venir du proxy.
 	LocalBypass []string `yaml:"local_bypass"`
 
+	// TrustedProxies : adresses (CIDR) des proxys inverses dont l'en-tête X-Real-IP donne la vraie adresse du visiteur
+	// (limite des tentatives de connexion, journal). Venu d'ailleurs, cet en-tête est ignoré.
+	TrustedProxies []string `yaml:"trusted_proxies"`
+
 	// Update : recherche de nouvelles versions sur GitHub. Repo « propriétaire/nom » (défaut : celui inscrit dans le
 	// binaire par la release) ; TokenFile seulement si le dépôt est privé (jeton en lecture seule).
 	Update struct {

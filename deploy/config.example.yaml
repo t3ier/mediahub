@@ -5,6 +5,7 @@ listen: ":8080"
 data_dir: /var/lib/mediahub        # base SQLite (StateDirectory de l'unité systemd)
 secure_cookies: false              # true derrière un proxy HTTPS
 # local_bypass: ["192.168.1.0/24"] # réseaux dispensés de connexion ; à ne pas utiliser derrière un proxy inverse
+# trusted_proxies: ["192.168.1.5/32"] # proxy inverse dont l'en-tête X-Real-IP donne l'adresse du visiteur
 
 backup:
   dir: /var/backups/mediahub       # copie locale ; prévoir aussi une copie hors du serveur

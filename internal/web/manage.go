@@ -222,7 +222,7 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 	case season > 0:
 		d.Scope = fmt.Sprintf("saison %d", season)
 	}
-	t.Packs = t.Season > 0 // les intégrales contiennent aussi la saison ; la recherche automatique, elle, ne les prend que pour toute la série
+	t.Packs = t.Season > 0                           // les intégrales contiennent aussi la saison ; la recherche automatique, elle, ne les prend que pour toute la série
 	fragment := r.URL.Query().Get("fragment") == "1" // popup de la fiche : seulement le tableau
 	show := func(v view) {
 		if fragment {

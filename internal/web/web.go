@@ -66,6 +66,7 @@ type Server struct {
 	limiter   *auth.Limiter
 	cache     search.Cache
 	nets      []*net.IPNet
+	proxies   []*net.IPNet // proxys inverses de confiance (config trusted_proxies)
 	localCSRF string
 	assets    *assetSet
 	Imgs      *imgcache.Cache
@@ -118,12 +119,11 @@ func New(d Deps) (*Server, error) {
 		}
 		s.tpl[p] = t
 	}
-	for _, c := range d.Cfg.LocalBypass {
-		_, n, err := net.ParseCIDR(strings.TrimSpace(c))
-		if err != nil {
-			return nil, fmt.Errorf("local_bypass: %q n'est pas un réseau CIDR valide", c)
-		}
-		s.nets = append(s.nets, n)
+	if s.nets, err = cidrs("local_bypass", d.Cfg.LocalBypass); err != nil {
+		return nil, err
+	}
+	if s.proxies, err = cidrs("trusted_proxies", d.Cfg.TrustedProxies); err != nil {
+		return nil, err
 	}
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
@@ -140,8 +140,23 @@ func (s *Server) bypass(r *http.Request) bool {
 	if len(s.nets) == 0 {
 		return false
 	}
-	ip := net.ParseIP(clientIP(r))
-	for _, n := range s.nets {
+	return within(s.nets, s.clientIP(r))
+}
+
+func cidrs(key string, list []string) (out []*net.IPNet, err error) {
+	for _, c := range list {
+		_, n, err := net.ParseCIDR(strings.TrimSpace(c))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %q n'est pas un réseau CIDR valide", key, c)
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+func within(nets []*net.IPNet, addr string) bool {
+	ip := net.ParseIP(addr)
+	for _, n := range nets {
 		if ip != nil && n.Contains(ip) {
 			return true
 		}
@@ -368,10 +383,16 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": s.Version, "build": s.build()})
 }
 
-func clientIP(r *http.Request) string {
+// clientIP : l'adresse du visiteur. Derrière un proxy de confiance (trusted_proxies), celle qu'il annonce dans X-Real-IP.
+func (s *Server) clientIP(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		h = r.RemoteAddr
+	}
+	if within(s.proxies, h) {
+		if ip := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Real-IP"))); ip != nil {
+			return ip.String()
+		}
 	}
 	return h
 }
@@ -400,7 +421,7 @@ func (s *Server) showLogin(w http.ResponseWriter, flash string, code int) {
 }
 
 func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if !s.limiter.Allowed(ip) {
 		http.Error(w, "trop de tentatives, réessaie plus tard", http.StatusTooManyRequests)
 		return

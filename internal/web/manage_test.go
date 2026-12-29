@@ -8,6 +8,7 @@ import (
 	"mediahub/internal/jobs"
 	"mediahub/internal/logbuf"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -390,6 +391,27 @@ func TestFileDeleteAndMove(t *testing.T) {
 	}
 	if _, err := os.Stat(p); err != nil {
 		t.Fatal("dossier non déplacé")
+	}
+}
+
+func TestClientIPProxy(t *testing.T) {
+	nets, err := cidrs("trusted_proxies", []string{"10.0.0.5/32"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{proxies: nets}
+	for _, c := range []struct{ from, real, want string }{
+		{"10.0.0.5:4000", "203.0.113.9", "203.0.113.9"},
+		{"10.0.0.5:4000", "", "10.0.0.5"},
+		{"10.0.0.5:4000", "n'importe quoi", "10.0.0.5"},
+		{"198.51.100.7:4000", "203.0.113.9", "198.51.100.7"}, // en-tête falsifié
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = c.from
+		r.Header.Set("X-Real-IP", c.real)
+		if got := s.clientIP(r); got != c.want {
+			t.Errorf("%s / %q : %s, attendu %s", c.from, c.real, got, c.want)
+		}
 	}
 }
 
