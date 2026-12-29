@@ -1215,17 +1215,54 @@
     page = null;
   }
   function haut(y, doux) { window.scrollTo(doux ? { top: y } : { top: y, behavior: "instant" }); }
+  // --- changement d'onglet : la vue quittée s'efface vite, la nouvelle glisse du côté de son onglet, le curseur suit ---
+  var RESSORT = "cubic-bezier(.32,.72,0,1)", sortie = null;
+  function bouge() { return Element.prototype.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  // Le curseur est le ::before du lien courant : il part de là où il se trouve à l'écran, même en plein mouvement.
+  function curseur(de, a) {
+    if (!de || !a || de === a || !bouge()) return;
+    var m = new DOMMatrix(getComputedStyle(de, "::before").transform), x = de.getBoundingClientRect(), y = a.getBoundingClientRect();
+    return function () {
+      a.animate([{ transform: "translateX(" + (x.left + m.e - y.left) + "px) scaleX(" + x.width * m.a / y.width + ")" }, { transform: "none" }],
+        { duration: 450, easing: RESSORT, pseudoElement: "::before" });
+    };
+  }
+  // entre : le mouvement commencé avec le squelette se poursuit sur le contenu qui le remplace, sans repartir de zéro
+  function entre(g) {
+    sansBarre(principal).forEach(function (n) {
+      if (n.nodeType === 1) n.animate([{ opacity: 0, transform: "translateX(" + g.sens * 36 + "px)" }, { opacity: 1, transform: "none" }],
+        { duration: 420, delay: 100 - (Date.now() - g.t), easing: RESSORT, fill: "backwards" });
+    });
+  }
+  function sort(v, y, sens) { // les nœuds de la page quittée passent dans un calque fixe, à la même place, puis sont rangés
+    var calque = document.createElement("div"), vue = document.createElement("div"), barre = barreHaut.cloneNode(true);
+    calque.className = "vue-sort"; calque.inert = true; vue.className = "contenu directe";
+    vue.appendChild(barre); vue.appendChild(v.noeuds); calque.appendChild(vue);
+    principal.after(calque); calque.scrollTop = y;
+    $$(".defile-x", vue).forEach(function (n, i) { n.scrollLeft = v.rangees[i] || 0; });
+    sortie = function () {
+      sortie = null; barre.remove();
+      while (vue.firstChild) v.noeuds.appendChild(vue.firstChild);
+      calque.remove();
+    };
+    var fin = sortie;
+    calque.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + sens * -18 + "px)" }], { duration: 160, easing: "ease-in", fill: "forwards" })
+      .onfinish = function () { if (sortie === fin) fin(); };
+  }
   function marque(lien) {
+    var suit = curseur($(".nav a[aria-current]"), lien);
     $$(".nav a").forEach(function (a) { if (a === lien) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    if (suit) suit();
   }
   function tete(n) { if (n && barreHaut) barreHaut.replaceChild(n, barreHaut.firstElementChild); } // logo ou bouton de retour
   function anime(classe) { // « directe » : aucune animation ; « avance », « recule » : glissement sur téléphone
     principal.classList.remove("directe", "avance", "recule");
     if (classe) principal.classList.add(classe);
   }
-  function montre(v, y, classe) {
-    vide(); anime(classe);
+  function montre(v, y, classe, g) {
+    vide(); anime(g ? "directe" : classe);
     principal.appendChild(v.noeuds); v.noeuds = null;
+    if (g) entre(g);
     page = v; document.title = v.titre;
     marque($$(".nav a")[v.onglet]); tete(v.tete);
     var q = barreHaut && $("input", barreHaut);
@@ -1283,18 +1320,23 @@
     $$(".suggestions").forEach(function (b) { b.hidden = true; });
     clearTimeout(timer); if (ctrl) ctrl.abort(); // suggestions en route
     if (document.activeElement) document.activeElement.blur(); // le clavier du téléphone se referme
+    if (sortie) sortie(); // changement pendant une sortie : la page précédente est rangée tout de suite
     if (page) page.y = y;
+    var quittee = page, liens = $$(".nav a"), pas = o.lien ? liens.indexOf(o.lien) - liens.indexOf($(".nav a[aria-current]")) : 0;
+    var g = pas && bouge() ? { sens: pas > 0 ? 1 : -1, t: debut } : null; // changement d'onglet
     range();
+    if (g && quittee) sort(quittee, y, g.sens);
     if (o.pousse) { history.scrollRestoration = "manual"; history.pushState(null, "", url); }
     var v = gardees.filter(function (g) { return g.url === url; })[0];
     if (v) {
       gardees.splice(gardees.indexOf(v), 1);
-      montre(v, avance ? 0 : v.y, o.sens || "directe");
+      montre(v, avance ? 0 : v.y, o.sens || "directe", g);
       actualise();
       return;
     }
     anime("directe");
     principal.appendChild(squelettePage(url, o.titre));
+    if (g) entre(g);
     if (o.lien) {
       marque(o.lien);
       var logo = document.createElement("span"); logo.className = "marque-mobile"; logo.appendChild($(".nav .logo").cloneNode());
@@ -1307,7 +1349,7 @@
       if (moi !== jeton) return;
       if (r.classique) { location.replace(url); return; }
       if (r.url !== url) history.replaceState(null, "", r.url);
-      montre(deDoc(r.doc), 0, Date.now() - debut < 150 && o.sens !== "directe" ? o.sens : ""); // squelette déjà vu : simple fondu
+      montre(deDoc(r.doc), 0, Date.now() - debut < 150 && o.sens !== "directe" ? o.sens : "", Date.now() - debut < 520 && g); // squelette déjà vu : simple fondu
       if (o.clavier) { principal.tabIndex = -1; principal.focus({ preventScroll: true }); }
     }).catch(function (err) {
       if (moi !== jeton || err.name === "AbortError") return;

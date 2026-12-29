@@ -349,8 +349,8 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 .contenu.directe > .squelette-page { animation: fondu var(--duree-rapide) var(--sortie); }
 /* Téléphone : une sous-page entre par la droite, le retour ramène la page par la gauche. Les enfants bougent, jamais .contenu
    (un transform y décollerait la barre du haut). La fiche d'un titre à ajouter reste sans animation. */
+body { overflow-x: clip; }
 @media (max-width: 639px) {
-  body { overflow-x: clip; }
   .contenu.avance:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: avance var(--duree-lente) var(--sortie); }
   .contenu.recule:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: recule var(--duree-lente) var(--sortie); }
 }

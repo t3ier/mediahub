@@ -31,6 +31,7 @@ type assetSet struct {
 
 var (
 	jsComment = regexp.MustCompile(`(?m)^[ \t]*//.*\n`)
+	jsFin     = regexp.MustCompile(`(?m)([;{},)])[ \t]+// .*$`)
 	jsIndent  = regexp.MustCompile(`(?m)^[ \t]+`)
 )
 
@@ -82,7 +83,7 @@ func newAssets() (*assetSet, error) {
 			return nil, err
 		}
 		if strings.HasSuffix(p, ".js") { // les lignes de commentaire et l'indentation restent dans les sources, pas sur le réseau
-			b = jsIndent.ReplaceAll(jsComment.ReplaceAll(b, nil), nil)
+			b = jsIndent.ReplaceAll(jsFin.ReplaceAll(jsComment.ReplaceAll(b, nil), []byte("$1")), nil)
 		}
 		add(p, b)
 	}
