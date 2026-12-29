@@ -158,13 +158,24 @@
     fetch(url, { credentials: "same-origin" })
       .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (h) {
-        clearTimeout(attente); zone.innerHTML = h; saison.dataset.charge = "1"; delete saison.dataset.encours;
+        clearTimeout(attente); zone.innerHTML = zone.servi = h; saison.dataset.charge = "1"; delete saison.dataset.encours;
         compteSuivi(saison);
       })
       .catch(function () {
         clearTimeout(attente); delete saison.dataset.encours;
         zone.innerHTML = '<p class="err">Chargement impossible. <a href="' + zone.getAttribute("data-saison-url") + '" data-reessaie>Réessayer</a></p>';
       });
+  }
+  // Page remise à jour sur place : une saison fermée se relira à l'ouverture, une saison ouverte est relue en silence.
+  function relitSaisons() {
+    $$("details.card[data-charge]").forEach(function (saison) {
+      var zone = $("[data-saison-url]", saison);
+      if (!saison.open || !zone) { delete saison.dataset.charge; return; }
+      fetch(zone.getAttribute("data-saison-url") + "?fragment=1", { credentials: "same-origin" })
+        .then(function (r) { return r.ok && !r.redirected ? r.text() : zone.servi; })
+        .then(function (h) { if (h !== zone.servi && !enUsage()) { zone.innerHTML = zone.servi = h; compteSuivi(saison); } })
+        .catch(function () {});
+    });
   }
   document.addEventListener("toggle", function (e) { if (e.target.matches && e.target.matches("details.card") && e.target.open) chargeSaison(e.target); }, true);
   document.addEventListener("click", function (e) {
@@ -1049,9 +1060,7 @@
       va(0);
     });
   }
-  document.addEventListener("close", function (e) { // fermer abandonne la saisie
-    var d = e.target;
-    if (d.id === "recherche-modal" && rCtrl) rCtrl.abort();
+  function abandonne(d) { // fermer une fenêtre ou quitter la page abandonne la saisie
     $$("input, select, textarea", d).forEach(function (c) {
       if (c.name === "multi_lang") { if (c.checked !== c.defaultChecked) $('[data-langue="' + c.value + '"]', d).click(); }
       else if (c.type === "checkbox" || c.type === "radio") c.checked = c.defaultChecked;
@@ -1060,6 +1069,10 @@
     });
     $$("details.menu-tri", d).forEach(function (m) { m.open = false; });
     $$("form[data-etapes]", d).forEach(function (f) { f.dispatchEvent(new Event("rouvre")); });
+  }
+  document.addEventListener("close", function (e) {
+    if (e.target.id === "recherche-modal" && rCtrl) rCtrl.abort();
+    abandonne(e.target);
   }, true);
 
   // --- fenêtre distante : <a data-fenetre data-titre="…"> ouvre la page liée dans une fenêtre (fragment HTML) -----------
@@ -1187,9 +1200,11 @@
     sansBarre(principal).forEach(function (n) { f.appendChild(n); });
     return f;
   }
-  function range() { // la page quittée est gardée telle quelle (8 au plus) ; un squelette ne l'est pas
+  function range() { // la page quittée est gardée (8 au plus), sans la saisie abandonnée ; un squelette ne l'est pas
+    if (!page) { vide(); return; }
+    abandonne(principal);
+    page.rangees = $$(".defile-x", principal).map(function (n) { return n.scrollLeft; });
     var f = vide();
-    if (!page) return;
     page.noeuds = f;
     gardees = gardees.filter(function (v) { return v.url !== page.url; }).concat(page).slice(-8);
     page = null;
@@ -1210,7 +1225,9 @@
     marque($$(".nav a")[v.onglet]); tete(v.tete);
     var q = barreHaut && $("input", barreHaut);
     if (q && q !== document.activeElement) q.value = v.q;
-    haut(y); equipePage(); v.url = ici(); termine();
+    equipePage();
+    if (v.rangees) $$(".defile-x", principal).forEach(function (n, i) { n.scrollLeft = v.rangees[i] || 0; }); // le navigateur l'oublie en détachant
+    haut(y); v.url = ici(); termine();
   }
   function deDoc(doc) {
     var m = $("#contenu", doc), b = $(".barre-haut", m), html = m.innerHTML, f = document.createDocumentFragment(), rang = -1;
@@ -1255,6 +1272,7 @@
     if (navCtrl) navCtrl.abort();
     navCtrl = new AbortController();
     if (pCtrl) pCtrl.abort();
+    if (rCtrl) rCtrl.abort();
     $$("[aria-busy]", principal).forEach(function (b) { b.removeAttribute("aria-busy"); });
     $$("dialog[open]").forEach(function (d) { d.close(); });
     $$(".suggestions").forEach(function (b) { b.hidden = true; });
@@ -1315,6 +1333,7 @@
     return demande(url, navCtrl && navCtrl.signal).then(function (r) {
       if (moi !== jeton || v !== page || url !== ici() || enUsage()) return;
       if (r.classique) { location.reload(); return; }
+      relitSaisons();
       var neuf = $("#contenu", r.doc), html = neuf.innerHTML;
       if (html === v.html) return;
       var a = sansBarre(contenuDe(v.html)), n = sansBarre(neuf), l = sansBarre(principal);
