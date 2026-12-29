@@ -117,13 +117,15 @@
     e.preventDefault(); delete f.dataset.envoye;
     if (!dlg) {
       dlg = document.createElement("dialog");
-      dlg.innerHTML = '<p data-m></p><div class="actions"><button type="button" class="btn-discret" data-non>Annuler</button><button type="button" class="btn-danger" data-oui>Confirmer</button></div>';
+      dlg.innerHTML = '<p data-m></p><div class="actions"><button type="button" class="btn-secondaire" data-non>Annuler</button><button type="button" class="btn-danger" data-oui>Confirmer</button></div>';
+      dlg.tabIndex = -1;
       document.body.appendChild(dlg);
     }
     $("[data-m]", dlg).textContent = msg;
     var verbe = src && (src.textContent.trim() || src.getAttribute("aria-label") || "").split(" ")[0];
     $("[data-oui]", dlg).textContent = verbe && verbe !== "OK" ? verbe : "Confirmer";
     dlg.showModal();
+    dlg.focus(); // aucun bouton présélectionné
     $("[data-non]", dlg).onclick = function () { dlg.close(); };
     $("[data-oui]", dlg).onclick = function () { dlg.close(); f.dataset.ok = "1"; if (src) f.requestSubmit(src); else f.requestSubmit(); delete f.dataset.ok; };
   }, true);
