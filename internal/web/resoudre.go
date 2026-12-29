@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,8 +36,9 @@ type stuckData struct {
 	Files                          []stuckFile
 	More                           int
 	Episodes                       []stuckEpisode
-	Match                          bool // tableau des correspondances (série en quarantaine)
-	Pick                           bool // film en quarantaine : désigner la vidéo à importer
+	Depart                         string // premier épisode proposé pour l’association dans l’ordre
+	Match                          bool   // tableau des correspondances (série en quarantaine)
+	Pick                           bool   // film en quarantaine : désigner la vidéo à importer
 }
 
 // skippable : les raisons de quarantaine qui viennent d'un fichier en trop, pas du reste du téléchargement.
@@ -156,6 +158,7 @@ func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store
 		s.matchFiles(&d)
 		if d.Match {
 			d.Episodes = s.seriesEpisodes(x.media)
+			d.Depart = depart(d.Episodes, d.Files)
 		}
 	}
 	if x.state == "quarantine" && x.kind == "movie" {
@@ -263,4 +266,17 @@ func (s *Server) searchAgain(kind string, media, season int, episodes string) {
 func parseInts(s string) (out []int) {
 	_ = json.Unmarshal([]byte(s), &out)
 	return out
+}
+
+// depart : le plus petit épisode reconnu parmi les fichiers, sinon le premier de la série (hors spéciaux).
+func depart(episodes []stuckEpisode, files []stuckFile) string {
+	for _, e := range episodes {
+		if slices.ContainsFunc(files, func(f stuckFile) bool { return f.Code == e.Code }) {
+			return e.Code
+		}
+	}
+	if len(episodes) > 0 {
+		return episodes[0].Code // les spéciaux sont en fin de liste
+	}
+	return ""
 }

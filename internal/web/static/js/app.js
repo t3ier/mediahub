@@ -139,6 +139,7 @@
     var u = $("use", b);
     if (u) u.setAttribute("href", u.getAttribute("href").replace(/#.*$/, "#" + (suivi ? "oeil" : "oeil-barre")));
   }
+  // Compteur de la saison : les épisodes ne sont chargés qu'à l'ouverture, avant cela le total vient de la page (data-total, data-mon).
   function compteSuivi(saison, mon) {
     var p = $("[data-suivi-compte]", saison);
     if (!p) return;
@@ -176,6 +177,7 @@
     var zone = $("[data-saison-url]", saison);
     if (!zone || saison.dataset.charge !== undefined || saison.dataset.encours !== undefined) return;
     saison.dataset.encours = "1";
+    // le squelette n'apparaît que si le chargement dure : une réponse rapide remplace directement le lien, sans clignotement
     zone.innerHTML = "";
     var attente = setTimeout(function () { zone.innerHTML = squelettes(6, true); }, 150);
     var url = zone.getAttribute("data-saison-url") + "?fragment=1";
@@ -247,6 +249,7 @@
   });
 
   // --- tirer pour actualiser (écran tactile, en haut de page) -----------------------------------------------------------
+  // Geste strictement vertical : un balayage horizontal (graphiques de l'activité, bandeaux défilants) qui dérive vers le bas
   // ne doit jamais recharger la page, et un geste commencé sur une zone qui défile en largeur est ignoré.
   var y0 = null, x0 = 0, pastille;
   function tire(dy) { // la pastille suit le doigt avec une résistance ; 0 : elle disparaît
@@ -421,6 +424,8 @@
   }
   // Une seule échelle en pourcentage : le réseau est rapporté à son plus haut débit des 5 minutes.
   var M_SERIES = ["cpu", "mem", "rx", "tx"];
+  // Cache des 5 dernières minutes (localStorage) : l'ouverture de la page, ou de l'application sur téléphone, affiche tout de suite
+  // la courbe au lieu de repartir de zéro ; le serveur reste la référence et complète ce qui manque (après un redémarrage, par exemple).
   var M_CLE = "mh.charge", M_DUREE = 300000;
   function mCacheLit() {
     try { var c = JSON.parse(localStorage.getItem(M_CLE) || "null"); return c && c.points ? c : null; } catch (err) { return null; }
@@ -527,6 +532,7 @@
 
   // --- recherche interactive : popup alimentée au fil de l'eau ---------------------------------------------------------
   // Le serveur envoie d'abord la coque du tableau, puis un lot de lignes (ou d'erreur) à chaque réponse d'indexeur,
+  // chacun terminé par <!--lot-->. Les lignes s'ajoutent et se trient à l'arrivée : on lit les premières sans attendre les autres.
   var rCtrl;
   function dernierMot(n) { return n === 0 ? "aucun résultat" : n + " résultat" + (n > 1 ? "s" : ""); }
   function recoitLot(corps, h, etat) {
@@ -925,7 +931,7 @@
     sel.value = choisi;
   }
   ["pointerdown", "focusin"].forEach(function (ev) {
-    document.addEventListener(ev, function (e) { var s = e.target.closest && e.target.closest("select[data-episode]"); if (s) remplitEpisodes(s); }, true);
+    document.addEventListener(ev, function (e) { var s = e.target.closest && e.target.closest("select[data-episode], select[data-depart]"); if (s) remplitEpisodes(s); }, true);
   });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-tout-cocher]");
@@ -935,6 +941,25 @@
       c.checked = tout && !!c.closest("li").querySelector("select").value;
     });
     b.querySelector("span").textContent = tout ? "Tout décocher" : "Tout cocher";
+  });
+
+  // tous les fichiers, triés par nom, sur des épisodes qui se suivent à partir de celui choisi
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-associer]");
+    if (!b) return;
+    var lignes = $$(".associations li", b.form), nom = function (li) { return $("input[name=fichier]", li).value; };
+    lignes.sort(function (x, y) { return nom(x).localeCompare(nom(y), "fr", { numeric: true }); });
+    var codes = $$("option", $("template[data-episodes]", b.form).content).map(function (o) { return o.value; });
+    var debut = codes.indexOf($("select[data-depart]", b.form).value), suite = codes.slice(debut, debut + lignes.length);
+    if (b.getAttribute("data-associer") < 0) suite.reverse();
+    lignes.forEach(function (li, k) {
+      li.parentNode.appendChild(li); // la liste se range dans l'ordre associé
+      var sel = $("select", li);
+      remplitEpisodes(sel);
+      sel.value = suite[k] || "";
+      $("input[type=checkbox]", li).checked = !!suite[k];
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   });
 
   // un autre épisode choisi : la pastille et la note décrivent celui-là
@@ -1000,6 +1025,7 @@
         if (!nb || !cur || $("dialog[open]") || cur.contains(document.activeElement) || $("input[name=id]:checked", cur) || $("#activite .tabs [aria-current]").getAttribute("href") !== actif.getAttribute("href")) return;
         if (location.pathname + location.search !== adresse) return; // filtre ou tri changé entre-temps
         if (cur.innerHTML === nb.innerHTML) return;
+        // Mise à jour cellule par cellule : une cellule inchangée n'est pas touchée, donc l'affiche (image) ne se recharge pas
         // et ne scintille pas. Si la structure du tableau a changé (ligne ajoutée ou retirée), on remplace le tout.
         var lc = $$("tbody tr", cur), ln = $$("tbody tr", nb), memeForme = lc.length === ln.length;
         for (var i = 0; memeForme && i < lc.length; i++) memeForme = lc[i].children.length === ln[i].children.length;

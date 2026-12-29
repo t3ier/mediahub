@@ -29,6 +29,8 @@ type assetSet struct {
 	url    map[string]string // chemin logique → URL empreintée
 }
 
+var jsComment = regexp.MustCompile(`(?m)^[ \t]*//.*\n`)
+
 var cssOrder = []string{"css/tokens.css", "css/base.css", "css/layout.css", "css/components.css"}
 
 func gz(b []byte) []byte {
@@ -75,6 +77,9 @@ func newAssets() (*assetSet, error) {
 		b, err := fs.ReadFile(sub, p)
 		if err != nil {
 			return nil, err
+		}
+		if strings.HasSuffix(p, ".js") { // les lignes de commentaire restent dans les sources, pas sur le réseau
+			b = jsComment.ReplaceAll(b, nil)
 		}
 		add(p, b)
 	}

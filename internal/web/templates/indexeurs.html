@@ -16,9 +16,9 @@
  {{else}}<input type="hidden" name="categories" value="{{.Cats}}">{{end}}
 </section>
 <section class="etape" data-etape="Utilisation et langues">
- <div class="reglages">
-  <label class="reglage"><span><strong>Flux RSS</strong><small>Surveille les nouveautés publiées par l'indexeur et prend celles qui manquent à la bibliothèque.</small></span><input type="checkbox" name="rss" value="1"{{if .RSS}} checked{{end}}></label>
-  <label class="reglage"><span><strong>Recherche automatique</strong><small>Interroge l'indexeur sans intervention quand un film ou un épisode manque ou peut être amélioré.</small></span><input type="checkbox" name="auto" value="1"{{if .Auto}} checked{{end}}></label>
+ <div class="options">
+  <label class="option-ligne"><span><strong>Flux RSS</strong><small>Surveille les nouveautés publiées par l'indexeur et prend celles qui manquent à la bibliothèque.</small></span><input type="checkbox" name="rss" value="1"{{if .RSS}} checked{{end}}></label>
+  <label class="option-ligne"><span><strong>Recherche automatique</strong><small>Interroge l'indexeur sans intervention quand un film ou un épisode manque ou peut être amélioré.</small></span><input type="checkbox" name="auto" value="1"{{if .Auto}} checked{{end}}></label>
  </div>
  <div class="champ" data-langues><span class="champ-titre">Langues des releases « MULTi »</span>
   <div class="saisie-langues">{{range .MultiLangs}}<input type="checkbox" name="multi_lang" value="{{.ID}}"{{if .Checked}} checked{{end}} hidden><button type="button" class="langue-puce" data-langue="{{.ID}}" title="Retirer {{.Label}}"{{if not .Checked}} hidden{{end}}><span class="drapeau">{{drapeau .Flag .Label}}</span>{{.Label}}{{icon "fermer"}}</button>{{end}}
@@ -27,10 +27,10 @@
   <p class="aide">Ce que contient un « MULTi » sur cet indexeur. Rien (tracker international) : un « MULTi » ne compte que si le titre mentionne le français ou vient d'un groupe français connu.</p></div>
 </section>
 <section class="etape" data-etape="Priorité et partage">
- <div class="reglages">
-  <label class="reglage"><span><strong>Priorité</strong><small>De 1 (en premier) à 50. Elle ne départage que les releases de même score.</small></span><input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label>
-  <label class="reglage"><span><strong>Seeders minimum</strong><small>Une release avec moins de partageurs est ignorée.</small></span><input type="number" name="seeders" value="{{.MinSeeders}}" min="0" autocomplete="off"></label>
-  <label class="reglage"><span><strong>Partage minimal</strong><small>En minutes, avant qu'un torrent terminé puisse être retiré.</small></span><input type="number" name="seed" value="{{.Seed}}" min="0" autocomplete="off"></label>
+ <div class="options">
+  <label class="option-ligne"><span><strong>Priorité</strong><small>De 1 (en premier) à 50. Elle ne départage que les releases de même score.</small></span><input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label>
+  <label class="option-ligne"><span><strong>Seeders minimum</strong><small>Une release avec moins de partageurs est ignorée.</small></span><input type="number" name="seeders" value="{{.MinSeeders}}" min="0" autocomplete="off"></label>
+  <label class="option-ligne"><span><strong>Partage minimal</strong><small>En minutes, avant qu'un torrent terminé puisse être retiré.</small></span><input type="number" name="seed" value="{{.Seed}}" min="0" autocomplete="off"></label>
  </div>
 </section>
 {{end}}

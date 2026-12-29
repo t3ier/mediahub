@@ -1081,13 +1081,19 @@ label.btn.choisir { flex-direction: row; align-items: center; justify-content: c
 table.releases[data-masque] tbody tr[data-masquee] { display: none; }
 @media (max-width: 639px) { .outils-recherche > .puce-filtre { flex: 1 1 100%; justify-content: space-between; } }
 /* un réglage par ligne : libellé et explication à gauche, contrôle à droite */
-.reglages { display: flex; flex-direction: column; }
-.reglages > .reglage { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--e4); max-width: none; padding: var(--e3) var(--e0); border-bottom: var(--trait) solid var(--bordure); cursor: pointer; }
-.reglages > .reglage:last-child { border-bottom: 0; }
-.reglage > span { display: flex; flex-direction: column; min-width: 0; }
-.reglage small { font-size: var(--texte-s); font-weight: var(--graisse-normale); color: var(--texte-discret); }
-.reglage > input[type=number] { flex: none; width: calc(var(--haut-controle) * 3); text-align: right; }
-.reglage > input[type=checkbox] { flex: none; }
+.options { display: flex; flex-direction: column; }
+.options > .option-ligne { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--e4); max-width: none; padding: var(--e3) var(--e0); border-bottom: var(--trait) solid var(--bordure); cursor: pointer; }
+.options > .option-ligne:last-child { border-bottom: 0; }
+.option-ligne > span { display: flex; flex-direction: column; min-width: 0; }
+.option-ligne small { font-size: var(--texte-s); font-weight: var(--graisse-normale); color: var(--texte-discret); }
+.option-ligne > input[type=number] { flex: none; width: calc(var(--haut-controle) * 3); text-align: right; }
+.option-ligne > input[type=checkbox] { flex: none; }
+/* « Résoudre » : associer les fichiers aux épisodes dans l'ordre */
+.ordre { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.ordre > label { display: flex; flex-direction: column; align-items: stretch; gap: var(--e1); min-width: 0; }
+.ordre select { width: 100%; min-width: 0; }
+.ordre-sens { display: flex; flex-wrap: wrap; gap: var(--e2); }
+.ordre-sens > button { flex: 1; justify-content: center; }
 .fenetre .grille-champs { grid-template-columns: minmax(0, 1fr); }
 table.stack.releases tr[hidden] { display: none; }
 .menu-tri-liste button .sens { display: none; }
