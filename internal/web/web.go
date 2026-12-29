@@ -64,6 +64,7 @@ type Server struct {
 	start     time.Time
 	tpl       map[string]*template.Template
 	limiter   *auth.Limiter
+	verifs    chan struct{} // vérifications de mot de passe en cours
 	cache     search.Cache
 	nets      []*net.IPNet
 	proxies   []*net.IPNet // proxys inverses de confiance (config trusted_proxies)
@@ -84,6 +85,7 @@ type view struct {
 	Crumbs                                                []crumb
 	Checks                                                []check
 	CanNotify                                             bool
+	Voile                                                 bool // arrivée depuis l'écran de lancement : le logo reste par-dessus
 	Data                                                  any
 }
 
@@ -106,7 +108,7 @@ func (v view) Courant() string {
 type check struct{ Name, Status, Class, Detail string }
 
 func New(d Deps) (*Server, error) {
-	s := &Server{Deps: d, start: time.Now(), tpl: map[string]*template.Template{}, limiter: auth.NewLimiter(5, 15*time.Minute)}
+	s := &Server{Deps: d, start: time.Now(), tpl: map[string]*template.Template{}, limiter: auth.NewLimiter(5, 15*time.Minute), verifs: make(chan struct{}, 2)}
 	s.Imgs = imgcache.New(filepath.Join(d.Cfg.DataDir, "imgcache"))
 	var err error
 	if s.assets, err = newAssets(); err != nil {
@@ -422,10 +424,6 @@ func (s *Server) showLogin(w http.ResponseWriter, flash string, code int) {
 
 func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if !s.limiter.Allowed(ip) {
-		http.Error(w, "trop de tentatives, réessaie plus tard", http.StatusTooManyRequests)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "requête invalide", http.StatusBadRequest)
@@ -434,6 +432,17 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(loginCookie)
 	if err != nil || !auth.Equal(c.Value, r.PostFormValue("login_csrf")) {
 		http.Error(w, "jeton de connexion invalide", http.StatusForbidden)
+		return
+	}
+	if !s.limiter.Take(ip) {
+		http.Error(w, "trop de tentatives, réessaie plus tard", http.StatusTooManyRequests)
+		return
+	}
+	// deux vérifications à la fois : chacune prend 19 Mo, un afflux de demandes épuiserait la mémoire du service
+	select {
+	case s.verifs <- struct{}{}:
+		defer func() { <-s.verifs }()
+	case <-r.Context().Done():
 		return
 	}
 	name, pw := strings.TrimSpace(r.PostFormValue("user")), r.PostFormValue("password")
@@ -445,7 +454,6 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		auth.DummyVerify() // même durée qu'un utilisateur existant
 	}
 	if !ok {
-		s.limiter.Fail(ip)
 		s.Log.Warn("connexion refusée", "ip", ip)
 		s.showLogin(w, "Identifiants invalides.", http.StatusUnauthorized)
 		return

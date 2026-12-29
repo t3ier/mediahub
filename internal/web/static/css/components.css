@@ -1254,13 +1254,14 @@ details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 @media (max-width: 359px) { .entete.entete-filtres { flex-wrap: wrap; } .entete-filtres > details, .entete-filtres > form { min-width: auto; } }
 /* Écran de lancement (lancement.go) : le logo seul, au centre. */
 .lancement { min-height: var(--pleine-hauteur); }
-.lancement > img, .arrivee::after { position: fixed; inset: calc(50% - var(--taille-lancement) / 2 + var(--recentrage)) auto auto calc(50% - var(--taille-lancement) / 2); width: var(--taille-lancement); height: var(--taille-lancement); }
+.lancement > svg, .voile > svg { position: fixed; inset: calc(50% - var(--taille-lancement) / 2 + var(--recentrage)) auto auto calc(50% - var(--taille-lancement) / 2); width: var(--taille-lancement); height: var(--taille-lancement); }
 /* De l'écran de lancement à l'accueil : la page se prépare sous le même logo, puis le voile se dissout (classes posées par
    theme.js). Deux couches déjà peintes, opacité et transformation seules : la carte graphique fait tout. */
-.arrivee::before, .arrivee::after { content: ""; z-index: var(--z-lancement); pointer-events: none; will-change: opacity, transform; }
-.arrivee::before { position: fixed; inset: 0; background: var(--fond); }
-.arrivee::after { background: var(--img-logo) center / contain no-repeat; }
-.arrivee.part::before { animation: dissout var(--duree-lancement) var(--douce) both; }
-.arrivee.part::after { animation: eloigne var(--duree-lancement) var(--douce) both; }
+.voile { display: none; }
+.arrivee .voile { display: block; position: fixed; inset: 0; z-index: var(--z-lancement); pointer-events: none; }
+.voile::before { content: ""; position: absolute; inset: 0; background: var(--fond); will-change: opacity; }
+.voile > svg { will-change: opacity, transform; }
+.part .voile::before { animation: dissout var(--duree-lancement) var(--douce) both; }
+.part .voile > svg { animation: eloigne var(--duree-lancement) var(--douce) both; }
 @keyframes dissout { to { opacity: 0; } }
 @keyframes eloigne { 70%, to { opacity: 0; } to { transform: scale(1.3); } }

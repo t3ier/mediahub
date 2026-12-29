@@ -216,5 +216,5 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 	day := time.Now().In(fr.Paris).YearDay()
 	d.Heroes = mixHeroes(s.heroes(ctx, today), s.recommended(ctx, heroMax/2, day))
 	d.Themes = s.themeRows(ctx, day)
-	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d})
+	s.render(w, "dashboard", http.StatusOK, view{Title: "Accueil", User: sess.UserName, CSRF: sess.CSRF, Data: d, Voile: r.URL.RawQuery == "lancement"})
 }

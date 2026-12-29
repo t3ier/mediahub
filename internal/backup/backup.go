@@ -46,6 +46,11 @@ func Run(db *sql.DB, dir string, keep int, at time.Time) (string, error) {
 		os.Remove(dst)
 		return "", fmt.Errorf("sauvegarde: %w", err)
 	}
+	// SQLite crée un fichier lisible par tous ; il contient les mots de passe hachés et les sessions
+	if err := os.Chmod(dst, 0o600); err != nil {
+		os.Remove(dst)
+		return "", fmt.Errorf("sauvegarde: %w", err)
+	}
 	if err := Verify(dst); err != nil {
 		os.Remove(dst)
 		return "", fmt.Errorf("sauvegarde invalide, supprimée: %w", err)

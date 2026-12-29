@@ -18,7 +18,8 @@
 <script src="{{static "js/app.js"}}" defer></script>
 </head>
 <body{{if .Lecture}} class="lecture"{{end}}>
-<div id="barre-chargement" aria-hidden="true"></div>
+{{if .Voile}}<div class="voile" aria-hidden="true">{{logosvg}}</div>
+{{end}}<div id="barre-chargement" aria-hidden="true"></div>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 {{if .User}}
 <div class="app">

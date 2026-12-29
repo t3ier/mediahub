@@ -46,24 +46,24 @@ func TestVerifyRejectsMalformedAndAbusiveHashes(t *testing.T) {
 func TestLimiter(t *testing.T) {
 	l := NewLimiter(3, 50*time.Millisecond)
 	for i := 0; i < 3; i++ {
-		if !l.Allowed("ip") {
+		if !l.Take("ip") {
 			t.Fatalf("bloqué trop tôt à l'essai %d", i)
 		}
-		l.Fail("ip")
 	}
-	if l.Allowed("ip") {
+	if l.Take("ip") {
 		t.Fatal("pas de blocage après 3 échecs")
 	}
-	if !l.Allowed("autre") {
+	if !l.Take("autre") {
 		t.Fatal("blocage d'une autre clé")
 	}
 	time.Sleep(70 * time.Millisecond)
-	if !l.Allowed("ip") {
+	if !l.Take("ip") {
 		t.Fatal("blocage non levé après la fenêtre")
 	}
-	l.Fail("ip")
+	l.Take("ip")
+	l.Take("ip")
 	l.Reset("ip")
-	if !l.Allowed("ip") {
+	if !l.Take("ip") {
 		t.Fatal("Reset sans effet")
 	}
 }

@@ -19,9 +19,10 @@ func (s *Server) funcs() template.FuncMap {
 			}
 			return "/static/" + p
 		},
-		"icon":   s.icon,
-		"ecrans": launchScreens,
-		"statut": statut,
+		"icon":    s.icon,
+		"ecrans":  launchScreens,
+		"logosvg": logoSVG,
+		"statut":  statut,
 		// iconc : icône colorée par une classe d'état (ok, warn, err, info, neutre)
 		"iconc": func(name, class string) template.HTML {
 			return template.HTML(fmt.Sprintf(`<svg class="icone %s" aria-hidden="true"><use href="%s#%s"/></svg>`, template.HTMLEscapeString(class), s.assets.url["img/icones.svg"], template.HTMLEscapeString(name)))

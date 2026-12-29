@@ -113,18 +113,22 @@ func (l *Limiter) recent(key string, now time.Time) []time.Time {
 }
 
 // Allowed indique si la clé peut encore tenter une connexion.
-func (l *Limiter) Allowed(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return len(l.recent(key, time.Now())) < l.max
-}
-
-func (l *Limiter) Fail(key string) {
+// Take compte l'essai avant qu'il ait lieu : des demandes simultanées ne passent pas toutes avant le premier échec.
+// Un essai réussi se rend par Reset.
+func (l *Limiter) Take(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	l.recent(key, now)
+	if len(l.fails) > 10000 { // adresses vues une seule fois
+		for k := range l.fails {
+			l.recent(k, now)
+		}
+	}
+	if len(l.recent(key, now)) >= l.max {
+		return false
+	}
 	l.fails[key] = append(l.fails[key], now)
+	return true
 }
 
 func (l *Limiter) Reset(key string) {

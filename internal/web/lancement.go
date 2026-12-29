@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"fmt"
+	"html/template"
 	"image"
 	"image/color"
 	"image/draw"
@@ -115,6 +116,12 @@ func (l launchScreen) png() ([]byte, error) {
 	return out.Bytes(), err
 }
 
+// logoSVG : le logo écrit dans la page. En fichier à part, il arrivait après le fond : un clignotement au lancement.
+var logoSVG = sync.OnceValue(func() template.HTML {
+	b, _ := assets.ReadFile("static/img/icone.svg")
+	return template.HTML(b)
+})
+
 // launch répond par l'écran de lancement quand « / » est ouvert depuis l'écran d'accueil d'un téléphone . L'ouverture
 // se reconnaît à l'absence de page d'origine : en HTTP simple, les navigateurs n'envoient aucun en-tête Sec-Fetch. La page demande ensuite « /?lancement », qui rend toujours l'accueil : pas de boucle possible.
 func (s *Server) launch(next http.HandlerFunc) http.HandlerFunc {
@@ -135,6 +142,6 @@ func (s *Server) launch(next http.HandlerFunc) http.HandlerFunc {
 			`<meta name="color-scheme" content="light dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">`+
 			`<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="%s">%s`+
 			`<title>mediahub</title><script src="%s"></script><link rel="stylesheet" href="%s"><script src="%s" defer></script><noscript><meta http-equiv="refresh" content="0;url=/?lancement"></noscript></head>`+
-			`<body class="lancement"><img src="%s" width="96" height="96" alt="mediahub"></body></html>`, u["img/app-180.png"], links.String(), u["js/theme.js"], u["css/app.css"], u["js/lancement.js"], u["img/icone.svg"])
+			`<body class="lancement">%s</body></html>`, u["img/app-180.png"], links.String(), u["js/theme.js"], u["css/app.css"], u["js/lancement.js"], logoSVG())
 	}
 }
