@@ -1253,13 +1253,13 @@ details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 /* Très petits écrans : les quatre commandes ne tiennent pas côte à côte, la rangée passe à la ligne sans se chevaucher. */
 @media (max-width: 359px) { .entete.entete-filtres { flex-wrap: wrap; } .entete-filtres > details, .entete-filtres > form { min-width: auto; } }
 /* Écran de lancement (lancement.go) : le logo seul, au centre. */
-.lancement { display: grid; place-items: center; min-height: var(--pleine-hauteur); }
-.lancement > img { width: var(--taille-lancement); height: var(--taille-lancement); }
+.lancement { min-height: var(--pleine-hauteur); }
+.lancement > img, .arrivee::after { position: fixed; inset: calc(50% - var(--taille-lancement) / 2 + var(--recentrage)) auto auto calc(50% - var(--taille-lancement) / 2); width: var(--taille-lancement); height: var(--taille-lancement); }
 /* De l'écran de lancement à l'accueil : la page se prépare sous le même logo, puis le voile se dissout (classes posées par
    theme.js). Deux couches déjà peintes, opacité et transformation seules : la carte graphique fait tout. */
-.arrivee::before, .arrivee::after { content: ""; position: fixed; inset: 0; z-index: var(--z-lancement); pointer-events: none; will-change: opacity, transform; }
-.arrivee::before { background: var(--fond); }
-.arrivee::after { inset: calc(50% - var(--taille-lancement) / 2); width: var(--taille-lancement); height: var(--taille-lancement); background: var(--img-logo) center / contain no-repeat; }
+.arrivee::before, .arrivee::after { content: ""; z-index: var(--z-lancement); pointer-events: none; will-change: opacity, transform; }
+.arrivee::before { position: fixed; inset: 0; background: var(--fond); }
+.arrivee::after { background: var(--img-logo) center / contain no-repeat; }
 .arrivee.part::before { animation: dissout var(--duree-lancement) var(--douce) both; }
 .arrivee.part::after { animation: eloigne var(--duree-lancement) var(--douce) both; }
 @keyframes dissout { to { opacity: 0; } }

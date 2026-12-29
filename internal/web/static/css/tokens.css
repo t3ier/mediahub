@@ -100,6 +100,7 @@
   --taille-vignette-carree: 2rem;
   --taille-logo: 2.25rem;
   --taille-lancement: 6rem; /* logo de l'écran de lancement, comme dans les images d'iOS (lancement.go) */
+  --recentrage: 0px; /* voir la fin du fichier */
   --taille-bouton-icone: 1.875rem;
   --larg-carte: 19rem;
   --haut-defile: 18.5rem;
@@ -324,3 +325,19 @@
 }@media (prefers-color-scheme: dark) { :root { --force-ambiance: 0.55; } }
 :root[data-theme="sombre"] { --force-ambiance: 0.55; }
 :root[data-theme="clair"] { --force-ambiance: 0.4; }
+/* iPhone, application installée : l'image de lancement est centrée sur l'écran entier, la page commence sous la barre d'état.
+   Le logo de la page remonte d'une demi-barre pour rester au même endroit (hauteurs d'écran de lancement.go). */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 667px) { :root { --recentrage: calc((100dvh - 667px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 678px) { :root { --recentrage: calc((100dvh - 678px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 812px) { :root { --recentrage: calc((100dvh - 812px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 844px) { :root { --recentrage: calc((100dvh - 844px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 852px) { :root { --recentrage: calc((100dvh - 852px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 874px) { :root { --recentrage: calc((100dvh - 874px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 890px) { :root { --recentrage: calc((100dvh - 890px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 896px) { :root { --recentrage: calc((100dvh - 896px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 912px) { :root { --recentrage: calc((100dvh - 912px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 926px) { :root { --recentrage: calc((100dvh - 926px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 932px) { :root { --recentrage: calc((100dvh - 932px) / 2); } }
+  @media (display-mode: standalone) and (orientation: portrait) and (device-height: 956px) { :root { --recentrage: calc((100dvh - 956px) / 2); } }
+}

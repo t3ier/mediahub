@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"fmt"
 	"image/png"
 	"io"
 	"net/http"
@@ -39,6 +40,12 @@ func TestLancement(t *testing.T) {
 	http1["Referer"] = e.srv.URL + "/bibliotheque"
 	if strings.Contains(get("/", http1), `class="lancement"`) {
 		t.Error("navigation interne : pas d'écran de lancement")
+	}
+	tokens := read(t, "static/css/tokens.css")
+	for _, s := range launchSizes { // sans sa règle, le logo descendrait entre l'image d'iOS et la page
+		if !strings.Contains(tokens, fmt.Sprintf("(device-height: %dpx) { :root { --recentrage: calc((100dvh - %dpx) / 2); }", s[1], s[1])) {
+			t.Errorf("tokens.css : --recentrage absent pour un écran de %d points", s[1])
+		}
 	}
 	l := launchScreens()[4]
 	img, err := png.Decode(bytes.NewReader([]byte(get(l.URL, nil))))
