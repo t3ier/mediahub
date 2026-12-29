@@ -99,6 +99,9 @@ func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *Quality
 	return p.QualityCutoffNotMet(cur, next) || p.customFormatCutoffNotMet(curFormats)
 }
 
+// SameDefinition : aucune des deux qualités ne passe devant l'autre dans le profil.
+func (p *Profile) SameDefinition(a, b int) bool { return p.compareQuality(a, b) == 0 }
+
 // ScoreFirst : le profil utilise la règle « score d'abord » avec ses deux seuils.
 func (p *Profile) ScoreFirst() bool { return p.DownGap > 0 || p.UpGap != 0 || p.Floor > 0 }
 

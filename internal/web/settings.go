@@ -573,7 +573,7 @@ type idxRow struct {
 	Name, Impl, URL, APIPath, Cats, Slug string
 	RSS, Auto                            bool
 	MultiLangs                           []langChoice
-	Priority, Seed, MinSeeders           int
+	Priority, Seed, MinSeeders, Bonus    int
 	Result                               string
 	CatSource                            string      // indexeur, memoire ou standard
 	CatList                              []catChoice // catégories à cocher (vide : Nyaa)
@@ -680,6 +680,10 @@ func (s *Server) loadIdx() []idxRow {
 						multi = append(multi, int(n))
 					}
 				}
+			case "mhBonus":
+				if v, ok := f["value"].(float64); ok {
+					r.Bonus = int(v)
+				}
 			case "minimumSeeders":
 				if v, ok := f["value"].(float64); ok {
 					r.MinSeeders = int(v)
@@ -714,7 +718,7 @@ func (s *Server) indexerSave(w http.ResponseWriter, r *http.Request, sess *store
 	cats := strings.Join(r.PostForm["categories"], ",") // une case par catégorie, ou la saisie libre « 2000, 5000 »
 	u := cfgedit.IndexerUpdate{NewName: r.PostFormValue("nouveau_nom"), APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"), RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: true,
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
-		Categories: cats, SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiLanguages: formLanguages(r)}
+		Categories: cats, SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), Bonus: atoi(r.PostFormValue("bonus")), MultiLanguages: formLanguages(r)}
 	if err := s.mutate("indexeur "+name+" modifié", func() error { return cfgedit.SaveIndexer(s.Store.DB, name, u) }); err != nil {
 		redirectMsg(w, r, "/reglages/indexeurs", "Non enregistré : "+err.Error())
 		return
@@ -729,7 +733,7 @@ func (s *Server) indexerAdd(w http.ResponseWriter, r *http.Request, sess *store.
 		APIKey: r.PostFormValue("cle"), NyaaCat: r.PostFormValue("nyaa_cat"), NyaaFilter: r.PostFormValue("nyaa_filtre"),
 		RSS: r.PostFormValue("rss") == "1", Auto: r.PostFormValue("auto") == "1", Interactive: true,
 		Priority: atoi(r.PostFormValue("priorite")), BaseURL: strings.TrimSpace(r.PostFormValue("url")), APIPath: strings.TrimSpace(r.PostFormValue("apipath")),
-		Categories: r.PostFormValue("categories"), SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), MultiLanguages: formLanguages(r)}}
+		Categories: r.PostFormValue("categories"), SeedMinutes: atoi(r.PostFormValue("seed")), MinSeeders: atoi(r.PostFormValue("seeders")), Bonus: atoi(r.PostFormValue("bonus")), MultiLanguages: formLanguages(r)}}
 	if err := s.mutate("indexeur "+n.Name+" ajouté", func() error { return cfgedit.AddIndexer(s.Store.DB, n) }); err != nil {
 		redirectMsg(w, r, "/reglages/indexeurs", "Non ajouté : "+err.Error())
 		return

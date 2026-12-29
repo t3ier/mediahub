@@ -66,7 +66,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Pieds de fenêtre** : toujours visibles. Sur téléphone les boutons se partagent la largeur ; à partir de la deuxième étape d'un formulaire, « Précédent » remplace « Annuler » (la croix reste).
 - **Listes** (`select`, `details.menu-tri`) : grises, à la largeur de leur contenu ; les menus se ferment au clic ailleurs et à Échap.
 - **Voir tout** : quand une carte ne montre qu'un extrait, le lien « Voir tout » (simple, chevron) est à droite de son titre, sur la même ligne. Jamais de bouton sous la liste.
-- **Cibles** ≥ 44 px sur téléphone et écran tactile ; focus visible ; jamais de `outline: none`.
+- **Cibles** ≥ 44 px sur téléphone et écran tactile ; contour de focus au clavier seulement (`--contour`, visible après la touche Tab, retiré au premier appui) ; jamais de `outline: none`.
 - **Appui** : tout élément touchable change de fond à l'appui, avec des angles arrondis qui débordent un peu du contenu.
 - **Icônes** : un seul sprite SVG (`img/icones.svg`, tracés Lucide), en `currentColor`. Zéro emoji. Tout symbole seul a un `title`.
 - **Infobulles** : au survol et au clavier seulement, jamais au doigt, sauf le détail d'un score, qui s'ouvre et se referme au toucher. Aucune information indispensable n'en dépend.
@@ -218,4 +218,6 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Accueil** : carrousel, prochaines sorties, catégories, stockage. Ni rangées « films » et « séries », ni pastille des manquants.
 - **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.
-- **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier.
+- **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier. À la fermeture, rien n'est encadré.
+- **Lancement** : logo centré sur le fond du thème, sans texte ni animation (images d'iOS et page `/` à l'ouverture sur téléphone).
+- **Indexeurs** : « Score bonus » (0 par défaut) départage les releases ; il s'affiche dans le détail du score.

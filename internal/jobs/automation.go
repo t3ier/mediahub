@@ -152,7 +152,7 @@ func (r *Runner) automation(ctx context.Context, env *decide.Env, cands []observ
 		return 0
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
-	svc.Priority = observe.Priorities(r.Store.DB)
+	svc.Priority, svc.Bonus = observe.Priorities(r.Store.DB), observe.Bonuses(r.Store.DB)
 	n, errs := svc.Process(ctx, cands, now)
 	for _, e := range errs {
 		r.Log.Warn("téléchargement automatique", "err", e)

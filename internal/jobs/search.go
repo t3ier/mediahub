@@ -103,7 +103,7 @@ func (r *Runner) Grab(ctx context.Context, res search.Result) error {
 		return errors.New("téléchargement impossible : " + pb)
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
-	svc.Priority = observe.Priorities(r.Store.DB)
+	svc.Priority, svc.Bonus = observe.Priorities(r.Store.DB), observe.Bonuses(r.Store.DB)
 	return svc.ManualGrab(ctx, observe.Candidate{Item: res.Item, Result: res.Res, ReleaseID: res.ReleaseID}, r.now())
 }
 
@@ -385,7 +385,7 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 		return found, 0, append(errs, errors.New("téléchargement impossible : "+pb))
 	}
 	svc.SeedMinutes = observe.SeedMinutes(db)
-	svc.Priority = observe.Priorities(db)
+	svc.Priority, svc.Bonus = observe.Priorities(db), observe.Bonuses(db)
 	grabbed, es := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range es {
 		r.Log.Warn("téléchargement automatique", "err", e)

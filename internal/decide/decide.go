@@ -21,6 +21,7 @@ type FileRef struct {
 	Version   int
 	Real      int
 	Formats   []int
+	Bonus     int // score bonus de l'indexeur d'où vient le fichier
 }
 
 // EpisodeRef décrit un épisode concerné par une release.
@@ -64,6 +65,7 @@ type Env struct {
 	// Réglages par indexeur (clés : nom de l'indexeur)
 	MinSeeders map[string]int
 	MultiLang  map[string][]int
+	Bonus      map[string]int // points ajoutés au score au moment de choisir entre deux releases
 }
 
 // Result est la décision calculée.
@@ -77,7 +79,8 @@ type Result struct {
 	Quality    string
 	QualityID  int // identifiant de qualité (définitions de l'application)
 	ProfileID  int // profil de qualité du média
-	Score      int
+	Score      int // score du profil, sans le bonus de l'indexeur : le seul enregistré
+	Bonus      int // score bonus de l'indexeur : départage les releases, ne rend jamais une release acceptable
 	Formats    []int
 	Languages  []int
 	Rejections []decision.Rejection
@@ -107,6 +110,20 @@ func formatNames(a *App, ids []int) []string {
 		out = append(out, a.Formats[id])
 	}
 	return out
+}
+
+// preferred : un fichier venu d'un indexeur favorisé garde son avance ; sans cela, la release écartée grâce au bonus
+// reviendrait le remplacer. Le bonus du candidat, lui, ne suffit jamais à remplacer un fichier.
+func (r *Result) preferred(p *decision.Profile, refs []*FileRef) *decision.Rejection {
+	for _, f := range refs {
+		if f == nil || f.Bonus <= r.Bonus || !p.SameDefinition(f.QualityID, r.QualityID) {
+			continue
+		}
+		if gain, lead := r.Score-p.Score(f.Formats), f.Bonus-r.Bonus; gain > 0 && gain-lead < max(p.MinUpgradeFormatScore, 1) {
+			return &decision.Rejection{Code: decision.RejDiskScoreIncrement, Message: "Le fichier en place vient d'un indexeur favorisé : gain de score insuffisant"}
+		}
+	}
+	return nil
 }
 
 func (e *Env) seeders(it feed.Item) *decision.Rejection {
@@ -281,13 +298,14 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 	if e.ProveFrench {
 		res.Formats = a.proveFrench(it.Title, e.frenchIndexer(it.Indexer), res.Formats, prof)
 	}
-	res.Score = prof.Score(res.Formats)
+	res.Score, res.Bonus = prof.Score(res.Formats), e.Bonus[it.Indexer]
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, q.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Series"))
 	res.add(decision.SonarrSize(it.Size, info.Special, series.Runtime, runtimes, a.Sizes[qid]))
 	next := decision.QualityModel{ID: qid, Revision: decision.Revision{Version: 1}}
 	res.add(prof.CheckDiskUpgrade(e.Settings, diskFiles(refs), next, res.Formats, func(id int) string { return a.QualityI[id] }))
+	res.add(res.preferred(prof, refs))
 	res.add(e.seeders(it))
 	return res
 }
@@ -325,13 +343,15 @@ func (e *Env) DecideMovie(it feed.Item) *Result {
 	if e.ProveFrench {
 		res.Formats = a.proveFrench(it.Title, e.frenchIndexer(it.Indexer), res.Formats, prof)
 	}
-	res.Score = prof.Score(res.Formats)
+	res.Score, res.Bonus = prof.Score(res.Formats), e.Bonus[it.Indexer]
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, rp.Quality.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Movie's"))
 	res.add(decision.RadarrSize(it.Size, movie.Runtime, movie.Title, a.Sizes[qid]))
 	next := decision.QualityModel{ID: qid, Revision: decision.Revision{Version: 1}}
-	res.add(prof.CheckDiskUpgrade(e.Settings, diskFiles([]*FileRef{e.MovieFile(movie.ID)}), next, res.Formats, func(id int) string { return a.QualityI[id] }))
+	refs := []*FileRef{e.MovieFile(movie.ID)}
+	res.add(prof.CheckDiskUpgrade(e.Settings, diskFiles(refs), next, res.Formats, func(id int) string { return a.QualityI[id] }))
+	res.add(res.preferred(prof, refs))
 	res.add(e.seeders(it))
 	return res
 }

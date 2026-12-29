@@ -98,6 +98,7 @@
   --taille-vignette: 2.25rem;
   --taille-vignette-carree: 2rem;
   --taille-logo: 2.25rem;
+  --taille-lancement: 6rem; /* logo de l'écran de lancement, comme dans les images d'iOS (lancement.go) */
   --taille-bouton-icone: 1.875rem;
   --larg-carte: 19rem;
   --haut-defile: 18.5rem;

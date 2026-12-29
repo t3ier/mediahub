@@ -36,16 +36,17 @@ func (s *Service) ranked(kind string, media, qualityID, score int) observe.Candi
 // overlap : tout ce que ce candidat apporte est déjà en cours de téléchargement, en au moins aussi bon.
 func (s *Service) overlap(c observe.Candidate) string {
 	kind, media := c.Result.Kind, c.Result.MediaID
-	rows, err := s.DB.Query(`SELECT COALESCE(season,0), episodes, seasons, quality_id, score FROM download WHERE kind=? AND media_src_id=? AND `+live, kind, media)
+	rows, err := s.DB.Query(`SELECT COALESCE(season,0), episodes, seasons, quality_id, score, indexer FROM download WHERE kind=? AND media_src_id=? AND `+live, kind, media)
 	if err != nil {
 		return "téléchargements en cours illisibles"
 	}
 	var all []liveDL
 	for rows.Next() {
 		var d liveDL
-		var eps, seasons string
+		var eps, seasons, indexer string
 		var qid, score int
-		if rows.Scan(&d.season, &eps, &seasons, &qid, &score) == nil {
+		if rows.Scan(&d.season, &eps, &seasons, &qid, &score, &indexer) == nil {
+			score += max(0, s.Bonus[indexer]-c.Result.Bonus) // un indexeur favorisé garde son avance ; l'inverse ne relance rien
 			_ = json.Unmarshal([]byte(eps), &d.eps)
 			_ = json.Unmarshal([]byte(seasons), &d.seasons)
 			d.as.Result = &decide.Result{QualityID: qid, Score: score}

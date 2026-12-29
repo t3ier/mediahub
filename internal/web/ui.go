@@ -20,6 +20,7 @@ func (s *Server) funcs() template.FuncMap {
 			return "/static/" + p
 		},
 		"icon":   s.icon,
+		"ecrans": launchScreens,
 		"statut": statut,
 		// iconc : icône colorée par une classe d'état (ok, warn, err, info, neutre)
 		"iconc": func(name, class string) template.HTML {

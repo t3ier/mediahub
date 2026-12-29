@@ -56,6 +56,8 @@ type Service struct {
 	DiskFull func(size int64) string
 	// Priority : indexeur → priorité réglée (1 passe en premier ; absent : 25).
 	Priority map[string]int
+	// Bonus : indexeur → score bonus réglé.
+	Bonus map[string]int
 	// QualityIndex classe la qualité d'une décision dans son profil (plus grand = meilleur).
 	QualityIndex func(c observe.Candidate) int
 	// Source départage deux releases de même rang et de même score ; MinGain est l'écart de score exigé par le profil.
@@ -325,9 +327,18 @@ func (s *Service) prio(c observe.Candidate) int {
 	return 25
 }
 
-// better : meilleure qualité du profil d'abord, puis meilleur score de formats ; à score égal l'indexeur prioritaire, puis
+// withBonus : le candidat noté avec le bonus de son indexeur.
+func withBonus(c observe.Candidate) observe.Candidate {
+	r := *c.Result
+	r.Score, r.Bonus = r.Score+r.Bonus, 0
+	c.Result = &r
+	return c
+}
+
+// better : meilleure qualité du profil d'abord, puis meilleur score de formats, bonus d'indexeur compris ; à score égal l'indexeur prioritaire, puis
 // le plus de seeders.
 func (s *Service) better(a, b observe.Candidate) bool {
+	a, b = withBonus(a), withBonus(b)
 	if use, yes := s.prefer(a, b); use {
 		if yes {
 			return true

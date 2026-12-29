@@ -138,7 +138,7 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 	rows.Close()
 
 	// écart voulu avec Sonarr/Radarr : pas de baisse de score de formats lors d'une mise à niveau (plan §13 E3.1)
-	env := &decide.Env{Lib: &lib, ProveFrench: true, Settings: decision.Settings{NoScoreDrop: true}, MinSeeders: map[string]int{}, MultiLang: map[string][]int{}}
+	env := &decide.Env{Lib: &lib, ProveFrench: true, Settings: decision.Settings{NoScoreDrop: true}, MinSeeders: map[string]int{}, MultiLang: map[string][]int{}, Bonus: Bonuses(db)}
 	if env.Sonarr, err = LoadApp(db, "sonarr"); err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 
 	// Une requête par release (et non une par épisode : un pack de saison en compte des dizaines).
 	env.Episodes = func(seriesID, season int, numbers []int) []decide.EpisodeRef {
-		rows, err := db.Query(`SELECT e.number, e.title, e.runtime, COALESCE(f.raw,'') FROM episode e JOIN media m ON m.id=e.media_id
+		rows, err := db.Query(`SELECT e.number, e.title, e.runtime, COALESCE(f.raw,''), COALESCE((SELECT d.indexer FROM download d WHERE d.id=-f.src_id/1000),'') FROM episode e JOIN media m ON m.id=e.media_id
 			LEFT JOIN media_file f ON f.media_id=m.id AND f.src_id=e.file_src_id AND e.file_src_id<>0
 			WHERE m.kind='series' AND m.src_id=? AND e.season=?`, seriesID, season)
 		if err != nil {
@@ -165,13 +165,15 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 		byNum := map[int]decide.EpisodeRef{}
 		for rows.Next() {
 			var n, runtime int
-			var title, raw string
-			if rows.Scan(&n, &title, &runtime, &raw) != nil {
+			var title, raw, indexer string
+			if rows.Scan(&n, &title, &runtime, &raw, &indexer) != nil {
 				continue
 			}
 			ref := decide.EpisodeRef{Title: title, Runtime: runtime}
 			if raw != "" {
-				ref.File = fileRef(raw)
+				if ref.File = fileRef(raw); ref.File != nil {
+					ref.File.Bonus = env.Bonus[indexer]
+				}
 			}
 			byNum[n] = ref
 		}
@@ -260,11 +262,15 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 		return season, nums, season >= 0
 	}
 	env.MovieFile = func(movieID int) *decide.FileRef {
-		var raw string
-		if db.QueryRow(`SELECT f.raw FROM media_file f JOIN media m ON m.id=f.media_id WHERE m.kind='movie' AND m.src_id=? LIMIT 1`, movieID).Scan(&raw) != nil {
+		var raw, indexer string
+		if db.QueryRow(`SELECT f.raw, COALESCE((SELECT d.indexer FROM download d WHERE d.id=-f.src_id),'') FROM media_file f JOIN media m ON m.id=f.media_id WHERE m.kind='movie' AND m.src_id=? LIMIT 1`, movieID).Scan(&raw, &indexer) != nil {
 			return nil
 		}
-		return fileRef(raw)
+		f := fileRef(raw)
+		if f != nil {
+			f.Bonus = env.Bonus[indexer]
+		}
+		return f
 	}
 	return env, nil
 }
@@ -273,6 +279,7 @@ type indexerInfo struct {
 	Name       string
 	MinSeeders int
 	MultiLang  []int
+	Bonus      int
 	SeedTime   int // minutes (seedCriteria.seedTime), 0 si non défini
 }
 
@@ -294,6 +301,8 @@ func indexerList(raw string) []indexerInfo {
 			switch f.Name {
 			case "minimumSeeders":
 				_ = json.Unmarshal(f.Value, &info.MinSeeders)
+			case "mhBonus":
+				_ = json.Unmarshal(f.Value, &info.Bonus)
 			case "multiLanguages":
 				_ = json.Unmarshal(f.Value, &info.MultiLang)
 			case "seedCriteria.seedTime":
@@ -484,6 +493,18 @@ func SeedMinutes(db *sql.DB) map[string]int {
 	}
 	for _, i := range indexerList(idx) {
 		out[i.Name] = i.SeedTime
+	}
+	return out
+}
+
+// Bonuses renvoie, par indexeur, le score bonus réglé (absent ou 0 : aucun).
+func Bonuses(db *sql.DB) map[string]int {
+	out := map[string]int{}
+	var raw string
+	if db.QueryRow(`SELECT json FROM arr_config WHERE app='sonarr' AND name='indexer'`).Scan(&raw) == nil {
+		for _, i := range indexerList(raw) {
+			out[i.Name] = i.Bonus
+		}
 	}
 	return out
 }

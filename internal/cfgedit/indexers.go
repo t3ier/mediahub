@@ -20,6 +20,7 @@ type IndexerUpdate struct {
 	Categories             string // « 2000, 5000 »
 	SeedMinutes            int
 	MinSeeders             int
+	Bonus                  int   // points ajoutés au score des releases de cet indexeur
 	MultiLanguages         []int // langues contenues dans les releases « MULTi » de cet indexeur (identifiants Sonarr/Radarr)
 }
 
@@ -65,6 +66,9 @@ func SaveIndexer(db *sql.DB, name string, u IndexerUpdate) error {
 	}
 	if u.SeedMinutes < 0 || u.MinSeeders < 0 {
 		return errors.New("valeurs négatives refusées")
+	}
+	if u.Bonus < 0 || u.Bonus > 5000 {
+		return errors.New("le score bonus doit être compris entre 0 et 5000")
 	}
 	if u.NyaaCat != "" || u.NyaaFilter != "" {
 		if !nyaaCat.MatchString(u.NyaaCat) || len(u.NyaaFilter) != 1 || u.NyaaFilter[0] < '0' || u.NyaaFilter[0] > '2' {
@@ -118,6 +122,7 @@ func SaveIndexer(db *sql.DB, name string, u IndexerUpdate) error {
 			setField(o, "seedCriteria.seedTime", u.SeedMinutes)
 			setField(o, "seedCriteria.seasonPackSeedTime", u.SeedMinutes)
 			setField(o, "minimumSeeders", u.MinSeeders)
+			setField(o, "mhBonus", u.Bonus)
 			languages := append([]int{}, u.MultiLanguages...) // liste vide plutôt que « null »
 			setField(o, "multiLanguages", languages)
 		}

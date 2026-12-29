@@ -143,7 +143,7 @@ func TestSaveIndexer(t *testing.T) {
 			t.Fatal(app, j)
 		}
 	}
-	if SaveIndexer(db, "T", IndexerUpdate{Priority: 1, Categories: "abc"}) == nil || SaveIndexer(db, "T", IndexerUpdate{Priority: 99}) == nil ||
+	if SaveIndexer(db, "T", IndexerUpdate{Priority: 1, Categories: "abc"}) == nil || SaveIndexer(db, "T", IndexerUpdate{Priority: 99}) == nil || SaveIndexer(db, "T", IndexerUpdate{Priority: 1, Bonus: 5001}) == nil ||
 		SaveIndexer(db, "T", IndexerUpdate{Priority: 1, BaseURL: "ftp://x"}) == nil || SaveIndexer(db, "absent", IndexerUpdate{Priority: 1}) == nil {
 		t.Fatal("entrée invalide acceptée")
 	}

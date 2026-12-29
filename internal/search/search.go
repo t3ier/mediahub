@@ -194,8 +194,8 @@ func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source
 		if ra != rb {
 			return ra > rb
 		}
-		if a.Res.Score != b.Res.Score {
-			return a.Res.Score > b.Res.Score
+		if x, y := a.Res.Score+a.Res.Bonus, b.Res.Score+b.Res.Bonus; x != y {
+			return x > y
 		}
 		if sa != sb {
 			return sa > sb

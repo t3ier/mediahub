@@ -85,7 +85,7 @@ select {
     padding: var(--e1) var(--e3); border-radius: var(--rayon-s); font-size: var(--texte-s); color: var(--texte); background: transparent; cursor: pointer;
   }
   option:hover, option:focus-visible { background: var(--surface-survol); }
-  option:focus-visible { outline: var(--trait-fort) solid var(--accent); outline-offset: calc(var(--trait-fort) * -1); }
+  option:focus-visible { outline: var(--trait-fort) solid var(--contour); outline-offset: calc(var(--trait-fort) * -1); }
   option:checked { background: var(--accent-doux); color: var(--accent); font-weight: var(--graisse-moyenne); }
   option::checkmark { display: none; } /* le choix courant se voit à sa couleur et à son fond : pas de coche en plus */
 }
@@ -367,7 +367,7 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 .reperes { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e3); }
 .synopsis { max-width: var(--larg-prose); }
 .replie > label.bascule { flex-direction: row; width: fit-content; min-height: var(--haut-controle-s); align-items: center; cursor: pointer; color: var(--accent); font-weight: var(--graisse-moyenne); }
-.replie > .bascule:has(:focus-visible) { outline: var(--trait-fort) solid var(--marque); }
+.replie > .bascule:has(:focus-visible) { outline: var(--trait-fort) solid var(--contour); }
 .replie .replie-suite, .replie .masquer, .replie:has(:checked) .replie-debut, .replie:has(:checked) .ouvrir { display: none; }
 .replie:has(:checked) .replie-suite { display: block; }
 .replie:has(:checked) .masquer { display: inline; }
@@ -596,7 +596,7 @@ fieldset.champ { border: 0; padding: var(--e0); }
 .interrupteur input:checked + .piste { border-color: var(--marque); background: var(--marque); }
 .interrupteur input:checked + .piste::after { left: 70%; width: var(--pastille-interrupteur-active); height: var(--pastille-interrupteur-active); background: var(--sur-image); }
 .interrupteur input:checked + .piste::before { left: 70%; z-index: 1; width: var(--e1); height: var(--e2); border: solid var(--marque); border-width: var(--e0) var(--trait-fort) var(--trait-fort) var(--e0); translate: -50% -65%; rotate: 45deg; }
-.interrupteur input:focus-visible + .piste { outline: var(--trait-fort) solid var(--accent); outline-offset: var(--trait-fort); }
+.interrupteur input:focus-visible + .piste { outline: var(--trait-fort) solid var(--contour); outline-offset: var(--trait-fort); }
 
 /* Indexeurs : usages en pastilles */
 .usages { display: inline-flex; align-items: center; gap: var(--e1); }
@@ -1202,7 +1202,7 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
 }
 /* « Sélectionner » : un bouton sur grand écran ; sur téléphone une simple case, sur la même ligne que les listes. */
 .choisir > input { position: absolute; opacity: 0; }
-.choisir:has(> input:focus-visible) { outline: var(--trait-fort) solid var(--marque); }
+.choisir:has(> input:focus-visible) { outline: var(--trait-fort) solid var(--contour); }
 @media (max-width: 639px) {
   .entete.entete-filtres { flex-wrap: nowrap; gap: var(--e2); }
   .entete-filtres > details, .entete-filtres > form { min-width: 0; }
@@ -1236,3 +1236,6 @@ details.card .ep-detail > summary { flex-wrap: nowrap; }
 details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 /* Très petits écrans : les quatre commandes ne tiennent pas côte à côte, la rangée passe à la ligne sans se chevaucher. */
 @media (max-width: 359px) { .entete.entete-filtres { flex-wrap: wrap; } .entete-filtres > details, .entete-filtres > form { min-width: auto; } }
+/* Écran de lancement (lancement.go) : le logo seul, au centre. */
+.lancement { display: grid; place-items: center; min-height: var(--pleine-hauteur); }
+.lancement > img { width: var(--taille-lancement); height: var(--taille-lancement); }

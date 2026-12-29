@@ -29,6 +29,7 @@
 <section class="etape" data-etape="Priorité et partage">
  <div class="options">
   <label class="option-ligne"><span><strong>Priorité</strong><small>De 1 (en premier) à 50. Elle ne départage que les releases de même score.</small></span><input type="number" name="priorite" value="{{.Priority}}" min="1" max="50" autocomplete="off"></label>
+  <label class="option-ligne"><span><strong>Score bonus</strong><small>Points ajoutés aux releases de cet indexeur pour les faire passer devant. Il ne rend pas acceptable une release refusée et ne remplace pas à lui seul un fichier en place. 0 : aucun.</small></span><input type="number" name="bonus" value="{{.Bonus}}" min="0" max="5000" autocomplete="off"></label>
   <label class="option-ligne"><span><strong>Seeders minimum</strong><small>Une release avec moins de partageurs est ignorée.</small></span><input type="number" name="seeders" value="{{.MinSeeders}}" min="0" autocomplete="off"></label>
   <label class="option-ligne"><span><strong>Partage minimal</strong><small>En minutes, avant qu'un torrent terminé puisse être retiré.</small></span><input type="number" name="seed" value="{{.Seed}}" min="0" autocomplete="off"></label>
  </div>
@@ -41,7 +42,7 @@
 <button type="button" data-ouvre="idx-ajout">{{icon "ajouter"}}Ajouter un indexeur</button></div>
 {{if .Data.Rows}}
 <div class="card table-wrap"><table class="stack">
-  <thead><tr><th>Indexeur</th><th class="cache-etroit">Adresse</th><th>Utilisation</th><th>Priorité</th><th>Seeders min.</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th>Indexeur</th><th class="cache-etroit">Adresse</th><th>Utilisation</th><th>Priorité</th><th>Score bonus</th><th>Seeders min.</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody>
   {{range .Data.Rows}}<tr>
     <td class="nowrap"><strong>{{.Name}}</strong><span class="detail muted">{{.Impl}}</span></td>
@@ -49,7 +50,7 @@
     <td class="nowrap"><span class="usages">
       <span class="usage-puce{{if .RSS}} actif{{end}}" title="Flux RSS : {{if .RSS}}oui{{else}}non{{end}}">{{icon "lien"}}<span>RSS</span></span>
       <span class="usage-puce{{if .Auto}} actif{{end}}" title="Recherche automatique : {{if .Auto}}oui{{else}}non{{end}}">{{icon "recherche"}}<span>Auto</span></span></span></td>
-    <td class="nowrap" data-libelle="Priorité">{{.Priority}}</td><td class="nowrap" data-libelle="Seeders min.">{{.MinSeeders}}</td>
+    <td class="nowrap" data-libelle="Priorité">{{.Priority}}</td><td class="nowrap" data-libelle="Score bonus">{{if .Bonus}}+{{.Bonus}}{{else}}0{{end}}</td><td class="nowrap" data-libelle="Seeders min.">{{.MinSeeders}}</td>
     <td class="col-actions"><div class="actions-ligne">
       <form method="post" action="/reglages/indexeurs/test" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}"><button class="btn-icone btn-discret" title="Tester" aria-label="Tester {{.Name}}">{{icon "radar"}}</button></form>
       <button type="button" class="btn-icone btn-discret" data-ouvre="idx-{{.Slug}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</button>

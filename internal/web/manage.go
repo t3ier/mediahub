@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,7 +276,7 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 
 // resultRow : une release trouvée, prête pour l'affichage.
 func resultRow(x search.Result, now time.Time) resRow {
-	row := resRow{ID: x.ID, Title: x.Item.Title, InfoURL: x.Item.InfoURL, Indexer: x.Item.Indexer, Quality: x.Res.Quality, Size: humanSize(x.Item.Size), SizeB: x.Item.Size, Score: x.Res.Score, Approved: x.Res.Approved(), Seeders: "?", SeedN: -1}
+	row := resRow{ID: x.ID, Title: x.Item.Title, InfoURL: x.Item.InfoURL, Indexer: x.Item.Indexer, Quality: x.Res.Quality, Size: humanSize(x.Item.Size), SizeB: x.Item.Size, Score: x.Res.Score + x.Res.Bonus, Approved: x.Res.Approved(), Seeders: "?", SeedN: -1}
 	if x.Item.Seeders != nil {
 		row.Seeders, row.SeedN = strconv.Itoa(*x.Item.Seeders), *x.Item.Seeders
 	}
@@ -287,7 +288,11 @@ func resultRow(x search.Result, now time.Time) resRow {
 		row.Unwanted = row.Unwanted || rj.Code == decision.RejQualityNotWanted
 	}
 	row.Warning = strings.Join(row.Reasons, "\n")
-	row.Detail = strings.Join(x.Res.Detail, "\n")
+	detail := x.Res.Detail
+	if x.Res.Bonus != 0 {
+		detail = append(slices.Clone(detail), fmt.Sprintf("Bonus %s - +%d", x.Item.Indexer, x.Res.Bonus))
+	}
+	row.Detail = strings.Join(detail, "\n")
 	return row
 }
 

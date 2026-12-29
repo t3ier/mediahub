@@ -248,7 +248,7 @@ func (r *Runner) upgradeSeason(ctx context.Context, cands []observe.Candidate, w
 		return 0
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
-	svc.Priority = observe.Priorities(r.Store.DB)
+	svc.Priority, svc.Bonus = observe.Priorities(r.Store.DB), observe.Bonuses(r.Store.DB)
 	n, errs := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range errs {
 		r.Log.Warn("téléchargement automatique", "err", e)
