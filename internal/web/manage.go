@@ -291,7 +291,7 @@ func resultRow(x search.Result, now time.Time) resRow {
 	row.Warning = strings.Join(row.Reasons, "\n")
 	detail := x.Res.Detail
 	if x.Res.Bonus != 0 {
-		detail = append(slices.Clone(detail), fmt.Sprintf("Bonus %s - +%d", x.Item.Indexer, x.Res.Bonus))
+		detail = append(slices.Clone(detail), fmt.Sprintf("Bonus %s +%d", x.Item.Indexer, x.Res.Bonus))
 	}
 	row.Detail = strings.Join(detail, "\n")
 	return row

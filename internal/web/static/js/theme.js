@@ -13,6 +13,21 @@ addEventListener("pointerdown", function () { document.documentElement.classList
 // Arrivée depuis l'écran de lancement : l'adresse redevient celle de l'accueil.
 if (location.search === "?lancement") {
   history.replaceState(null, "", "/");
-  document.documentElement.classList.add("arrivee");
-  addEventListener("animationend", function (e) { if (e.animationName === "eloigne") document.documentElement.classList.remove("arrivee"); });
+  var racine = document.documentElement.classList, lance = false;
+  racine.add("arrivee");
+  // le mouvement attend l'accueil chargé, puis quatre images de suite sans retard : lancé pendant le travail de la page, il
+  // saccaderait. Au bout de 1,2 s il part quand même.
+  var part = function () {
+    if (lance) return;
+    lance = true;
+    var calme = 0, avant = 0, fin = performance.now() + 500;
+    requestAnimationFrame(function image(t) {
+      calme = avant && t - avant < 34 ? calme + 1 : 0;
+      avant = t;
+      if (calme < 4 && t < fin) requestAnimationFrame(image); else racine.add("part");
+    });
+  };
+  addEventListener("load", part);
+  setTimeout(part, 700);
+  addEventListener("animationend", function (e) { if (e.animationName === "eloigne") racine.remove("arrivee", "part"); });
 }

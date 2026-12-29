@@ -384,7 +384,7 @@ func scoreDetail(p *decision.Profile, names []string, ids []int) []string {
 	sort.SliceStable(parts, func(i, j int) bool { return parts[i].score > parts[j].score })
 	out := make([]string, len(parts))
 	for i, x := range parts {
-		out[i] = fmt.Sprintf("%s - %+d", x.name, x.score)
+		out[i] = fmt.Sprintf("%s %+d", x.name, x.score)
 	}
 	return out
 }

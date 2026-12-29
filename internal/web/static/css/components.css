@@ -680,6 +680,7 @@ select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte);
   .table-alignee th.l-moitie { width: 50%; }
   .table-alignee th.col-actions { width: var(--larg-col-actions); }
   .table-alignee td { overflow: hidden; text-overflow: ellipsis; }
+  .table-alignee td.col-actions { text-overflow: clip; }
 }
 
 /* Cellule « média » : affiche, titre, précision (tableaux d'Activité, alignés sur celui de la Bibliothèque) */
@@ -1181,6 +1182,21 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   table.stack.episodes td.col-actions .btn-icone { width: var(--haut-tactile); }
   table.stack.episodes .actions-ligne { flex-wrap: nowrap; gap: var(--e1); }
 }
+/* Longues listes sur téléphone : une ligne par élément, nom et pastille à gauche, actions rondes à droite. */
+@media (max-width: 639px) {
+  table.stack.table-ronde tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e0) var(--e2); padding-block: var(--e1); }
+  table.stack.table-ronde td:not(.col-actions) { width: auto; }
+  table.stack.table-ronde td:first-child > a { display: flex; align-items: center; }
+  table.stack.table-ronde td.col-actions { grid-area: 1 / 2 / span 2; }
+  table.stack.table-ronde .actions-ligne { gap: var(--e1); }
+  table.stack.table-ronde td.col-actions .btn-icone { width: var(--haut-tactile); border-radius: var(--rayon-rond); }
+  table.stack.table-ronde td.col-actions .btn-icone[title]::after { content: none; }
+  /* En-tête de saison : une seule ligne ; le nombre d'épisodes suivis ne s'affiche que s'il en manque. */
+  .saisons > details.card > summary { column-gap: var(--e2); }
+  .saisons > details.card > summary > .bloc-actions { gap: var(--e1); }
+  .saisons > details.card > summary > [data-suivi-compte] { order: 1; flex: 1 0 100%; }
+  .saisons > details.card > summary:has([data-saison-bascule].actif) > [data-suivi-compte] { display: none; }
+}
 /* Une rangée d'outils : champ de recherche, listes et boutons ont la même hauteur. */
 .barre-file input[type=search], .barre-file .btn, .barre-file button, .ligne-serree input[type=search], .ligne-serree select, .ligne-serree .btn, .ligne-serree > button { height: var(--haut-controle); min-height: var(--haut-controle); }
 /* L'image touche la barre : sur téléphone elle absorbe l'espace entre les blocs, sur tablette la marge du contenu. */
@@ -1239,8 +1255,12 @@ details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 /* Écran de lancement (lancement.go) : le logo seul, au centre. */
 .lancement { display: grid; place-items: center; min-height: var(--pleine-hauteur); }
 .lancement > img { width: var(--taille-lancement); height: var(--taille-lancement); }
-/* De l'écran de lancement à l'accueil : la page arrive sous le même logo, qui grandit et s'efface (classe posée par theme.js). */
-.arrivee::before, .arrivee::after { content: ""; position: fixed; inset: 0; z-index: var(--z-lancement); pointer-events: none; animation: fondu var(--duree-lente) var(--sortie) var(--duree-rapide) reverse both; }
+/* De l'écran de lancement à l'accueil : la page se prépare sous le même logo, puis le voile se dissout (classes posées par
+   theme.js). Deux couches déjà peintes, opacité et transformation seules : la carte graphique fait tout. */
+.arrivee::before, .arrivee::after { content: ""; position: fixed; inset: 0; z-index: var(--z-lancement); pointer-events: none; will-change: opacity, transform; }
 .arrivee::before { background: var(--fond); }
-.arrivee::after { background: var(--img-logo) center / var(--taille-lancement) no-repeat; animation-name: eloigne; animation-direction: normal; }
-@keyframes eloigne { to { opacity: 0; transform: scale(4); } }
+.arrivee::after { inset: calc(50% - var(--taille-lancement) / 2); width: var(--taille-lancement); height: var(--taille-lancement); background: var(--img-logo) center / contain no-repeat; }
+.arrivee.part::before { animation: dissout var(--duree-lancement) var(--douce) both; }
+.arrivee.part::after { animation: eloigne var(--duree-lancement) var(--douce) both; }
+@keyframes dissout { to { opacity: 0; } }
+@keyframes eloigne { 70%, to { opacity: 0; } to { transform: scale(1.3); } }

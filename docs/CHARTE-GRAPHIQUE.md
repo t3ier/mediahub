@@ -74,7 +74,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 ## 6. Composants
 
 - **Carte** (`.card`) : un groupe, surface unie sans cadre. Une tuile (`.tuile`) a un en-tête sur une ligne (icône et titre).
-- **Listes et tableaux** : en-tête discret, **aucun trait entre les lignes** : c'est l'espace qui sépare (ligne d'au moins 44 px). Sur téléphone, une même hiérarchie partout : titre au corps, information au sous-titre, date et détail en note. Le titre d'une ligne est à la couleur du texte (c'est la ligne qui se touche). Sous 640 px, `table.stack` devient des lignes empilées avec leurs boutons gris en bas ; un état ou un interrupteur reste à droite du nom (`table-statut`) ; sous un titre à affiche, le texte s'aligne sur le titre (`avec-affiche`).
+- **Listes et tableaux** : en-tête discret, **aucun trait entre les lignes** : c'est l'espace qui sépare (ligne d'au moins 44 px). Sur téléphone, une même hiérarchie partout : titre au corps, information au sous-titre, date et détail en note. Le titre d'une ligne est à la couleur du texte (c'est la ligne qui se touche). Sous 640 px, `table.stack` devient des lignes empilées avec leurs boutons gris en bas ; un état ou un interrupteur reste à droite du nom (`table-statut`) ; sous un titre à affiche, le texte s'aligne sur le titre (`avec-affiche`). Une longue liste (`table-ronde` : formats, épisodes, saisons) garde une ligne par élément, actions rondes à droite.
 - **Tableaux jumeaux** d'une page : `table-alignee` et mêmes largeurs de colonne.
 - **Affiches** (`.affiches`, `.affiche`) : grille (Médias) ou rangée qui défile (accueil). Format 2:3, titre et une ligne de détail dessous (la valeur sur laquelle on trie) ; une pastille seulement si un fichier manque ou arrive. Sans affiche, un fond neutre. Au survol, l'affiche grossit légèrement.
 - **Image de tête** (`.heros`) : accueil et fiche, à fond perdu. Titre **en haut à gauche** (`--texte-xl`) sur un voile sombre, bouton en bas sur un second voile, dans les deux thèmes. Sans image de fond, la fiche montre l'affiche centrée.
@@ -198,7 +198,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, champ « Langues des releases MULTi » dans la fiche, numéro modifiable) ; film, choix de la vidéo à importer.
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
 - **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
-- **Recherche interactive** : au survol du score (au toucher sur téléphone), une étiquette par format personnalisé (« Nom - +900 »).
+- **Recherche interactive** : au survol du score (au toucher sur téléphone), une étiquette par format personnalisé (« Nom +900 »).
 - **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
 - **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
@@ -219,5 +219,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.
 - **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier. À la fermeture, rien n'est encadré.
-- **Lancement** : logo centré sur le fond du thème, sans texte (images d'iOS et page `/` à l'ouverture sur téléphone). Au passage à l'accueil, le logo grandit et s'efface avec son fond en 320 ms ; seule animation d'ouverture de l'accueil.
+- **Lancement** : logo centré sur le fond du thème, sans texte (images d'iOS et page `/` à l'ouverture sur téléphone). Une fois l'accueil chargé dessous et la page au calme (1,2 s d'attente au plus), le voile se dissout en 480 ms et le logo s'efface en grandissant à peine (opacité et transformation seules) ; seule animation d'ouverture de l'accueil.
 - **Indexeurs** : « Score bonus » (0 par défaut) départage les releases ; il s'affiche dans le détail du score.

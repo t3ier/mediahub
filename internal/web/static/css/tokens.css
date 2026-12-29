@@ -173,6 +173,8 @@
   --duree-rapide: 120ms;
   --duree: 200ms;
   --duree-lente: 320ms;
+  --duree-lancement: 480ms;
+  --douce: cubic-bezier(0.4, 0, 0.2, 1); /* départ et arrivée progressifs */
   --duree-boucle: 1.4s;
   --une-ligne: 1lh; /* hauteur d'une ligne de texte de l'élément qui l'utilise */
   --decalage-squelette: 0.12s; /* délai entre l'apparition de deux lignes de squelette */
@@ -318,7 +320,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --duree-rapide: 1ms; --duree: 1ms; --duree-lente: 1ms; }
+  :root { --duree-rapide: 1ms; --duree: 1ms; --duree-lente: 1ms; --duree-lancement: 1ms; }
 }@media (prefers-color-scheme: dark) { :root { --force-ambiance: 0.55; } }
 :root[data-theme="sombre"] { --force-ambiance: 0.55; }
 :root[data-theme="clair"] { --force-ambiance: 0.4; }

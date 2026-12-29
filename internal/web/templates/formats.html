@@ -1,6 +1,6 @@
 {{define "content"}}{{with .Data}}
 <h1 class="sr-only">Formats personnalisés</h1>
-<div class="card table-wrap"><table class="stack table-alignee table-compacte"><thead><tr><th>Format</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>{{$app := .App}}{{range .Rows}}<tr><td><a href="/reglages/formats/{{$app}}/{{.ID}}"><strong>{{.Name}}</strong></a></td>
+<div class="card table-wrap"><table class="stack table-alignee table-compacte table-ronde"><thead><tr><th>Format</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>{{$app := .App}}{{range .Rows}}<tr><td><a href="/reglages/formats/{{$app}}/{{.ID}}"><strong>{{.Name}}</strong></a></td>
 <td class="nowrap">{{if .Used}}<span class="badge info" title="Profils qui lui donnent ou lui retirent des points">{{.Used}} profil{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted" title="Aucun profil ne lui donne de points">aucun profil</span>{{end}}</td>
 <td class="col-actions">
  <div class="actions-ligne">
