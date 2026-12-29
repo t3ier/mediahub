@@ -166,8 +166,8 @@ func (r *Runner) track(ctx context.Context, now time.Time) {
 	if svc == nil || svc.Mode != grab.ModeLive {
 		return
 	}
-	// fréquence réglable : le Tick passe chaque minute, la tâche ne s'exécute que si son intervalle est écoulé
-	if st := r.task("downloads"); !r.forced("downloads") && (!st.Enabled || now.Sub(r.lastTrack) < time.Duration(st.Value)*time.Minute-30*time.Second) {
+	// planification réglable : le Tick passe chaque minute, la tâche seulement à son tour (dernier passage gardé en mémoire)
+	if !r.forced("downloads") && !LoadTask(r.Store, r.Cfg, "downloads").Due(r.lastTrack, now) {
 		return
 	}
 	r.lastTrack = now

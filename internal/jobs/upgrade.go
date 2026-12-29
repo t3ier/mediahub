@@ -137,20 +137,9 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 // autoUpgrade lance la tâche key (« upgrades-recent » ou « upgrades-old ») à son intervalle. La date du passage n'est
 // notée qu'à sa fin : interrompu par un redémarrage, il reprend là où il en était.
 func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
-	st, forced := r.task(key), r.forced(key)
-	every := time.Duration(st.Value) * time.Minute
-	if key == "upgrades-old" {
-		every = time.Duration(st.Value) * day
-	}
-	if !forced {
-		if !st.Enabled || !AutoSearchOn(r.Store) {
-			return
-		}
-		if last, ok, _ := r.Store.Setting(key + ".last_run"); ok {
-			if t, err := time.Parse(time.RFC3339, last); err == nil && now.Sub(t) < every {
-				return
-			}
-		}
+	due, forced := r.due(key, now)
+	if !due || !forced && !AutoSearchOn(r.Store) {
+		return
 	}
 	svc := r.service()
 	if svc == nil || svc.Mode != grab.ModeLive || LibraryProblem(r.Cfg) != "" || !r.upgradeMu.TryLock() {
@@ -160,7 +149,7 @@ func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
 		defer r.upgradeMu.Unlock()
 		c, cancel := context.WithTimeout(ctx, 12*time.Hour)
 		defer cancel()
-		skip := every / 2 // cherché il y a peu (passage interrompu) : pas redemandé
+		skip := r.already(key, now, func(s TaskState) time.Duration { return time.Duration(s.Every) * time.Minute / 2 })
 		if forced {
 			skip = 0
 		}
@@ -168,7 +157,7 @@ func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
 		if ctx.Err() != nil || errors.Is(err, errIncomplete) {
 			return // passage incomplet : il reprendra à la minute suivante, sans redemander ce qui est fait
 		}
-		r.Store.SetSetting(key+".last_run", now.UTC().Format(time.RFC3339))
+		r.ran(key, now)
 		if err != nil {
 			r.Log.Warn("recherche de meilleures versions", "err", err)
 			r.Store.RecordJob(key, false, err.Error())
@@ -195,11 +184,12 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 		}
 	}
 	defer r.busy(key)()
+	start := r.now()
 	again := map[string]bool{} // cherchées pendant la pause d'un indexeur : reprises une fois, à la fin
 	for i := 0; i < len(targets); i++ {
 		t := targets[i]
 		r.progress(key, i, len(targets))
-		if at, ok := kept[t.key]; ok && !again[t.key] && r.now().Sub(time.Unix(at, 0)) < skip {
+		if at, ok := kept[t.key]; ok && !again[t.key] && start.Sub(time.Unix(at, 0)) < skip {
 			continue
 		}
 		if why := r.DiskShort(0); why != "" {

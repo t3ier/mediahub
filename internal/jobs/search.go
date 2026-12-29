@@ -134,7 +134,11 @@ func (r *Runner) AutoSearch(ctx context.Context, t search.Target) (found, grabbe
 // mediahub. Au plus `limit` cibles par appel, avec une pause entre deux recherches pour ménager les indexeurs
 // (certains sont privés). Un seul passage à la fois. Renvoie le nombre de cibles examinées et de téléchargements lancés.
 func (r *Runner) SearchMissing(ctx context.Context, limit int, pause time.Duration) (searched, grabbed int, err error) {
-	return r.searchMissing(ctx, limit, pause, 0)
+	searched, grabbed, err = r.searchMissing(ctx, limit, pause, 0)
+	if errors.Is(err, errIncomplete) {
+		err = nil
+	}
+	return searched, grabbed, err
 }
 
 // missingEvery : la recherche automatique ne redemande pas la même cible avant ce délai. Les nouveautés arrivent par
@@ -246,9 +250,12 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 			return searched, grabbed, errors.New(why)
 		}
 		if !r.waitIndexers(ctx, again[key]) {
-			break // tous les indexeurs refusent encore : la suite reste à chercher au prochain passage
+			return searched, grabbed, errIncomplete // tous les indexeurs refusent encore : la suite reste à chercher
 		}
-		if searched >= limit || ctx.Err() != nil {
+		if ctx.Err() != nil {
+			return searched, grabbed, errIncomplete
+		}
+		if searched >= limit {
 			break
 		}
 		if at, ok := done[key]; ok && !again[key] && now.Sub(time.Unix(at, 0)) < minAge {
@@ -258,7 +265,7 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 			select {
 			case <-time.After(pause):
 			case <-ctx.Done():
-				return searched, grabbed, ctx.Err()
+				return searched, grabbed, errIncomplete
 			}
 		}
 		target, ok := search.TargetFor(r.Store.DB, t.id, t.season, nil)
@@ -285,6 +292,9 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 			}
 			r.Log.Warn("recherche des manquants", "titre", target.Title, "err", e)
 		}
+	}
+	if ctx.Err() != nil { // coupée pendant la dernière cible
+		return searched, grabbed, errIncomplete
 	}
 	return searched, grabbed, nil
 }

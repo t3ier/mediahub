@@ -10,7 +10,7 @@ secure_cookies: false              # true derrière un proxy HTTPS
 backup:
   dir: /var/backups/mediahub       # copie locale ; prévoir aussi une copie hors du serveur
   keep: 7
-  hour: 3                          # heure locale de la sauvegarde quotidienne
+  # jours et heures : dans l'interface, Réglages, Tâches planifiées
 
 notify:
   # Soit l'URL directement (fichier en mode 640), soit un fichier séparé (recommandé avec LoadCredential) :

@@ -184,7 +184,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Réglages, mise à jour** : l’état (« À jour ») est aligné à droite, suivi du bouton « Vérifier » (bouton secondaire compact).
 - **Import, même nom** : un fichier en place de même nom n’est plus une quarantaine ; le meilleur reste, le reste du pack est importé.
 - **Packs et intégrales** : pris dès qu’un épisode manque ; à l’import, seuls les épisodes manquants ou mieux notés entrent, les autres fichiers ne bougent pas.
-- **Meilleures versions** : deux tâches réglables, toutes les 3 h pour ce qui a moins d’un mois, une fois par semaine pour le reste ; jamais pour un fichier au plafond de son profil.
+- **Meilleures versions** : deux tâches réglables, matin et soir pour ce qui a moins d’un mois, la nuit du dimanche au lundi pour le reste ; jamais pour un fichier au plafond de son profil.
 - **Score ou qualité** (réglable par profil) : un grand écart de score l’emporte sur la qualité, un petit écart laisse décider la qualité ; part minimale d’un pack à améliorer réglable.
 - **Fin de partage** : après l’import, la durée de l’indexeur est confiée à qBittorrent, qui retire seul le torrent et ses fichiers, même mediahub éteint. Un torrent écarté à l’import suit la même règle.
 - **Une seule méthode de comparaison** : la définition puis le score (la source ne départage que les égalités) ; plus de choix dans les profils. Carrousel : « S01E02 le JJ/MM/AAAA », zoom dès la première affiche.
@@ -193,7 +193,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Imports** : le suivi et les imports ont leur propre boucle ; une recherche de plusieurs heures ne les retarde jamais.
 - **Titre d’onglet** : « mediahub - Page ».
 - **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.
-- **Tâches planifiées** : triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
+- **Tâches planifiées** : une fréquence, des jours cochés, puis des heures précises ou une plage horaire ; la liste dit la planification en clair et le prochain passage. Triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
 - **File d’activité** : « import en cours » est une pastille orange pleine, avec la barre de l’import ; ordre par défaut : import en cours, terminé, en cours, puis le reste.
 - **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, champ « Langues des releases MULTi » dans la fiche, numéro modifiable) ; film, choix de la vidéo à importer.
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.

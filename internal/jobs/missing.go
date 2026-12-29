@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -63,20 +64,14 @@ func (r *Runner) ensureRoots(now time.Time) {
 	}
 }
 
-// autoMissing lance la recherche des éléments manquants à l'intervalle de la tâche « missing », si la recherche
+// autoMissing lance la recherche des éléments manquants aux moments planifiés de la tâche « missing », si la recherche
 // automatique est cochée et que le disque de la bibliothèque est monté. Tant que le disque manque, rien n'est noté :
-// la recherche part d'elle-même à la minute où il revient.
+// la recherche part d'elle-même à la minute où il revient. Comme pour les meilleures versions, le passage n'est noté qu'à
+// sa fin : interrompu, il reprend sans refaire ce qui est cherché.
 func (r *Runner) autoMissing(ctx context.Context, now time.Time) {
-	st, forced := r.task("missing"), r.forced("missing")
-	if !forced {
-		if !st.Enabled || !AutoSearchOn(r.Store) {
-			return
-		}
-		if last, ok, _ := r.Store.Setting("missing.last_run"); ok {
-			if t, err := time.Parse(time.RFC3339, last); err == nil && now.Sub(t) < time.Duration(st.Value)*time.Minute {
-				return
-			}
-		}
+	due, forced := r.due("missing", now)
+	if !due || !forced && !AutoSearchOn(r.Store) {
+		return
 	}
 	svc := r.service()
 	if svc == nil || svc.Mode != grab.ModeLive {
@@ -91,15 +86,22 @@ func (r *Runner) autoMissing(ctx context.Context, now time.Time) {
 		}
 		return
 	}
-	r.Store.SetSetting("missing.last_run", now.UTC().Format(time.RFC3339))
+	if !r.missingRun.TryLock() {
+		return
+	}
 	go func() {
+		defer r.missingRun.Unlock()
 		c, cancel := context.WithTimeout(ctx, 12*time.Hour)
 		defer cancel()
-		minAge := missingEvery
+		minAge := r.already("missing", now, func(TaskState) time.Duration { return missingEvery })
 		if forced {
 			minAge = 0
 		}
 		n, g, err := r.searchMissing(c, math.MaxInt32, 5*time.Second, minAge) // tout ce qui manque, d'une traite
+		if errors.Is(err, errIncomplete) {
+			return
+		}
+		r.ran("missing", now)
 		if err != nil {
 			r.Log.Warn("recherche automatique des manquants", "err", err)
 			r.Store.RecordJob("missing", false, err.Error())

@@ -41,7 +41,7 @@ type Config struct {
 		Dir string `yaml:"dir"`
 		// Keep est le nombre de sauvegardes conservées (défaut et maximum 7).
 		Keep int `yaml:"keep"`
-		// Hour est l'heure locale (0-23) de la sauvegarde quotidienne (défaut 3).
+		// Hour n'est plus lu : l'heure se règle dans Réglages, Tâches planifiées. Gardé pour les fichiers existants.
 		Hour *int `yaml:"hour"`
 	} `yaml:"backup"`
 

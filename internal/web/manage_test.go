@@ -308,13 +308,32 @@ func TestSystemPage(t *testing.T) {
 	}
 	// une tâche se désactive et change de fréquence depuis les réglages
 	tokT := e.csrf(t, "/reglages/taches")
-	e.body(t, mustPost(e, "/reglages/taches", url.Values{"csrf": {tokT}, "tache": {"feeds"}, "valeur": {"45"}}))
-	if st := jobs.LoadTask(e.st, e.cfg, "feeds"); st.Enabled || st.Value != 45 {
-		t.Fatalf("tâche non enregistrée : %+v", st)
+	plan := func(v url.Values) string {
+		v.Set("csrf", tokT)
+		v.Set("tache", "feeds")
+		e.body(t, mustPost(e, "/reglages/taches", v))
+		return jobs.Every(jobs.LoadTask(e.st, e.cfg, "feeds"))
 	}
-	e.body(t, mustPost(e, "/reglages/taches", url.Values{"csrf": {tokT}, "tache": {"feeds"}, "active": {"1"}, "valeur": {"2"}}))
-	if st := jobs.LoadTask(e.st, e.cfg, "feeds"); st.Value != 45 {
-		t.Fatalf("une fréquence sous 5 minutes doit être refusée pour les flux : %+v", st)
+	if got := plan(url.Values{"active": {"1"}, "minutes": {"0"}, "jour": {"6", "7"}, "heure": {"09:30", "", "21:00"}, "de": {"01:00"}, "a": {""}}); got != "le samedi et le dimanche à 09:30 et 21:00" {
+		t.Fatalf("heures précises : %s", got)
+	}
+	const plage = "toutes les 45 minutes, du lundi au vendredi, de 08:00 à 23:00"
+	if got := plan(url.Values{"active": {"1"}, "minutes": {"45"}, "jour": {"1", "2", "3", "4", "5"}, "de": {"08:00"}, "a": {"23:00"}, "heure": {"bad"}}); got != plage {
+		t.Fatalf("fréquence : %s", got)
+	}
+	for name, v := range map[string]url.Values{
+		"sous 5 minutes": {"active": {"1"}, "minutes": {"2"}, "jour": {"1"}},
+		"sans jour":      {"active": {"1"}, "minutes": {"30"}},
+		"sans heure":     {"active": {"1"}, "minutes": {"0"}, "jour": {"1"}, "heure": {""}},
+		"demi-plage":     {"active": {"1"}, "minutes": {"30"}, "jour": {"1"}, "de": {"08:00"}},
+		"sans fréquence": {"active": {"1"}, "jour": {"1"}},
+	} {
+		if got := plan(v); got != plage {
+			t.Errorf("%s : devait être refusé, obtenu %s", name, got)
+		}
+	}
+	if got := plan(url.Values{"minutes": {"45"}, "jour": {"1"}}); got != "désactivée" {
+		t.Fatalf("désactivation : %s", got)
 	}
 	tok := e.csrf(t, "/reglages/taches")
 	e.body(t, mustPost(e, "/systeme/tache", url.Values{"csrf": {tok}, "tache": {"feeds"}}))

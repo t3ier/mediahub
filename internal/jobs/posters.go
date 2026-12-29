@@ -10,15 +10,13 @@ import (
 	"mediahub/internal/tmdb"
 )
 
-// maintainPosters : une fois par jour, télécharge les affiches de la bibliothèque (pour qu'elles s'affichent
+// maintainPosters : aux heures planifiées, télécharge les affiches de la bibliothèque (pour qu'elles s'affichent
 // instantanément) puis supprime celles des médias qui ont disparu. S'exécute en arrière-plan.
 func (r *Runner) maintainPosters(ctx context.Context, now time.Time) {
-	today := now.Local().Format("2006-01-02")
-	st, forced := r.task("posters"), r.forced("posters")
-	if last, _, _ := r.Store.Setting("posters.last"); last == today || !forced && (!st.Enabled || now.Local().Hour() < st.Value) {
+	if due, _ := r.due("posters", now); !due {
 		return
 	}
-	r.Store.SetSetting("posters.last", today)
+	r.ran("posters", now)
 	c := imgcache.New(filepath.Join(r.Cfg.DataDir, "imgcache"))
 	go func() {
 		defer r.busy("posters")()

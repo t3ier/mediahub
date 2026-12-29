@@ -15,19 +15,13 @@ const (
 	updateNotifiedKey = "update.notified"
 )
 
-// checkUpdate demande à GitHub la dernière version, à l'intervalle réglé, et prévient une seule fois par version.
+// checkUpdate demande à GitHub la dernière version, aux moments planifiés, et prévient une seule fois par version.
 func (r *Runner) checkUpdate(ctx context.Context, now time.Time) {
 	if r.Cfg.Update.Repo == "" {
 		return
 	}
-	st, forced := r.task("update"), r.forced("update")
-	if !st.Enabled && !forced {
+	if due, _ := r.due("update", now); !due {
 		return
-	}
-	if last, ok, _ := r.Store.Setting("update.last_run"); ok && !forced {
-		if t, err := time.Parse(time.RFC3339, last); err == nil && now.Sub(t) < time.Duration(st.Value)*time.Minute {
-			return
-		}
 	}
 	defer r.busy("update")()
 	_ = r.fetchUpdate(ctx, now)
@@ -42,7 +36,7 @@ func (r *Runner) CheckUpdate(ctx context.Context) error {
 }
 
 func (r *Runner) fetchUpdate(ctx context.Context, now time.Time) error {
-	_ = r.Store.SetSetting("update.last_run", now.UTC().Format(time.RFC3339))
+	r.ran("update", now)
 	token, err := r.Cfg.UpdateToken()
 	if err == nil {
 		var tag string

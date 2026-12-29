@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -890,11 +891,24 @@ func (s *Server) rootDelete(w http.ResponseWriter, r *http.Request, sess *store.
 
 type taskRow struct {
 	Key, Label, Every, Last, Detail string
-	Unit                            string // « minutes » ou « heure »
-	Value                           int
+	Next                            string // prochain passage
+	Minutes                         int    // 0 : à heures précises
+	Rates                           []taskRate
+	Days                            []taskDay
+	Times                           []string // champs d'heure, vides compris
+	From, To                        string
 	OK, Ran, Enabled, Locked        bool
 	Running                         bool
 	Done, Total                     int
+}
+type taskRate struct {
+	Minutes int
+	Label   string
+}
+type taskDay struct {
+	N       int
+	Label   string
+	Checked bool
 }
 type backupRow struct{ Name, At, Size string }
 type systemData struct {
@@ -918,7 +932,11 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 	}
 	for _, t := range jobs.Tasks {
 		st := jobs.LoadTask(s.Store, s.Cfg, t.Key)
-		row := taskRow{Key: t.Key, Label: t.Label, Every: jobs.Every(t, st), Unit: t.Unit, Enabled: st.Enabled, Value: st.Value}
+		row := taskRow{Key: t.Key, Label: t.Label, Every: jobs.Every(st), Enabled: st.Enabled, Minutes: st.Every}
+		row.schedule(st)
+		if n := st.Next(jobs.LastRun(s.Store, t.Key), time.Now()); !n.IsZero() && (t.Key != "downloads" || st.Every == 0) { // le suivi garde son passage en mémoire
+			row.Next = fr.Short(n)
+		}
 		// avancement « faites/total/heure » (total 0 : inconnu), vide quand la tâche ne tourne pas
 		if v, ok, _ := s.Store.Setting(t.Key + ".progress"); ok {
 			var done, total int
@@ -940,6 +958,9 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 			row.Ran, row.OK, row.Detail = true, j.OK, abrege(j.Detail)
 			row.Last = fr.DateTime(j.At)
 		}
+		if row.Locked {
+			row.Next = ""
+		}
 		d.Tasks = append(d.Tasks, row)
 	}
 	sort.SliceStable(d.Tasks, func(i, j int) bool { return d.Tasks[i].Label < d.Tasks[j].Label })
@@ -948,6 +969,32 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 		d.Backups = append(d.Backups, backupRow{b.Name, fr.DateTime(b.At), humanSize(b.Size)})
 	}
 	s.render(w, page, http.StatusOK, view{Title: title, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+}
+
+// schedule prépare les champs de planification de la fenêtre « Modifier ».
+func (row *taskRow) schedule(st jobs.TaskState) {
+	rates := []int{1, 2, 5, 10, 15, 20, 30, 45, 60, 120, 180, 240, 360, 720}
+	if st.Every > 0 && !slices.Contains(rates, st.Every) { // réglée autrement (fichier de configuration)
+		rates = append(rates, st.Every)
+		slices.Sort(rates)
+	}
+	for _, m := range rates {
+		if m >= jobs.MinEvery(row.Key) {
+			row.Rates = append(row.Rates, taskRate{m, jobs.EveryLabel(m)})
+		}
+	}
+	for i, d := range jobs.Days {
+		row.Days = append(row.Days, taskDay{i + 1, d, st.HasDay(i + 1)})
+	}
+	for _, m := range st.Times {
+		row.Times = append(row.Times, jobs.Clock(m))
+	}
+	for n := min(jobs.MaxTimes, max(4, len(st.Times)/2*2+2)); len(row.Times) < n; { // toujours une case libre
+		row.Times = append(row.Times, "")
+	}
+	if st.From != st.To {
+		row.From, row.To = jobs.Clock(st.From), jobs.Clock(st.To)
+	}
 }
 
 func (s *Server) runTask(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -964,16 +1011,56 @@ func (s *Server) runTask(w http.ResponseWriter, r *http.Request, sess *store.Ses
 	redirectMsg(w, r, "/reglages/taches", "Tâche lancée.")
 }
 
-// taskSave enregistre l'activation et la fréquence (ou l'heure) d'une tâche planifiée.
+// taskSave enregistre la planification d'une tâche : fréquence, jours, puis heures précises ou plage horaire.
 func (s *Server) taskSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	key := r.PostFormValue("tache")
-	st := jobs.TaskState{Enabled: r.PostFormValue("active") == "1", Value: atoi(r.PostFormValue("valeur"))}
-	if err := jobs.SaveTask(s.Store, key, st); err != nil {
+	st, err := taskForm(r)
+	if err == nil {
+		err = jobs.SaveTask(s.Store, key, st, time.Now())
+	}
+	if err != nil {
 		redirectMsg(w, r, "/reglages/taches", "Non enregistré : "+err.Error())
 		return
 	}
-	s.logHistory("system", 0, "task_edit", key, fmt.Sprintf("active=%v valeur=%d", st.Enabled, st.Value))
+	s.logHistory("system", 0, "task_edit", key, jobs.Every(jobs.LoadTask(s.Store, s.Cfg, key)))
 	redirectMsg(w, r, "/reglages/taches", "Tâche enregistrée.")
+}
+
+func taskForm(r *http.Request) (st jobs.TaskState, err error) {
+	st.Enabled = r.PostFormValue("active") == "1" // lit aussi le formulaire
+	if st.Every, err = strconv.Atoi(r.PostFormValue("minutes")); err != nil || st.Every < 0 {
+		return st, errors.New("choisis une fréquence")
+	}
+	for _, v := range r.PostForm["jour"] {
+		st.Days = append(st.Days, atoi(v))
+	}
+	if len(st.Days) == 0 {
+		return st, errors.New("choisis au moins un jour")
+	}
+	if st.Every == 0 {
+		for _, v := range r.PostForm["heure"] {
+			if v == "" {
+				continue
+			}
+			m, ok := jobs.ParseClock(v)
+			if !ok {
+				return st, errors.New("heure illisible")
+			}
+			st.Times = append(st.Times, m)
+		}
+		return st, nil
+	}
+	from, to := r.PostFormValue("de"), r.PostFormValue("a")
+	if from == "" && to == "" {
+		return st, nil
+	}
+	var ok1, ok2 bool
+	st.From, ok1 = jobs.ParseClock(from)
+	st.To, ok2 = jobs.ParseClock(to)
+	if !ok1 || !ok2 {
+		return st, errors.New("indique le début et la fin de la plage, ou laisse les deux vides")
+	}
+	return st, nil
 }
 
 func (s *Server) backupNow(w http.ResponseWriter, r *http.Request, sess *store.Session) {

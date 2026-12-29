@@ -10,21 +10,16 @@ import (
 	"mediahub/internal/tmdb"
 )
 
-// refreshEpisodes ajoute les nouveaux épisodes des séries en cours (TMDB), une fois par jour, vers 4 h.
+// refreshEpisodes ajoute les nouveaux épisodes des séries en cours (TMDB), aux heures planifiées.
 func (r *Runner) refreshEpisodes(ctx context.Context, now time.Time) {
 	key, err := r.Cfg.TMDBKey()
 	if err != nil || key == "" {
 		return
 	}
-	loc := now.Local()
-	today := loc.Format("2006-01-02")
-	if st := r.task("episodes"); !r.forced("episodes") && (!st.Enabled || loc.Hour() < st.Value) {
+	if due, _ := r.due("episodes", now); !due {
 		return
 	}
-	if last, _, _ := r.Store.Setting("episodes.last_refresh"); last == today {
-		return
-	}
-	r.Store.SetSetting("episodes.last_refresh", today)
+	r.ran("episodes", now)
 	defer r.busy("episodes")()
 	client := tmdb.New(key)
 	// d'abord passer à la numérotation TMDB ce qui ne l'est pas encore

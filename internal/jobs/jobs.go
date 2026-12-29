@@ -21,13 +21,14 @@ import (
 )
 
 type Runner struct {
-	probeSkip map[int64]bool // fichiers dont les pistes sont illisibles (lu et écrit par Tick seulement)
-	missingMu sync.Mutex     // un seul passage de recherche des manquants à la fois
-	upgradeMu sync.Mutex     // et un seul de recherche de meilleures versions
-	Cfg       *config.Config
-	Store     *store.Store
-	Notify    *notify.Discord
-	Disp      *notify.Dispatcher // notifications détaillées (peut être nil)
+	probeSkip  map[int64]bool // fichiers dont les pistes sont illisibles (lu et écrit par Tick seulement)
+	missingMu  sync.Mutex     // un seul passage de recherche des manquants à la fois
+	upgradeMu  sync.Mutex     // et un seul de recherche de meilleures versions
+	missingRun sync.Mutex     // le passage planifié des manquants est en cours
+	Cfg        *config.Config
+	Store      *store.Store
+	Notify     *notify.Discord
+	Disp       *notify.Dispatcher // notifications détaillées (peut être nil)
 
 	tickMu       sync.Mutex // le passage à la minute et « lancer maintenant » ne se chevauchent pas
 	trackMu      sync.Mutex // le suivi des téléchargements a sa propre boucle
@@ -137,9 +138,7 @@ func (r *Runner) probeFiles() {
 }
 
 func (r *Runner) dailyBackup(now time.Time) {
-	today := now.Format("2006-01-02")
-	last, _, _ := r.Store.Setting("backup.last_day")
-	if st := r.task("backup"); !st.Enabled || last == today || now.Hour() < st.Value {
+	if due, _ := r.due("backup", now); !due {
 		return
 	}
 	defer r.busy("backup")()
@@ -153,7 +152,7 @@ func (r *Runner) dailyBackup(now time.Time) {
 	r.Log.Info("sauvegarde quotidienne", "fichier", path)
 	r.Store.RecordJob("backup", true, path)
 	r.emit(ctx0(), notify.Message{Event: "backup_ok", Title: "Sauvegarde réussie", Fields: []notify.Field{{Key: "detail", Name: "Fichier", Value: filepath.Base(path)}}})
-	r.Store.SetSetting("backup.last_day", today)
+	r.ran("backup", now)
 	// Releases plus vues depuis 30 jours (et leurs décisions, en cascade) : la base et ses sauvegardes ne grossissent pas sans fin.
 	if _, err := r.Store.DB.Exec(`DELETE FROM release WHERE last_seen < ?`, now.AddDate(0, 0, -30).UTC().Format(time.RFC3339)); err != nil {
 		r.Log.Warn("purge des releases anciennes", "err", err)
@@ -166,18 +165,11 @@ func (r *Runner) observe(ctx context.Context, now time.Time) {
 	if !r.Cfg.Feeds.Enabled {
 		return
 	}
-	st, forced := r.task("feeds"), r.forced("feeds")
-	if !st.Enabled && !forced {
+	if due, _ := r.due("feeds", now); !due {
 		return
 	}
-	interval := time.Duration(st.Value) * time.Minute
-	if last, ok, _ := r.Store.Setting("feeds.last_run"); ok && !forced {
-		if t, err := time.Parse(time.RFC3339, last); err == nil && now.Sub(t) < interval {
-			return
-		}
-	}
 	// L'horodatage est posé avant la lecture : un échec ne déclenche pas de nouvelle tentative à la minute.
-	r.Store.SetSetting("feeds.last_run", now.UTC().Format(time.RFC3339))
+	r.ran("feeds", now)
 	defer r.busy("feeds")()
 	key, err := r.Cfg.ProwlarrKey()
 	if err != nil {
