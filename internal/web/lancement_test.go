@@ -31,6 +31,15 @@ func TestLancement(t *testing.T) {
 	if strings.Contains(get("/?lancement", tel), `class="lancement"`) || strings.Contains(get("/", nil), `class="lancement"`) {
 		t.Error("la vraie page est attendue ensuite, et sur ordinateur")
 	}
+	// HTTP simple : aucun en-tête Sec-Fetch ; une page d'origine signale une navigation dans l'application
+	http1 := map[string]string{"User-Agent": "iPhone Mobile/15E148"}
+	if p := get("/", http1); !strings.Contains(p, `class="lancement"`) || !strings.Contains(p, "apple-touch-startup-image") {
+		t.Error("en HTTP simple, l'écran de lancement est attendu aussi, avec ses images")
+	}
+	http1["Referer"] = e.srv.URL + "/bibliotheque"
+	if strings.Contains(get("/", http1), `class="lancement"`) {
+		t.Error("navigation interne : pas d'écran de lancement")
+	}
 	l := launchScreens()[4]
 	img, err := png.Decode(bytes.NewReader([]byte(get(l.URL, nil))))
 	if err != nil || img.Bounds().Dx() != 1170 || img.Bounds().Dy() != 2532 {

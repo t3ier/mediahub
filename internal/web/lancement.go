@@ -115,20 +115,26 @@ func (l launchScreen) png() ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// launch répond par l'écran de lancement quand « / » est ouvert depuis l'écran d'accueil d'un téléphone (Sec-Fetch-Site
-// vaut alors « none »). La page demande ensuite « /?lancement », qui rend toujours l'accueil : pas de boucle possible.
+// launch répond par l'écran de lancement quand « / » est ouvert depuis l'écran d'accueil d'un téléphone . L'ouverture
+// se reconnaît à l'absence de page d'origine : en HTTP simple, les navigateurs n'envoient aucun en-tête Sec-Fetch. La page demande ensuite « /?lancement », qui rend toujours l'accueil : pas de boucle possible.
 func (s *Server) launch(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := r.Header
-		if r.URL.RawQuery != "" || h.Get("Sec-Fetch-Site") != "none" || h.Get("Sec-Fetch-Dest") != "document" || h.Get("Sec-Purpose") != "" || !strings.Contains(h.Get("User-Agent"), "Mobile") {
+		site, dest := h.Get("Sec-Fetch-Site"), h.Get("Sec-Fetch-Dest")
+		if r.URL.RawQuery != "" || h.Get("Referer") != "" || site != "" && site != "none" || dest != "" && dest != "document" || h.Get("Sec-Purpose") != "" || !strings.Contains(h.Get("User-Agent"), "Mobile") {
 			next(w, r)
 			return
 		}
 		u := s.assets.url
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		var links strings.Builder // iOS relit ses écrans de lancement sur la page qui s'ouvre
+		for _, l := range launchScreens() {
+			fmt.Fprintf(&links, `<link rel="apple-touch-startup-image" media="%s" href="%s">`, l.Media, l.URL)
+		}
 		fmt.Fprintf(w, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`+
 			`<meta name="color-scheme" content="light dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">`+
+			`<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="%s">%s`+
 			`<title>mediahub</title><script src="%s"></script><link rel="stylesheet" href="%s"><script src="%s" defer></script><noscript><meta http-equiv="refresh" content="0;url=/?lancement"></noscript></head>`+
-			`<body class="lancement"><img src="%s" width="96" height="96" alt="mediahub"></body></html>`, u["js/theme.js"], u["css/app.css"], u["js/lancement.js"], u["img/icone.svg"])
+			`<body class="lancement"><img src="%s" width="96" height="96" alt="mediahub"></body></html>`, u["img/app-180.png"], links.String(), u["js/theme.js"], u["css/app.css"], u["js/lancement.js"], u["img/icone.svg"])
 	}
 }
