@@ -1281,7 +1281,7 @@
   function va(url, o) {
     var moi = ++jeton, debut = Date.now(), recu = null, liens = $$(".nav a");
     var pas = o.lien ? liens.indexOf(o.lien) - liens.indexOf($(".nav a[aria-current]")) : 0;
-    var cote = page && pas && !matchMedia("(prefers-reduced-motion: reduce)").matches ? (pas > 0 ? " droite" : " gauche") : "";
+    var cote = pas && !matchMedia("(prefers-reduced-motion: reduce)").matches ? (pas > 0 ? " droite" : " gauche") : "";
     if (navCtrl) navCtrl.abort();
     navCtrl = new AbortController();
     if (pCtrl) pCtrl.abort();
