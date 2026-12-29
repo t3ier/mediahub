@@ -104,6 +104,8 @@ if wait_version "$tag"; then
   fini=1
   status ok "Mise à jour réussie"
   echo "Mise à jour réussie : $tag"
+  # garde cette version et les deux précédentes
+  ls -1dt "$BASE"/releases/*/ | grep -vF "/$tag/" | tail -n +3 | xargs -r -d "\n" rm -rf -- || true
   exit 0
 fi
 
