@@ -29,7 +29,10 @@ type assetSet struct {
 	url    map[string]string // chemin logique → URL empreintée
 }
 
-var jsComment = regexp.MustCompile(`(?m)^[ \t]*//.*\n`)
+var (
+	jsComment = regexp.MustCompile(`(?m)^[ \t]*//.*\n`)
+	jsIndent  = regexp.MustCompile(`(?m)^[ \t]+`)
+)
 
 var cssOrder = []string{"css/tokens.css", "css/base.css", "css/layout.css", "css/components.css"}
 
@@ -78,8 +81,8 @@ func newAssets() (*assetSet, error) {
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasSuffix(p, ".js") { // les lignes de commentaire restent dans les sources, pas sur le réseau
-			b = jsComment.ReplaceAll(b, nil)
+		if strings.HasSuffix(p, ".js") { // les lignes de commentaire et l'indentation restent dans les sources, pas sur le réseau
+			b = jsIndent.ReplaceAll(jsComment.ReplaceAll(b, nil), nil)
 		}
 		add(p, b)
 	}

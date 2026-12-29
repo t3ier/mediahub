@@ -114,7 +114,11 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 
 ## 8. Chargement, performance et images
 
-- **Squelettes** pour ce qui arrive après l'affichage, place réservée d'avance. Barre de progression fine pour les navigations longues (jamais pour un lien qui ouvre une fenêtre).
+- **Navigation sans rechargement** (`app.js`, « navigation sans recharger la page ») : un lien interne ne remplace que le contenu ; la barre d'onglets et la recherche restent en place. L'onglet touché est marqué et son titre affiché aussitôt. Une page déjà vue revient telle quelle, à la même position, puis se met à jour en silence (seul ce qui a changé est touché). Une page nouvelle montre un squelette. Session expirée, nouvelle version ou réponse inattendue : navigation classique. Toute initialisation propre à une page passe par `equipePage()`, qui doit pouvoir être rappelée sans effet double.
+- **Squelettes** à la forme exacte de la page attendue (`squelettePage`), avec les classes des vraies pages : rien ne bouge à l'arrivée du contenu. Ils pulsent en opacité, sans reflet qui glisse. Une nouvelle page principale demande son squelette.
+- **Mouvements** : sur téléphone, une sous-page entre par la droite et le retour la ramène par la gauche ; un onglet ne glisse pas. L'accueil et la fiche d'un titre à ajouter restent sans animation. Affiches et vignettes de l'Agenda apparaissent en fondu une fois chargées.
+- **Tirer pour actualiser** met la page à jour sur place. **Retoucher l'onglet courant** remonte en haut.
+- **Barre de progression fine** pour les envois de formulaire et les changements de tri ou de page.
 - **Mise à jour immédiate** de l'écran pour les actions réversibles, avec retour arrière si le serveur refuse ; jamais pour une suppression.
 - **Fichiers statiques** à nom empreinté, gardés un an (`immutable`), compressés en gzip. Les pages sont `no-store`. Budgets : CSS ≤ 30 Ko et JavaScript ≤ 20 Ko compressés.
 - **Appels sortants** : toujours avec un délai maximal ; les appels TMDB identiques et simultanés n'en font qu'un.
@@ -210,7 +214,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Fenêtres** : fermer abandonne la saisie ; la réouverture montre les valeurs enregistrées, à la première étape.
 - **Manquants** : colonnes Diffusion, Statut, Dernier résultat (une phrase : nombre de releases, motif de refus ou erreur).
 - **Résoudre** : association des fichiers aux épisodes dans l'ordre (dans les deux sens), à partir d'un épisode choisi.
-- **Scripts** : les lignes de commentaire ne sont pas envoyées au navigateur.
+- **Scripts** : les lignes de commentaire et l'indentation ne sont pas envoyées au navigateur.
 - **Accueil** : carrousel, prochaines sorties, catégories, stockage. Ni rangées « films » et « séries », ni pastille des manquants.
 - **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.

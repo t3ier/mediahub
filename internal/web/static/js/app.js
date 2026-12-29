@@ -4,6 +4,8 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  var principal = $("#contenu"), htmlServi = principal && principal.innerHTML; // tel que servi, avant toute retouche du script
+
   // --- iPhone, iPad : pas de zoom automatique au focus d'un champ (le zoom à deux doigts reste possible) ----------------
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
     var vue = $('meta[name="viewport"]');
@@ -42,35 +44,6 @@
     termine();
     if (e.persisted) $$("button.est-charge").forEach(function (b) { b.classList.remove("est-charge"); b.disabled = false; });
   });
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("a[href]");
-    if (a && a.origin === location.origin && !a.target && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 &&
-        a.pathname + a.search !== location.pathname + location.search && !a.hash && !a.matches("[data-fenetre], [data-recherche], [data-reessaie]")) demarre();
-  });
-
-  // --- navigation : retour immédiat ---------------------------------------------------------------------------------
-  // Dès le toucher sur la navigation principale, le contenu de la page est remplacé par un squelette : l'écran réagit
-  // tout de suite et l'onglet n'est marqué « courant » qu'avec la page chargée. Annulé si la page revient du cache.
-  var squelettePage;
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest(".nav a[href]"), main = $("#contenu");
-    if (!a || !main || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.target ||
-        a.getAttribute("aria-current") === "page" || a.origin !== location.origin) return;
-    a.classList.add("appui");
-    squelettePage = document.createElement("div");
-    squelettePage.className = "squelette-page";
-    squelettePage.innerHTML = squelettes(8);
-    main.appendChild(squelettePage);
-    main.classList.add("navigue");
-  });
-  window.addEventListener("pageshow", function (e) {
-    if (!e.persisted) return;
-    $$(".nav a.appui").forEach(function (o) { o.classList.remove("appui"); });
-    if (squelettePage) squelettePage.remove();
-    squelettePage = null;
-    var main = $("#contenu"); if (main) main.classList.remove("navigue");
-  });
-
   // --- notifications éphémères -------------------------------------------------------------
   var zone = $("#toasts");
   function toast(texte, erreur) {
@@ -83,13 +56,12 @@
     setTimeout(function () { t.classList.add("sortie"); setTimeout(function () { t.remove(); }, 250); }, erreur ? 8000 : 4500);
   }
   window.mhToast = toast;
-  $$(".flash").forEach(function (f) { toast(f.textContent.trim(), /^(échec|erreur|impossible)/i.test(f.textContent.trim())); f.remove(); });
 
   // --- envoi de formulaire : pas de double envoi, indicateur de chargement ------------------------------
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (e.defaultPrevented || f.dataset.suivi !== undefined) return;
-    if (f.method === "get" && f.closest("[data-partiel]")) return; // un filtre en direct doit pouvoir repartir aussitôt
+    if ((f.getAttribute("method") || "get").toLowerCase() === "get") return; // filtre ou recherche : affiché sans recharger, doit pouvoir repartir aussitôt
     if (f.dataset.envoye) { e.preventDefault(); return; }
     f.dataset.envoye = "1";
     var b = e.submitter || $("button[type=submit], button:not([type])", f);
@@ -200,8 +172,6 @@
     if (!a) return;
     e.preventDefault(); chargeSaison(a.closest("details"));
   });
-  $$(".saisons details.card[open]").forEach(chargeSaison);
-
   // --- squelettes : n lignes (ou n rangées de cellules, pour un tableau) qui apparaissent une à une pendant un chargement ---
   function squelettes(n, tableau) {
     var h = '<div class="squelette-pile" role="status" aria-label="Chargement en cours">', i, j;
@@ -273,7 +243,7 @@
   document.addEventListener("touchmove", function (e) { if (y0 !== null) tire(vertical(e.touches[0])); }, { passive: true });
   document.addEventListener("touchend", function (e) {
     if (y0 !== null) {
-      if (vertical(e.changedTouches[0]) > 110 && !document.querySelector("dialog[open]")) { demarre(); location.reload(); }
+      if (vertical(e.changedTouches[0]) > 110 && !document.querySelector("dialog[open]")) { pastille.classList.add("tourne"); actualise().then(function () { pastille.classList.remove("tourne"); tire(0); }); }
       else tire(0);
     }
     y0 = null;
@@ -364,12 +334,13 @@
 
   // --- carrousel d'accueil : une image à la fois, en fondu, toutes les 7 secondes et en boucle --------------------------
   // Pas de défilement : l'affiche ne peut pas rester entre deux images, et la dernière mène naturellement à la première.
-  (function () {
+  function carrousel() {
     var c = $("[data-carrousel]");
     if (!c) return;
+    if (c.reprend) { c.reprend(); return; } // la page revient à l'écran
     var piste = $("[data-piste]", c), diapos = $$(".heros", c), points = $$("[data-diapo]", c), halos = $$(".ambiance > img", c), n = diapos.length;
     var fixe = matchMedia("(prefers-reduced-motion: reduce)").matches, minuteur, courante = 0, depart = null;
-    function attend() { clearTimeout(minuteur); if (n > 1 && !fixe) minuteur = setTimeout(function () { if (document.hidden) attend(); else montre(courante + 1); }, 7000); }
+    function attend() { clearTimeout(minuteur); if (n > 1 && !fixe) minuteur = setTimeout(function () { if (!c.isConnected) return; if (document.hidden) attend(); else montre(courante + 1); }, 7000); }
     function montre(i) {
       courante = (i + n) % n; c.classList.add("anime");
       [diapos, halos].forEach(function (l) { l.forEach(function (x, k) { x.classList.toggle("actif", k === courante); }); });
@@ -387,23 +358,26 @@
     piste.addEventListener("touchcancel", function () { depart = null; attend(); }, { passive: true });
     c.addEventListener("focusin", function (e) { if (e.target.matches(":focus-visible")) clearTimeout(minuteur); }); // au clavier seulement
     c.addEventListener("focusout", attend);
+    c.reprend = attend;
     attend(); // la première affiche est déjà en place : la retirer pour la remettre rejouait son fondu à l'ouverture
-  })();
+  }
 
   // --- mise à jour en cours : la page se recharge quand le service a changé de version (ou au bout de 3 minutes) ------
-  (function () {
+  function majEnCours() {
     var el = $("[data-maj-en-cours]");
-    if (!el) return;
+    if (!el || el.suivie) return;
+    el.suivie = true;
     var avant = null, fin = Date.now() + 180000;
     (function attend() {
       fetch("/healthz", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
         if (avant === null) avant = j.build;
         else if (j.build !== avant) fin = 0;
       }).catch(function () { }).then(function () {
-        if (Date.now() >= fin) location.replace("/reglages"); else setTimeout(attend, 3000);
+        if (!el.isConnected) el.suivie = false;
+        else if (Date.now() >= fin) location.replace("/reglages"); else setTimeout(attend, 3000);
       });
     })();
-  })();
+  }
 
   // --- graphiques de charge du serveur (Activité) : relevé toutes les 5 secondes, 5 minutes affichées ---------------------
   // Survol à la souris, toucher ou glisser au doigt : un curseur vertical et une infobulle donnent les valeurs exactes.
@@ -514,10 +488,10 @@
     var zone = e.target.closest && e.target.closest("[data-zone]");
     if (zone && e.pointerType === "mouse" && !zone.contains(e.relatedTarget)) mCache(zone.closest("[data-metriques]"));
   });
-  (function () { // dernier état connu, tout de suite (s'il date de moins de 5 minutes)
+  function mReprend() { // dernier état connu, tout de suite (s'il date de moins de 5 minutes)
     var box = $("[data-metriques]"), c = mCacheLit();
     if (box && c && c.points.length && Date.now() - c.points[c.points.length - 1].t < M_DUREE) mMaj(box, c);
-  })();
+  }
   setInterval(function () {
     var box = $("[data-metriques]");
     if (!box || document.hidden) return;
@@ -595,8 +569,6 @@
       })
       .catch(echec);
   });
-  var dR = $("#recherche-modal");
-  if (dR) dR.addEventListener("close", function () { if (rCtrl) rCtrl.abort(); });
 
   // --- tableaux triables (clic sur l'intitulé d'une colonne) ---------------------------------------------------------
   // ordonne remet les lignes dans l'ordre voulu : la colonne choisie par un clic, sinon le tri par défaut de la recherche
@@ -670,12 +642,11 @@
       n.classList.toggle("suite-gauche", n.scrollLeft > 2);
       n.classList.toggle("suite-droite", n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
     };
-    n.addEventListener("scroll", suites, { passive: true });
+    if (!n.suites) n.addEventListener("scroll", suites, { passive: true });
     n.suites = suites;
     suites();
    });
   }
-  defileX(document);
   window.addEventListener("resize", function () { $$(".defile-x").forEach(function (n) { if (n.suites) n.suites(); }); });
 
   // --- infobulles : title="…" devient une bulle visible au survol et au focus clavier ---------------------------------
@@ -775,7 +746,6 @@
     else if (t.matches("input[name=id][form]")) lotMaj();
   });
   window.addEventListener("pageshow", lotMaj);
-  lotMaj();
 
   // --- bloc partiel (data-partiel) : tri et pagination sans recharger la page ----------------------------------------
   // Le lien reste un vrai lien : on charge la même page en arrière-plan et on ne remplace que le bloc.
@@ -789,13 +759,15 @@
     fetch(url, { signal: pCtrl.signal, credentials: "same-origin" })
       .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (h) {
-        var neuf = new DOMParser().parseFromString(h, "text/html").getElementById(bloc.id);
+        if (!bloc.isConnected) return; // on a changé de page entre-temps
+        var doc = new DOMParser().parseFromString(h, "text/html"), neuf = doc.getElementById(bloc.id);
         if (!neuf) throw new Error("bloc absent");
         var f = document.activeElement, champ = f && bloc.contains(f) && f.type === "search" && f.name;
         bloc.innerHTML = neuf.innerHTML; bloc.removeAttribute("aria-busy");
         var n = champ && $('input[type=search][name="' + champ + '"]', bloc);
         if (n) { n.value = f.value; n.focus(); } // le filtre garde le curseur pendant qu'on tape
-        if (pousse) history.pushState({ partiel: 1 }, "", url);
+        if (pousse) history.pushState(null, "", url);
+        note(doc);
         lotDernier = null; lotMaj(); defileX(bloc); etapes(bloc); termine();
       })
       .catch(function (err) { if (err.name !== "AbortError") location.href = url; });
@@ -822,7 +794,6 @@
     u.search = new URLSearchParams(new FormData(f)).toString();
     partiel(u.pathname + u.search, true);
   });
-  window.addEventListener("popstate", function () { if ($("[data-partiel]")) partiel(location.pathname + location.search, false); });
   // Action (POST) dans le bloc : on l'envoie en arrière-plan et seul le bloc est actualisé, sans recharger la page.
   // Si le serveur renvoie ailleurs que sur la page actuelle, on y va normalement.
   document.addEventListener("submit", function (e) {
@@ -835,13 +806,16 @@
     fetch(b && b.getAttribute("formaction") || f.getAttribute("action"), { method: "POST", body: corps, credentials: "same-origin" })
       .then(function (r) {
         var u = new URL(r.url);
+        if (!bloc.isConnected) return; // on a changé de page entre-temps
         if (!r.ok || u.pathname !== location.pathname) { location.href = r.url; return; }
         return r.text().then(function (h) {
+          if (!bloc.isConnected) return;
           var doc = new DOMParser().parseFromString(h, "text/html"), neuf = doc.getElementById(bloc.id);
           if (!neuf) { location.href = r.url; return; }
           bloc.innerHTML = neuf.innerHTML; bloc.removeAttribute("aria-busy");
           $$(".flash", doc).forEach(function (m) { var t = m.textContent.trim(); toast(t, /^(échec|erreur|impossible)/i.test(t)); });
           $$(".flash", bloc).forEach(function (m) { m.remove(); });
+          note(doc);
           lotDernier = null; lotMaj(); defileX(bloc); etapes(bloc); termine();
         });
       })
@@ -849,9 +823,10 @@
   });
 
   // --- colonnes redimensionnables (souris) : largeurs gardées tant que la page n'est pas rechargée --------------------
-  (function () {
-    var bloc = $("#activite"), largeurs = {};
-    if (!bloc || !matchMedia("(pointer: fine) and (min-width: 1024px)").matches) return;
+  var largeurs = {};
+  function colonnes() {
+    var bloc = $("#activite");
+    if (!bloc || bloc.colonnes || !matchMedia("(pointer: fine) and (min-width: 1024px)").matches) return;
     function applique(table, l) {
       $$("thead th", table).forEach(function (th, i) { th.setAttribute("width", l[i]); });
       table.classList.add("colonnes-figees");
@@ -890,22 +865,10 @@
         });
       });
     }
+    bloc.colonnes = true;
     new MutationObserver(equipe).observe(bloc, { childList: true, subtree: true });
     equipe();
-  })();
-
-  // --- manquants : le compteur de la recherche avance sans recharger la page --------------------------------------------
-  setInterval(function () {
-    var p = $("#activite [data-manquants]");
-    if (!p || document.hidden || $("dialog[open]")) return;
-    fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); return r.ok ? r.text() : ""; })
-      .then(function (h) {
-        var doc = new DOMParser().parseFromString(h, "text/html"), np = $("#activite [data-manquants]", doc);
-        if (np && p.isConnected && p.innerHTML !== np.innerHTML) p.innerHTML = np.innerHTML;
-      })
-      .catch(function () {});
-  }, 5000);
+  }
 
   document.addEventListener("click", function (e) { // champ « langues » : choisir ou retirer
     var b = e.target.closest && e.target.closest("button[data-langue]");
@@ -986,63 +949,49 @@
       .catch(function () {});
   }, 3000);
 
-  // --- pastilles d'Activité (onglets et filtres) : à jour sans recharger, quel que soit l'onglet ------------------------
+  // --- Activité : une seule relecture de la page met à jour les pastilles, la recherche des manquants et la file ----------
+  // Toutes les 5 secondes (2,5 pendant un import). On saute un tour si l'onglet est caché, si une fenêtre est ouverte ou si
+  // l'on change d'onglet ; une requête lente (qBittorrent surchargé) n'est pas doublée par la suivante.
+  var qDernier = 0, qEnCours = false;
   setInterval(function () {
-    var bloc = $("#activite");
-    if (!bloc || document.hidden || bloc.getAttribute("aria-busy") === "true" || $("dialog[open]")) return;
-    fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { return r.ok && !r.redirected ? r.text() : ""; })
+    var bloc = $("#activite"), adresse = location.pathname + location.search;
+    function occupe() { return !bloc.isConnected || document.hidden || bloc.getAttribute("aria-busy") === "true" || $("dialog[open]") || location.pathname + location.search !== adresse; }
+    if (!bloc || occupe() || qEnCours || (!$(".table-wrap .badge.import", bloc) && Date.now() - qDernier < 4500)) return;
+    qEnCours = true; qDernier = Date.now();
+    fetch(adresse, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (h) {
-        var doc = new DOMParser().parseFromString(h, "text/html");
-        [".tabs a", ".menu-tri-liste[aria-label='Filtrer la file'] a"].forEach(function (sel) {
-          var avant = $$("#activite " + sel), apres = $$("#activite " + sel, doc);
+        var neuf = $("#activite", new DOMParser().parseFromString(h, "text/html"));
+        if (!neuf || occupe()) return;
+        [".tabs a", ".menu-tri-liste[aria-label='Filtrer la file'] a", "[data-manquants]"].forEach(function (sel) {
+          var avant = $$(sel, bloc), apres = $$(sel, neuf);
           if (avant.length !== apres.length) return;
           avant.forEach(function (a, i) { if (a.innerHTML !== apres[i].innerHTML && a !== document.activeElement) a.innerHTML = apres[i].innerHTML; });
         });
-      })
-      .catch(function () {});
-  }, 5000);
-
-  // --- file d'attente d'Activité : avancement des téléchargements, actualisé toutes les 5 secondes -----------------------
-  // Seul le tableau est remplacé (les graphiques ne bougent pas). On saute un tour si l'onglet est caché, si une fenêtre est
-  // ouverte, si le focus est dans le tableau (une confirmation en cours) ou si l'on change d'onglet.
-  var qDernier = 0;
-  var qEnCours = false; // une requête lente (qBittorrent surchargé) ne doit pas être annulée par la suivante : on saute le tour
-  setInterval(function () {
-    var bloc = $("#activite"), tab = bloc && $("table", bloc);
-    if (!bloc || !tab || document.hidden || bloc.getAttribute("aria-busy") === "true" || $("dialog[open]")) return;
-    var actif = $(".tabs [aria-current]", bloc);
-    if (!actif || (actif.getAttribute("href") || "").indexOf("onglet=") >= 0) return; // seulement l'onglet « File d'attente »
-    var cadre = tab.closest(".table-wrap");
-    if (!cadre || cadre.contains(document.activeElement) || $(".redim", cadre)) return; // ni pendant qu'on élargit une colonne
-    if ($("input[name=id]:checked", cadre)) return; // ni pendant une sélection : les lignes pourraient changer de place
-    if (qEnCours || (!$(".badge.import", cadre) && Date.now() - qDernier < 4500)) return;
-    qEnCours = true; qDernier = Date.now();
-    var adresse = location.pathname + location.search;
-    fetch(location.pathname + location.search, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(function (h) {
-        var doc = new DOMParser().parseFromString(h, "text/html"), nb = $("#activite .table-wrap", doc);
-        var cur = $("#activite .table-wrap");
-        if (!nb || !cur || $("dialog[open]") || cur.contains(document.activeElement) || $("input[name=id]:checked", cur) || $("#activite .tabs [aria-current]").getAttribute("href") !== actif.getAttribute("href")) return;
-        if (location.pathname + location.search !== adresse) return; // filtre ou tri changé entre-temps
-        if (cur.innerHTML === nb.innerHTML) return;
-        // Mise à jour cellule par cellule : une cellule inchangée n'est pas touchée, donc l'affiche (image) ne se recharge pas
-        // et ne scintille pas. Si la structure du tableau a changé (ligne ajoutée ou retirée), on remplace le tout.
-        var lc = $$("tbody tr", cur), ln = $$("tbody tr", nb), memeForme = lc.length === ln.length;
-        for (var i = 0; memeForme && i < lc.length; i++) memeForme = lc[i].children.length === ln[i].children.length;
-        if (!memeForme) { cur.innerHTML = nb.innerHTML; return; }
-        lc.forEach(function (tr, i) {
-          Array.prototype.forEach.call(tr.children, function (td, j) {
-            var autre = ln[i].children[j];
-            if (td.innerHTML !== autre.innerHTML) td.innerHTML = autre.innerHTML;
-            if (td.className !== autre.className) td.className = autre.className;
-          });
-        });
+        majFile(bloc, neuf);
       })
       .catch(function () { /* au prochain tour */ })
       .then(function () { qEnCours = false; });
-  }, 2000);
+  }, 2500);
+  // Seul le tableau de la file est touché : ni pendant une confirmation (focus), ni pendant qu'on élargit une colonne, ni
+  // pendant une sélection (les lignes pourraient changer de place).
+  function majFile(bloc, neuf) {
+    var cur = $(".table-wrap", bloc), nb = $(".table-wrap", neuf), actif = $(".tabs [aria-current]", bloc);
+    if (!cur || !nb || !actif || actif.getAttribute("href").indexOf("onglet=") >= 0) return; // seulement l'onglet « File d'attente »
+    if (cur.contains(document.activeElement) || $(".redim, input[name=id]:checked", cur) || cur.innerHTML === nb.innerHTML) return;
+    // Mise à jour cellule par cellule : une cellule inchangée n'est pas touchée, donc l'affiche (image) ne se recharge pas
+    // et ne scintille pas. Si la structure du tableau a changé (ligne ajoutée ou retirée), on remplace le tout.
+    var lc = $$("tbody tr", cur), ln = $$("tbody tr", nb), memeForme = lc.length === ln.length;
+    for (var i = 0; memeForme && i < lc.length; i++) memeForme = lc[i].children.length === ln[i].children.length;
+    if (!memeForme) { cur.innerHTML = nb.innerHTML; return; }
+    lc.forEach(function (tr, i) {
+      Array.prototype.forEach.call(tr.children, function (td, j) {
+        var autre = ln[i].children[j];
+        if (td.innerHTML !== autre.innerHTML) td.innerHTML = autre.innerHTML;
+        if (td.className !== autre.className) td.className = autre.className;
+      });
+    });
+  }
 
   // --- formulaire à étapes (data-etapes) : une étape visible, fil des étapes en tête ------------------------------------
   // Chaque <section data-etape="Titre court"> est une étape. Sans script, toutes les étapes s'affichent à la suite.
@@ -1100,10 +1049,9 @@
       va(0);
     });
   }
-  etapes(document);
-
   document.addEventListener("close", function (e) { // fermer abandonne la saisie
     var d = e.target;
+    if (d.id === "recherche-modal" && rCtrl) rCtrl.abort();
     $$("input, select, textarea", d).forEach(function (c) {
       if (c.name === "multi_lang") { if (c.checked !== c.defaultChecked) $('[data-langue="' + c.value + '"]', d).click(); }
       else if (c.type === "checkbox" || c.type === "radio") c.checked = c.defaultChecked;
@@ -1139,7 +1087,7 @@
   });
   if (dF) dF.addEventListener("close", function () { if (fCtrl) fCtrl.abort(); setTimeout(function () { if (!dF.open) fCorps.innerHTML = ""; }, 250); });
   // Retour d'une action lancée depuis une fenêtre : ?ouvre=<lien> la rouvre, puis l'adresse est nettoyée.
-  (function () {
+  function rouvre() {
     var p = new URLSearchParams(location.search), o = p.get("ouvre");
     if (!o && !p.has("m")) return;
     p.delete("ouvre"); p.delete("m");
@@ -1148,7 +1096,7 @@
     if (!o) return;
     var lien = $$("a[data-fenetre]").filter(function (a) { return a.getAttribute("href") === o; })[0];
     if (lien) fenetre(o, lien.getAttribute("data-titre") || lien.textContent.trim(), lien.hasAttribute("data-large"), lien.hasAttribute("data-haute"));
-  })();
+  }
 
   // --- liste défilante (data-defile) : fondu en haut et en bas tant qu'il reste des éléments à voir ---------------------
   function fondus(el) {
@@ -1175,36 +1123,248 @@
   tousFondus();
 
   // --- bascule de thème ---------------------------------------------------------------------------------------------
-  $$("[data-theme-bascule]").forEach(function (b) {
-    b.addEventListener("click", function () {
+  document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("[data-theme-bascule]")) return;
       var cur = document.documentElement.getAttribute("data-theme") ||
         (matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair");
       var n = cur === "sombre" ? "clair" : "sombre";
       document.documentElement.setAttribute("data-theme", n); couleurBarre();
-      try { localStorage.setItem("mh-theme", n); } catch (e) {}
-    });
+      try { localStorage.setItem("mh-theme", n); } catch (err) {}
   });
 
   // --- bloc qui se met à jour seul (data-actualise="secondes") : un calcul en cours côté serveur ----------------------
   // Le serveur pose l'attribut tant que le résultat n'est pas prêt ; le bloc est relu jusqu'à ce qu'il disparaisse.
-  (function () {
-    var essais = 0;
-    function relit() {
-      var bloc = $("[data-actualise][id]");
-      if (!bloc || essais++ > 60) return;
-      setTimeout(function () {
-        if (document.hidden) { relit(); return; }
-        fetch(location.pathname + location.search, { credentials: "same-origin" })
-          .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
-          .then(function (h) {
-            var neuf = new DOMParser().parseFromString(h, "text/html").getElementById(bloc.id);
-            if (!neuf) return;
-            bloc.replaceWith(neuf);
-            relit();
-          })
-          .catch(function () { relit(); });
-      }, (parseInt(bloc.getAttribute("data-actualise"), 10) || 4) * 1000);
+  var essais = 0;
+  function relit() {
+    var bloc = $("[data-actualise][id]");
+    if (!bloc || bloc.attendu || essais++ > 60) return;
+    bloc.attendu = true;
+    setTimeout(function () {
+      bloc.attendu = false;
+      if (!bloc.isConnected) return; // on a changé de page : la relecture reprend quand elle revient à l'écran
+      if (document.hidden) { relit(); return; }
+      fetch(location.pathname + location.search, { credentials: "same-origin" })
+        .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (h) {
+          var neuf = new DOMParser().parseFromString(h, "text/html").getElementById(bloc.id);
+          if (neuf && bloc.isConnected) bloc.replaceWith(neuf);
+          relit();
+        })
+        .catch(function () { relit(); });
+    }, (parseInt(bloc.getAttribute("data-actualise"), 10) || 4) * 1000);
+  }
+
+  // --- images : elles apparaissent en fondu une fois chargées ------------------------------------------------------------
+  // La classe « js » n'est posée qu'ici : sans ce script, les images restent simplement visibles.
+  var IMAGES = ".affiche-image > img, .agenda-image > img";
+  function imageVue(e) { if (e.target.matches && e.target.matches(IMAGES)) e.target.classList.add("vue"); }
+  document.addEventListener("load", imageVue, true);
+  document.addEventListener("error", imageVue, true);
+
+  // --- mise en route d'une page : au chargement, puis à chaque page affichée sans recharger -----------------------------
+  // Chaque fonction peut être rappelée sur une page déjà équipée.
+  function equipePage() {
+    $$(IMAGES).forEach(function (i) { if (i.complete) i.classList.add("vue"); });
+    document.documentElement.classList.add("js");
+    $$(".flash", principal).forEach(function (f) { var t = f.textContent.trim(); toast(t, /^(échec|erreur|impossible)/i.test(t)); f.remove(); });
+    $$(".saisons details.card[open]").forEach(chargeSaison);
+    carrousel(); majEnCours(); mReprend(); lotMaj(); defileX(document); colonnes(); etapes(document); rouvre();
+    essais = 0; relit();
+  }
+
+  // --- navigation sans recharger la page ---------------------------------------------------------------------------------
+  // Un lien interne affiche tout de suite la page déjà vue (gardée en mémoire, avec sa position), sinon un squelette à sa
+  // forme ; le contenu frais arrive ensuite et ne remplace que ce qui a changé. La barre de navigation et la recherche
+  // restent en place. Au moindre doute (session expirée, nouvelle version, réponse inattendue), navigation classique.
+  var page = null, gardees = [], jeton = 0, navCtrl, anticipe = null, barreHaut = principal && $(".barre-haut", principal);
+  function ici() { return location.pathname + location.search; }
+  function analyse(h) { return new DOMParser().parseFromString(h, "text/html"); }
+  function contenuDe(html) { return $("main", analyse("<main>" + html + "</main>")); }
+  function note(doc) { var m = $("#contenu", doc); if (page && m) { page.url = ici(); page.html = m.innerHTML; } } // le bloc partiel a changé la page
+  function sansBarre(m) { return Array.prototype.filter.call(m.childNodes, function (n) { return !(n.classList && n.classList.contains("barre-haut")); }); }
+  function vide() {
+    var f = document.createDocumentFragment();
+    sansBarre(principal).forEach(function (n) { f.appendChild(n); });
+    return f;
+  }
+  function range() { // la page quittée est gardée telle quelle (8 au plus) ; un squelette ne l'est pas
+    var f = vide();
+    if (!page) return;
+    page.noeuds = f;
+    gardees = gardees.filter(function (v) { return v.url !== page.url; }).concat(page).slice(-8);
+    page = null;
+  }
+  function haut(y, doux) { window.scrollTo(doux ? { top: y } : { top: y, behavior: "instant" }); }
+  function marque(lien) {
+    $$(".nav a").forEach(function (a) { if (a === lien) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  }
+  function tete(n) { if (n && barreHaut) barreHaut.replaceChild(n, barreHaut.firstElementChild); } // logo ou bouton de retour
+  function anime(classe) { // « directe » : aucune animation ; « avance », « recule » : glissement sur téléphone
+    principal.classList.remove("directe", "avance", "recule");
+    if (classe) principal.classList.add(classe);
+  }
+  function montre(v, y, classe) {
+    vide(); anime(classe);
+    principal.appendChild(v.noeuds); v.noeuds = null;
+    page = v; document.title = v.titre;
+    marque($$(".nav a")[v.onglet]); tete(v.tete);
+    var q = barreHaut && $("input", barreHaut);
+    if (q && q !== document.activeElement) q.value = v.q;
+    haut(y); equipePage(); v.url = ici(); termine();
+  }
+  function deDoc(doc) {
+    var m = $("#contenu", doc), b = $(".barre-haut", m), html = m.innerHTML, f = document.createDocumentFragment(), rang = -1;
+    $$(".nav a", doc).forEach(function (a, i) { if (a.hasAttribute("aria-current")) rang = i; });
+    sansBarre(m).forEach(function (n) { f.appendChild(n); });
+    return { html: html, noeuds: f, titre: doc.title, onglet: rang, tete: b.firstElementChild, q: $("input", b).getAttribute("value") || "", y: 0 };
+  }
+
+  // Squelettes à la forme de la page attendue, avec les classes des vraies pages : rien ne bouge quand le contenu arrive.
+  function rep(n, h) { return new Array(n + 1).join(h); }
+  function squelettePage(url, titre) {
+    var L = '<span class="squelette squelette-ligne"></span>', C = '<span class="squelette squelette-ligne squelette-court"></span>', B = '<span class="squelette squelette-bouton"></span>';
+    var affiche = '<li class="affiche"><span class="affiche-lien"><span class="affiche-image squelette"></span>' + L + C + '</span></li>';
+    var ligne = '<div class="reglage"><span class="squelette squelette-puce"></span>' + L + '</div>', h;
+    var t = titre ? '<p class="titre-tel"></p>' : "", chemin = url.split("?")[0];
+    if (chemin === "/") h = '<div class="squelette squelette-heros"></div>' + rep(3, '<section class="rangee">' + C + '<ul>' + rep(8, affiche) + '</ul></section>');
+    else if (chemin === "/bibliotheque") h = t + '<div class="ligne-serree">' + rep(3, B) + '</div><ul class="affiches">' + rep(24, affiche) + '</ul>';
+    else if (chemin === "/calendrier") h = t + C + rep(6, '<section class="agenda-jour"><span class="squelette squelette-puce"></span><ul class="agenda-liste"><li class="ligne-squelette"><span class="agenda-image squelette"></span>' + L + '</li></ul></section>');
+    else if (chemin === "/activite") h = t + '<div class="card"><div class="squelette squelette-bloc"></div></div><div class="ligne-serree">' + rep(3, B) + '</div><div class="card">' + rep(7, '<div class="ligne-squelette"><span class="squelette vignette vignette-carree"></span>' + L + '</div>') + '</div>';
+    else if (/^\/media\/\d+$/.test(chemin)) h = '<div class="fiche avec-fond"><span class="fiche-affiche squelette"></span><div class="fiche-corps"><div class="squelette squelette-heros"></div><div class="ligne-serree">' + rep(3, B) + '</div>' + rep(3, L) + C + '<div class="card reglages">' + rep(4, ligne) + '</div></div></div>';
+    else h = (t || C) + rep(chemin === "/reglages" ? 3 : 2, '<section class="section-reglages">' + C + '<div class="card reglages">' + rep(5, ligne) + '</div></section>');
+    var d = document.createElement("div");
+    d.className = "squelette-page"; d.setAttribute("role", "status"); d.setAttribute("aria-label", "Chargement en cours");
+    d.innerHTML = h;
+    if (t && $(".titre-tel", d)) $(".titre-tel", d).textContent = titre;
+    return d;
+  }
+
+  function demande(url, signal) {
+    return fetch(url, { signal: signal, credentials: "same-origin" }).then(function (r) {
+      return (/text\/html/.test(r.headers.get("Content-Type")) ? r.text() : Promise.resolve("")).then(function (h) {
+        var doc = analyse(h), u = new URL(r.url);
+        // introuvable (404) garde l'habillage ; tout le reste d'inattendu repasse par le navigateur
+        var classique = !$("#contenu > .barre-haut", doc) || u.pathname === "/login" || doc.documentElement.getAttribute("data-build") !== construit;
+        return { doc: doc, url: u.pathname + u.search, classique: classique };
+      });
+    });
+  }
+  // va affiche une page. sens : "avance" (vers une sous-page), "recule" (retour), "" (onglet) ou "directe" (historique).
+  function va(url, o) {
+    var moi = ++jeton, debut = Date.now(), y = window.scrollY, avance = o.sens === "avance";
+    if (navCtrl) navCtrl.abort();
+    navCtrl = new AbortController();
+    if (pCtrl) pCtrl.abort();
+    $$("[aria-busy]", principal).forEach(function (b) { b.removeAttribute("aria-busy"); });
+    $$("dialog[open]").forEach(function (d) { d.close(); });
+    $$(".suggestions").forEach(function (b) { b.hidden = true; });
+    clearTimeout(timer); if (ctrl) ctrl.abort(); // suggestions en route
+    if (document.activeElement) document.activeElement.blur(); // le clavier du téléphone se referme
+    if (page) page.y = y;
+    range();
+    if (o.pousse) { history.scrollRestoration = "manual"; history.pushState(null, "", url); }
+    var v = gardees.filter(function (g) { return g.url === url; })[0];
+    if (v) {
+      gardees.splice(gardees.indexOf(v), 1);
+      montre(v, avance ? 0 : v.y, o.sens || "directe");
+      actualise();
+      return;
     }
-    relit();
-  })();
+    anime("directe");
+    principal.appendChild(squelettePage(url, o.titre));
+    if (o.lien) {
+      marque(o.lien);
+      var logo = document.createElement("span"); logo.className = "marque-mobile"; logo.appendChild($(".nav .logo").cloneNode());
+      tete(logo);
+    }
+    haut(0);
+    var p = anticipe && anticipe.url === url && Date.now() - anticipe.t < 5000 ? anticipe.p : demande(url, navCtrl.signal);
+    anticipe = null;
+    p.then(function (r) {
+      if (moi !== jeton) return;
+      if (r.classique) { location.replace(url); return; }
+      if (r.url !== url) history.replaceState(null, "", r.url);
+      montre(deDoc(r.doc), 0, Date.now() - debut < 150 && o.sens !== "directe" ? o.sens : ""); // squelette déjà vu : simple fondu
+      if (o.clavier) { principal.tabIndex = -1; principal.focus({ preventScroll: true }); }
+    }).catch(function (err) {
+      if (moi !== jeton || err.name === "AbortError") return;
+      vide();
+      principal.insertAdjacentHTML("beforeend", '<div class="card vide"><p>Connexion impossible. Vérifie le réseau puis réessaie.</p><button type="button" data-recommence>Réessayer</button></div>');
+    });
+  }
+
+  // Page déjà à l'écran : on compare l'ancien et le nouveau HTML du serveur et on ne touche que ce qui diffère. Rien ne bouge
+  // pendant une saisie, une sélection, un menu ouvert ou une fenêtre ouverte.
+  function corrige(a, n, v) {
+    if (a.isEqualNode(n)) return;
+    var memes = a.nodeType === 1 && a.nodeName === n.nodeName && a.nodeName === v.nodeName && a.childNodes.length === n.childNodes.length && a.childNodes.length === v.childNodes.length;
+    if (!memes) { v.replaceWith(n); return; }
+    Array.prototype.forEach.call(n.attributes, function (t) { if (a.getAttribute(t.name) !== t.value) v.setAttribute(t.name, t.value); });
+    Array.prototype.forEach.call(a.attributes, function (t) { if (!n.hasAttribute(t.name)) v.removeAttribute(t.name); });
+    var ea = Array.prototype.slice.call(a.childNodes), en = Array.prototype.slice.call(n.childNodes), ev = Array.prototype.slice.call(v.childNodes);
+    ea.forEach(function (x, i) { corrige(x, en[i], ev[i]); });
+  }
+  function enUsage() {
+    var a = document.activeElement;
+    return $("dialog[open], details.menu-tri[open], [aria-busy=true]") || $("input[name=id]:checked, [data-choisir]:checked", principal) ||
+      (a && a !== principal && principal.contains(a) && a.matches("input, select, textarea"));
+  }
+  function actualise() { // promesse tenue quand la page est à jour, ou si elle n'a pas pu l'être
+    var moi = jeton, url = ici(), v = page;
+    if (!v) return Promise.resolve();
+    return demande(url, navCtrl && navCtrl.signal).then(function (r) {
+      if (moi !== jeton || v !== page || url !== ici() || enUsage()) return;
+      if (r.classique) { location.reload(); return; }
+      var neuf = $("#contenu", r.doc), html = neuf.innerHTML;
+      if (html === v.html) return;
+      var a = sansBarre(contenuDe(v.html)), n = sansBarre(neuf), l = sansBarre(principal);
+      if (a.length !== n.length || a.length !== l.length) { montre(deDoc(r.doc), window.scrollY, "directe"); return; }
+      a.forEach(function (x, i) { corrige(x, n[i], l[i]); });
+      v.html = html; v.titre = document.title = r.doc.title;
+      equipePage();
+    }).catch(function (err) { if (moi === jeton && err.name !== "AbortError") toast("Actualisation impossible. Vérifie la connexion.", true); });
+  }
+
+  if (principal && barreHaut) {
+    equipePage();
+    page = { url: ici(), html: htmlServi, titre: document.title, onglet: $$(".nav a").indexOf($(".nav a[aria-current]")), tete: barreHaut.firstElementChild, q: $("input", barreHaut).getAttribute("value") || "", y: 0 };
+    // rend le défilement au navigateur si la page est vraiment quittée ou rechargée
+    window.addEventListener("pagehide", function () { history.scrollRestoration = "auto"; });
+    var interne = function (e) { // le lien à suivre ici, ou rien
+      var a = e.target.closest && e.target.closest("a[href]");
+      if (!a || a.origin !== location.origin || a.target || a.hash || a.hasAttribute("download") || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return null;
+      return a.matches("[data-fenetre], [data-recherche], [data-reessaie]") ? null : a;
+    };
+    // Dès l'appui sur un onglet, la page est demandée : une centaine de millisecondes gagnées avant le relâchement.
+    document.addEventListener("pointerdown", function (e) {
+      var a = interne(e), url = a && a.pathname + a.search;
+      if (!a || !a.closest(".nav") || url === ici() || gardees.some(function (g) { return g.url === url; })) return;
+      anticipe = { url: url, t: Date.now(), p: demande(url) };
+      anticipe.p.catch(function () {});
+    }, { passive: true });
+    document.addEventListener("click", function (e) {
+      var a = !e.defaultPrevented && interne(e);
+      if (a) {
+        var url = a.pathname + a.search, nav = a.closest(".nav");
+        e.preventDefault();
+        if (url === ici() && (nav || page)) { haut(0, true); if (!nav) actualise(); return; } // retoucher l'onglet courant remonte en haut
+        va(url, { pousse: url !== ici(), lien: nav && a, titre: nav && url !== "/" ? a.textContent.trim() : "", sens: nav ? "" : a.matches(".retour-tel") ? "recule" : "avance", clavier: e.detail === 0 });
+      } else if (!e.defaultPrevented && e.target.closest && e.target.closest("[data-recommence]")) va(ici(), { sens: "" });
+    });
+    document.addEventListener("submit", function (e) { // recherche et filtres (GET)
+      var f = e.target;
+      if (e.defaultPrevented || (f.getAttribute("method") || "get").toLowerCase() !== "get") return;
+      var u = new URL(f.getAttribute("action") || location.pathname, location.href);
+      if (u.origin !== location.origin) return;
+      e.preventDefault();
+      u.search = new URLSearchParams(new FormData(f)).toString();
+      va(u.pathname + u.search, { pousse: true, sens: "avance" });
+    });
+    window.addEventListener("popstate", function () {
+      var url = ici();
+      if (page && page.url === url) return; // simple ancre
+      if (page && page.url.split("?")[0] === location.pathname && $("[data-partiel]")) { partiel(url, false); return; }
+      va(url, { sens: "directe" });
+    });
+  } else equipePage(); // page de connexion
 })();

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -43,13 +44,14 @@ const heroMax = 6
 // heroes : les films et séries de la bibliothèque sortis le plus récemment (pour une série, son dernier épisode
 // diffusé qu'on possède), avec une grande image.
 func (s *Server) heroes(ctx context.Context, today string) (out []heroRow) {
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+fanartSQL+` AS img,
+	rows, err := s.Store.DB.QueryContext(ctx, `WITH dernier AS MATERIALIZED ( -- dernière diffusion possédée, une fois par série et non pour chaque épisode
+			SELECT media_id, MAX(air_date) AS jour FROM episode WHERE file_src_id<>0 AND season>0 AND air_date<>'' AND air_date<=?1 GROUP BY media_id)
+		SELECT m.id, m.title, `+fanartSQL+` AS img,
 			substr(COALESCE(json_extract(m.raw,'$.digitalRelease'), json_extract(m.raw,'$.physicalRelease'), json_extract(m.raw,'$.inCinemas'), ''),1,10) AS sortie, 0, 0
 		FROM media m WHERE m.kind='movie' AND img<>'' AND sortie<>'' AND sortie<=?1 AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
 		UNION ALL
 		SELECT m.id, m.title, `+fanartSQL+` AS img, e.air_date AS sortie, e.season, MAX(e.number)
-		FROM media m JOIN episode e ON e.media_id=m.id AND e.file_src_id<>0 AND e.season>0 AND e.air_date<>'' AND e.air_date<=?1
-			AND e.air_date=(SELECT MAX(x.air_date) FROM episode x WHERE x.media_id=m.id AND x.file_src_id<>0 AND x.season>0 AND x.air_date<=?1)
+		FROM dernier d JOIN media m ON m.id=d.media_id JOIN episode e ON e.media_id=m.id AND e.file_src_id<>0 AND e.season>0 AND e.air_date=d.jour
 		WHERE m.kind='series' AND img<>'' GROUP BY m.id
 		ORDER BY sortie DESC, 1 LIMIT ?2`, today, heroMax)
 	if err != nil {
@@ -95,22 +97,19 @@ func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 		}
 	}
 	order = slices.Insert(order, 2, [2]string{"Romance", "Romance"})
+	medias := s.themeMedia(ctx, day)
 	for i := 0; i < len(order) && len(out) < 9; i++ {
 		t := order[i]
-		rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+posterSQL+` FROM media m
-			WHERE EXISTS (SELECT 1 FROM json_each(m.raw,'$.genres') g WHERE g.value=?) AND EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id)
-			ORDER BY (m.id*?)%1009, m.id LIMIT 60`, t[0], day%997+2)
-		if err != nil {
-			return out
-		}
 		row := themeRow{Title: t[1]}
-		for rows.Next() && len(row.Items) < 18 {
-			var p posterRow
-			if rows.Scan(&p.ID, &p.Title, &p.Poster) == nil && !vus[p.ID] {
+		for k, lus := 0, 0; k < len(medias) && lus < 60 && len(row.Items) < 18; k++ {
+			if !slices.Contains(medias[k].genres, t[0]) {
+				continue
+			}
+			lus++
+			if p := medias[k].posterRow; !vus[p.ID] {
 				row.Items = append(row.Items, p)
 			}
 		}
-		rows.Close()
 		// ce que la bibliothèque n'a pas encore, pour compléter la rangée
 		var news []posterRow
 		for _, p := range s.discover(ctx, t[0], max(6, 14-len(row.Items)), day) {
@@ -128,6 +127,30 @@ func (s *Server) themeRows(ctx context.Context, day int) (out []themeRow) {
 				row.Items = slices.Insert(row.Items, min(3*i+2, len(row.Items)), p)
 			}
 			out = append(out, row)
+		}
+	}
+	return out
+}
+
+type themeMedia struct {
+	posterRow
+	genres []string
+}
+
+// themeMedia : les titres possédés et leurs genres, dans l'ordre du jour. Une seule lecture pour toutes les rangées : la
+// fiche complète (JSON) de chaque titre est longue à relire, la parcourir à chaque thème prenait plus d'une demi-seconde.
+func (s *Server) themeMedia(ctx context.Context, day int) (out []themeMedia) {
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT m.id, m.title, `+posterSQL+`, COALESCE(json_extract(m.raw,'$.genres'),'[]') FROM media m
+		WHERE EXISTS (SELECT 1 FROM media_file f WHERE f.media_id=m.id) ORDER BY (m.id*?)%1009, m.id`, day%997+2)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m themeMedia
+		var genres string
+		if rows.Scan(&m.ID, &m.Title, &m.Poster, &genres) == nil && json.Unmarshal([]byte(genres), &m.genres) == nil {
+			out = append(out, m)
 		}
 	}
 	return out

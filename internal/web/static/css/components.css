@@ -235,16 +235,30 @@ progress::-moz-progress-bar { background: var(--marque); border-radius: var(--ra
 #barre-chargement.fini { opacity: 0; transform: scaleX(1); transition: transform var(--duree) var(--sortie), opacity var(--duree-lente) var(--sortie) var(--duree); }
 
 /* Squelettes : dimensions réservées, aucun décalage de mise en page */
-.squelette { background: linear-gradient(90deg, var(--squelette-a), var(--squelette-b), var(--squelette-a)); background-size: 200% 100%; animation: brille var(--duree-boucle) linear infinite; border-radius: var(--rayon-m); }
+/* Pulsation d'opacité et non reflet qui glisse : le processeur graphique s'en charge seul, sans repeindre à chaque image. */
+.squelette { display: block; background: var(--squelette-b); animation: respire var(--duree-boucle) var(--entree-sortie) infinite alternate; border-radius: var(--rayon-m); }
 .squelette-ligne { height: var(--e4); }
-/* Navigation en cours : le contenu de la page quittée cède la place à un squelette (la barre du haut reste) */
-.contenu.navigue > :not(.barre-haut):not(.squelette-page) { display: none; }
+/* Squelette d'une page entière : il apparaît d'un trait, sans décalage entre ses lignes, à la place exacte du contenu attendu. */
+.squelette-page { display: flex; flex-direction: column; gap: var(--e4); min-width: 0; pointer-events: none; }
+.squelette-page ul { overflow: hidden; }
+.squelette-court { width: 40%; }
+.squelette-bouton { width: var(--larg-menu); height: var(--haut-controle); }
+.squelette-puce { flex: none; width: var(--taille-puce); height: var(--taille-puce); }
+.squelette-heros { aspect-ratio: 4 / 3; max-height: var(--haut-heros); margin: calc(var(--pad) * -1) calc(var(--pad) * -1) var(--e0); /* exception : l'image occupe toute la largeur */ border-radius: var(--e0); -webkit-mask-image: var(--fondu-bas); mask-image: var(--fondu-bas); }
+@media (min-width: 640px) { .squelette-heros { aspect-ratio: auto; height: var(--haut-carrousel); max-height: none; } }
+@media (min-width: 1024px) { .fiche-corps > .squelette-heros { height: var(--e6); width: 40%; margin: var(--e0); border-radius: var(--rayon-m); -webkit-mask-image: none; mask-image: none; } } /* grand écran : le titre est du texte */
+.ligne-squelette { display: flex; align-items: center; gap: var(--e3); }
+.squelette-page .squelette-ligne { min-width: 0; }
+.ligne-squelette > .squelette-ligne { flex: 1; }
+.reglage > .squelette-puce { flex: none; }
+.reglage > .squelette-puce + .squelette-ligne { flex: 1; }
+.squelette-page .fiche-affiche { aspect-ratio: 2 / 3; }
 .squelette-bloc { height: calc(var(--e8) * 2); }
 /* Pile de squelettes : les lignes (ou rangées de cellules) apparaissent l'une après l'autre en montant, puis brillent
    en continu : on voit que ça travaille, ligne par ligne. Le rang vient de la position, sans style en ligne. */
 .squelette-pile { display: flex; flex-direction: column; gap: var(--e2); }
 .squelette-pile > * { --rang: 0; animation: monte var(--duree-lente) var(--sortie) backwards; animation-delay: calc(var(--rang) * var(--decalage-squelette)); }
-.squelette-pile > .squelette { animation: monte var(--duree-lente) var(--sortie) backwards, brille var(--duree-boucle) linear infinite; animation-delay: calc(var(--rang) * var(--decalage-squelette)), 0s; }
+.squelette-pile > .squelette { animation: monte var(--duree-lente) var(--sortie) backwards, respire var(--duree-boucle) var(--entree-sortie) infinite alternate; animation-delay: calc(var(--rang) * var(--decalage-squelette)), 0s; }
 .squelette-pile > :nth-child(2) { --rang: 1; }
 .squelette-pile > :nth-child(3) { --rang: 2; }
 .squelette-pile > :nth-child(4) { --rang: 3; }
@@ -326,9 +340,22 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 @keyframes descend { to { opacity: 0; transform: translateY(var(--e3)); } }
 @keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tourne { to { transform: rotate(360deg); } }
-@keyframes brille { to { background-position: -200% 0; } }
+@keyframes respire { from { opacity: 1; } to { opacity: 0.45; } }
+@keyframes avance { from { opacity: 0; transform: translateX(var(--e7)); } to { opacity: 1; transform: none; } }
+@keyframes recule { from { opacity: 0; transform: translateX(calc(var(--e7) * -1)); } to { opacity: 1; transform: none; } }
 /* À l’accueil, rien ne s’anime à l’ouverture : la première affiche est là d’emblée, le carrousel ne s’anime qu’au premier changement. */
-.contenu:not(:has(> .carrousel)) > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
+.contenu:not(.directe, :has(> .carrousel)) > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
+.contenu.directe > .squelette-page { animation: fondu var(--duree-rapide) var(--sortie); }
+/* Téléphone : une sous-page entre par la droite, le retour ramène la page par la gauche. Les enfants bougent, jamais .contenu
+   (un transform y décollerait la barre du haut). La fiche d'un titre à ajouter reste sans animation. */
+@media (max-width: 639px) {
+  body { overflow-x: clip; }
+  .contenu.avance:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: avance var(--duree-lente) var(--sortie); }
+  .contenu.recule:not(:has(> .carrousel, [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: recule var(--duree-lente) var(--sortie); }
+}
+/* Images : fondu à l'arrivée, sur le fond neutre déjà en place. */
+.js :is(.affiche-image, .agenda-image) > img { opacity: 0; transition: opacity var(--duree-lente) var(--sortie); }
+.js :is(.affiche-image, .agenda-image) > img.vue { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: var(--duree-instant) !important; animation-iteration-count: 1 !important; transition-duration: var(--duree-instant) !important; scroll-behavior: auto !important; } }
 .search select, .options select { width: auto; }
 
@@ -929,8 +956,9 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
 .fiche-titre { font-size: var(--texte-xxl); }
 @media (min-width: 640px) { .fiche-titre { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); } }
 /* Tirer pour actualiser : la pastille suit le doigt ; elle prend l'accent quand lâcher suffit. */
-.tirer { position: fixed; inset: env(safe-area-inset-top) auto auto 50%; z-index: var(--z-toast); display: inline-flex; padding: var(--e2); border-radius: var(--rayon-rond); background: var(--surface); border: var(--trait) solid var(--bordure); box-shadow: var(--ombre-2); color: var(--texte-discret); opacity: 0; pointer-events: none; transform: translateX(-50%); }
+.tirer { position: fixed; inset: env(safe-area-inset-top) auto auto 50%; z-index: var(--z-toast); display: inline-flex; align-items: center; justify-content: center; width: var(--taille-puce-l); height: var(--taille-puce-l); border-radius: var(--rayon-rond); background: var(--surface); border: var(--trait) solid var(--bordure); box-shadow: var(--ombre-2); color: var(--texte-discret); opacity: 0; pointer-events: none; }
 .tirer.actif { opacity: 1; }
+.tirer.tourne { animation: tourne var(--duree-tour) linear infinite; }
 .tirer.pret { background: var(--fond-accent); color: var(--sur-accent); }
 
 /* File d'attente : recherche, filtre et tri sur une seule ligne, sur téléphone aussi. */
