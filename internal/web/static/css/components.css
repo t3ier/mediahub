@@ -277,6 +277,7 @@ progress::-moz-progress-bar { background: var(--marque); border-radius: var(--ra
 dialog { border: var(--trait) solid var(--bordure); border-radius: var(--rayon-l); background: var(--surface); color: var(--texte); padding: var(--e5); width: min(var(--larg-dialogue), calc(var(--pleine-largeur) - var(--e5))); box-shadow: var(--ombre-2); z-index: var(--z-dialogue); }
 html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 dialog { overscroll-behavior: contain; }
+dialog:focus-visible { outline-color: transparent; } /* la fenêtre reçoit le focus à l'ouverture pour que rien n'y soit présélectionné ; ses boutons et champs gardent leur contour */
 dialog { opacity: 0; transform: translateY(var(--e3)); transition: opacity var(--duree) var(--sortie), transform var(--duree) var(--sortie), overlay var(--duree) allow-discrete, display var(--duree) allow-discrete; }
 dialog[open] { opacity: 1; transform: none; }
 @starting-style { dialog[open] { opacity: 0; transform: translateY(var(--e3)); } }
@@ -812,6 +813,10 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
   table.stack.releases td:nth-child(8) { order: 3; }
   table.stack.releases td:nth-child(8):has(details) { order: 6; flex: 1 0 100%; }
   table.stack.releases td.cellule-release { order: 4; flex: 1 0 100%; font-weight: var(--graisse-normale); font-size: var(--texte-s); color: var(--texte-discret); }
+  table.stack.releases .release-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  /* Le score se touche pour ouvrir son détail : la zone grandit, pas le dessin (cursor : sans lui, Safari n'envoie pas le toucher). */
+  table.stack.releases .score-detail { position: relative; cursor: pointer; }
+  table.stack.releases .score-detail::after { content: ""; position: absolute; inset: calc(var(--e2) * -1) calc(var(--e3) * -1); }
   table.stack.releases td.col-actions { position: absolute; top: var(--e3); right: var(--e3); width: auto; }
   table.stack.releases td.col-actions .btn-icone { width: var(--haut-tactile); height: var(--haut-tactile); padding: var(--e0); }
   table.stack.releases td.col-actions .btn-icone[title]::after { content: none; }
@@ -881,12 +886,14 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-fi
 /* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
    média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {
-  table.file-attente tbody tr { display: grid; grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr) auto; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
+  table.file-attente tbody tr { display: grid; grid-template-columns: minmax(0, max-content) max-content minmax(max-content, 1fr) max-content; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
+  /* Un nom de release long ne doit pas élargir la carte : ces lignes prennent la largeur, elles ne la décident pas. */
+  table.file-attente td.cellule-media, table.file-attente td.cellule-progres, table.file-attente td.col-actions { contain: inline-size; }
   table.file-attente td.cellule-media { grid-area: media; }
   table.file-attente td.cellule-etat { grid-area: etat; justify-self: start; }
   table.file-attente td.cellule-progres { grid-area: progres; }
   table.file-attente td.cellule-source { grid-area: source; font-size: var(--texte-s); white-space: nowrap; }
-  table.file-attente td.cellule-qualite { grid-area: qualite; }
+  table.file-attente td.cellule-qualite { grid-area: qualite; white-space: nowrap; }
   table.file-attente td.cellule-taille { grid-area: taille; font-size: var(--texte-s); }
   table.file-attente td.cellule-depuis { grid-area: depuis; font-size: var(--texte-s); }
   table.file-attente td[colspan] { grid-column: 1 / -1; }
@@ -896,6 +903,8 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-fi
   table.file-attente td.col-actions .actions-ligne > * { flex: 1 1 0; min-width: 0; }
   table.file-attente td.col-actions .btn-icone, table.file-attente td.col-actions button { width: 100%; justify-content: center; }
 }
+/* Très petits écrans : indexeur, qualité, taille et ancienneté ne tiennent pas sur une ligne, ils en prennent deux. */
+@media (max-width: 359px) { table.file-attente tbody tr { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "media media" "etat etat" "progres progres" "source qualite" "taille depuis" "actions actions"; } table.file-attente td.cellule-qualite, table.file-attente td.cellule-depuis { justify-self: end; } }
 /* File d'attente sur grand écran : la colonne du média prend ce qui reste et rogne le nom de la release ; état et actions restent visibles. */
 @media (min-width: 640px) {
   table.file-attente td.cellule-media { width: 100%; max-width: var(--e0); min-width: var(--larg-colonne); }

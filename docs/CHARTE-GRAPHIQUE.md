@@ -69,7 +69,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Cibles** ≥ 44 px sur téléphone et écran tactile ; focus visible ; jamais de `outline: none`.
 - **Appui** : tout élément touchable change de fond à l'appui, avec des angles arrondis qui débordent un peu du contenu.
 - **Icônes** : un seul sprite SVG (`img/icones.svg`, tracés Lucide), en `currentColor`. Zéro emoji. Tout symbole seul a un `title`.
-- **Infobulles** : au survol et au clavier seulement, jamais au doigt. Aucune information indispensable n'en dépend.
+- **Infobulles** : au survol et au clavier seulement, jamais au doigt, sauf le détail d'un score, qui s'ouvre et se referme au toucher. Aucune information indispensable n'en dépend.
 
 ## 6. Composants
 
@@ -89,7 +89,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Cases à cocher** : angles de 4 px ; un rond se lit comme un bouton radio.
 - **Fenêtres** : `.fenetre-tete / -corps / -pied` ; sur téléphone, une feuille qui monte du bas, 80 % de l'écran au plus. Un formulaire long est découpé en trois ou quatre étapes. Une confirmation reprend le verbe de l'action.
 - **Fichiers et dossier** : d'abord le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers et le déplacement du dossier sont repliés.
-- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release (qualité et taille en tête, nom ensuite, bouton rond à droite). Les motifs de rejet se déplient au toucher : jamais dans une infobulle seule.
+- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release (qualité et taille en tête, nom ensuite sur trois lignes au plus, bouton rond à droite). Les motifs de rejet se déplient au toucher : jamais dans une infobulle seule.
 - **Dossiers racines** : communs à tous les types de média.
 
 ## 7. Mise en page et navigation
@@ -198,7 +198,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, champ « Langues des releases MULTi » dans la fiche, numéro modifiable) ; film, choix de la vidéo à importer.
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
 - **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
-- **Recherche interactive** : au survol du score, une étiquette par format personnalisé (« Nom - +900 »).
+- **Recherche interactive** : au survol du score (au toucher sur téléphone), une étiquette par format personnalisé (« Nom - +900 »).
 - **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
 - **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
@@ -218,3 +218,4 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Accueil** : carrousel, prochaines sorties, catégories, stockage. Ni rangées « films » et « séries », ni pastille des manquants.
 - **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.
+- **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier.

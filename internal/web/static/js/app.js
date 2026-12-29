@@ -81,6 +81,9 @@
     minuteurSaisie = setTimeout(function () { t.form.requestSubmit(); }, 400);
   });
 
+  // Rien n'est présélectionné à l'ouverture d'une fenêtre.
+  function ouvreFen(d) { if (!d.open) { d.tabIndex = -1; d.showModal(); d.focus(); } }
+
   // --- confirmation par dialogue (data-confirme="message") ------------------------------------------
   var dlg;
   document.addEventListener("submit", function (e) {
@@ -90,14 +93,12 @@
     if (!dlg) {
       dlg = document.createElement("dialog");
       dlg.innerHTML = '<p data-m></p><div class="actions"><button type="button" class="btn-secondaire" data-non>Annuler</button><button type="button" class="btn-danger" data-oui>Confirmer</button></div>';
-      dlg.tabIndex = -1;
       document.body.appendChild(dlg);
     }
     $("[data-m]", dlg).textContent = msg;
     var verbe = src && (src.textContent.trim() || src.getAttribute("aria-label") || "").split(" ")[0];
     $("[data-oui]", dlg).textContent = verbe && verbe !== "OK" ? verbe : "Confirmer";
-    dlg.showModal();
-    dlg.focus(); // aucun bouton présélectionné
+    ouvreFen(dlg);
     $("[data-non]", dlg).onclick = function () { dlg.close(); };
     $("[data-oui]", dlg).onclick = function () { dlg.close(); f.dataset.ok = "1"; if (src) f.requestSubmit(src); else f.requestSubmit(); delete f.dataset.ok; };
   }, true);
@@ -275,7 +276,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
     var o = t.closest && t.closest("[data-ouvre]");
-    if (o) { var d = document.getElementById(o.getAttribute("data-ouvre")); if (d && d.showModal) { e.preventDefault(); d.showModal(); } return; }
+    if (o) { var d = document.getElementById(o.getAttribute("data-ouvre")); if (d && d.showModal) { e.preventDefault(); ouvreFen(d); } return; }
     var f = t.closest && t.closest("[data-ferme]");
     if (f) { var p = f.closest("dialog"); if (p) { e.preventDefault(); p.close(); } return; }
     if (t.tagName === "DIALOG" && t.classList.contains("fenetre") && appuiFond === t && !String(window.getSelection && window.getSelection() || "")) t.close();
@@ -311,7 +312,7 @@
     var b = t.closest("[data-parcourir]");
     if (b) {
       parcCible = b.closest(".champ").querySelector("input[name=chemin]");
-      if (!dlgP.open) dlgP.showModal();
+      ouvreFen(dlgP);
       parcourt(parcCible.value);
       return;
     }
@@ -323,14 +324,14 @@
       parcCible.dispatchEvent(new Event("input", { bubbles: true }));
       var al = $("[data-alerte-ecriture]", parcCible.closest(".champ")), cc = $("[data-courant]", dlgP);
       if (al) al.hidden = !cc || cc.getAttribute("data-ecrit") !== "0";
-      dlgP.close(); parcCible.focus();
+      dlgP.close();
       return;
     }
     var h = t.closest("[data-aide-ecriture]");
     if (h) {
       var dlgA = $("#aide-ecriture"), corpsA = $("[data-aide-corps]", dlgA);
       corpsA.innerHTML = squelettes(3, false);
-      if (!dlgA.open) dlgA.showModal();
+      ouvreFen(dlgA);
       fetch("/dossiers/aide-ecriture?chemin=" + encodeURIComponent(h.closest(".champ").querySelector("input[name=chemin]").value), { credentials: "same-origin" })
         .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
         .then(function (x) { corpsA.innerHTML = x; })
@@ -555,7 +556,7 @@
     var corps = $("#recherche-corps"), titre = $("#recherche-titre");
     titre.textContent = a.getAttribute("data-titre") || "Recherche interactive";
     corps.innerHTML = '<p class="muted">Interrogation des indexeurs, cela peut durer une minute.</p>' + squelettes(9, true);
-    if (!dlgR.open) dlgR.showModal();
+    ouvreFen(dlgR);
     if (rCtrl) rCtrl.abort();
     rCtrl = new AbortController();
     var ctrl = rCtrl, etat = {};
@@ -661,7 +662,8 @@
   window.addEventListener("resize", function () { $$(".defile-x").forEach(function (n) { if (n.suites) n.suites(); }); });
 
   // --- infobulles : title="…" devient une bulle visible au survol et au focus clavier ---------------------------------
-  // Jamais au toucher ni sur un écran de téléphone : au doigt, une bulle gêne plus qu'elle n'aide.
+  // Jamais au toucher ni sur un écran de téléphone : sauf le détail
+  // d'un score (data-etiquettes), ouvert et refermé au toucher.
   // Sans positionnement par ancre CSS, on garde l'infobulle native du navigateur (attribut title).
   if (HTMLElement.prototype.hasOwnProperty("popover")) {
     var bulle = document.createElement("div"), cible = null;
@@ -719,16 +721,19 @@
     function sans() { return etroit.matches || tactile; }
     var defile = 0;
     document.addEventListener("scroll", function () { defile = Date.now() + 200; }, { passive: true, capture: true });
-    document.addEventListener("pointerover", function (e) { tactile = e.pointerType !== "mouse"; if (sans()) { cache(); return; } if (Date.now() < defile) return; var el = trouve(e); if (el) montre(el); else cache(); });
+    document.addEventListener("pointerover", function (e) { tactile = e.pointerType !== "mouse"; if (sans()) return; if (Date.now() < defile) return; var el = trouve(e); if (el) montre(el); else cache(); });
     document.addEventListener("focusin", function (e) { if (sans()) return; var el = trouve(e); if (el && el.matches(":focus-visible")) montre(el); });
     document.addEventListener("focusout", cache);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") cache(); });
     document.addEventListener("scroll", cache, { passive: true, capture: true });
-    document.addEventListener("click", function (e) { tactile = e.pointerType !== "mouse"; cache(); }); // un toucher ou un clic referme la bulle
+    document.addEventListener("click", function (e) {
+      var s = e.target.closest && e.target.closest("[data-etiquettes]"), ouverte = s === cible;
+      tactile = e.pointerType !== "mouse"; cache();
+      if (s && sans() && !ouverte) { prepare(s); montre(s); }
+    });
   }
 
   // --- sélection multiple : <form data-lot>, cases form="…", case d'en-tête data-lot-tout="…" ----------------------------
-  // Tout est délégué au document : le tableau peut être remplacé (tri, page) sans rien rebrancher.
   function lotCases(fid) { return $$('input[type=checkbox][name=id][form="' + fid + '"]'); }
   function lotMaj() {
     $$("form[data-lot]").forEach(function (f) {
@@ -1083,7 +1088,7 @@
     dF.classList.toggle("fenetre-haute", !!haute); // data-haute : la fenêtre a sa taille dès l'ouverture
     if (titre) $("#fenetre-distante-t").textContent = titre;
     fCorps.innerHTML = squelettes(6);
-    if (!dF.open) dF.showModal();
+    ouvreFen(dF);
     if (fCtrl) fCtrl.abort();
     fCtrl = new AbortController();
     dF.dataset.url = url;
