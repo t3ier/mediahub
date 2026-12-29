@@ -63,7 +63,13 @@ func (s *Service) quality(a, b observe.Candidate) int {
 }
 
 // improves : a surclasse b assez pour justifier un second téléchargement (écart minimal du profil).
+// L'avance d'un indexeur favorisé compte pour b, jamais pour a : un bonus seul ne lance pas de second téléchargement.
 func (s *Service) improves(a, b observe.Candidate) bool {
+	if lead := b.Result.Bonus - a.Result.Bonus; lead > 0 {
+		r := *b.Result
+		r.Score += lead
+		b.Result = &r
+	}
 	if !s.beats(a, b) {
 		return false
 	}

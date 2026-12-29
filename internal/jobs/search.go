@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"mediahub/internal/decide"
@@ -145,26 +147,35 @@ const missingDoneKey = "missing.done"
 // MissingProgressKey : avancement de la recherche des manquants en cours, « faites/total/heure » ; vide ensuite.
 const MissingProgressKey = "missing.progress"
 
+// restPoll : délai entre deux vérifications du repos des indexeurs.
+var restPoll = time.Minute
+
 // waitIndexers attend la fin du repos quand tous les indexeurs ont répondu « trop de requêtes » (dix minutes au plus).
-func (r *Runner) waitIndexers(ctx context.Context) bool {
+// every : attendre que chacun réponde de nouveau, sans renoncer à la cible s'il en reste un en pause.
+func (r *Runner) waitIndexers(ctx context.Context, every bool) bool {
 	for essai := 0; ; essai++ {
 		key, err := r.Cfg.ProwlarrKey()
 		if err != nil {
 			return true
 		}
-		sources, _, err := observe.SearchSources(r.Store.DB, key)
-		if err != nil || !feed.AllResting(sources) {
+		sources, _, err := observe.AutoSources(r.Store.DB, key)
+		if err != nil || !feed.AllResting(sources) && !(every && feed.AnyResting(sources)) {
 			return true
 		}
 		if essai == 10 {
-			return false
+			return !feed.AllResting(sources)
 		}
 		select {
-		case <-time.After(time.Minute):
+		case <-time.After(restPoll):
 		case <-ctx.Done():
 			return false
 		}
 	}
+}
+
+// paused : un indexeur au moins a refusé (« trop de requêtes ») ou se repose après un refus.
+func paused(errs []error) bool {
+	return slices.ContainsFunc(errs, func(e error) bool { return strings.Contains(e.Error(), "HTTP 429") })
 }
 
 // searchMissing : SearchMissing en laissant de côté les cibles cherchées depuis moins de minAge.
@@ -226,19 +237,21 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 		}
 	}
 	defer r.Store.SetSetting(MissingProgressKey, "")
-	for i, t := range targets {
+	again := map[string]bool{} // cherchées pendant la pause d'un indexeur : reprises une fois, à la fin
+	for i := 0; i < len(targets); i++ {
+		t := targets[i]
+		key := fmt.Sprintf("%d:%d", t.id, t.season)
 		_ = r.Store.SetSetting(MissingProgressKey, fmt.Sprintf("%d/%d/%d", i, len(targets), time.Now().Unix()))
 		if why := r.DiskShort(0); why != "" {
 			return searched, grabbed, errors.New(why)
 		}
-		if !r.waitIndexers(ctx) {
+		if !r.waitIndexers(ctx, again[key]) {
 			break // tous les indexeurs refusent encore : la suite reste à chercher au prochain passage
 		}
 		if searched >= limit || ctx.Err() != nil {
 			break
 		}
-		key := fmt.Sprintf("%d:%d", t.id, t.season)
-		if at, ok := done[key]; ok && now.Sub(time.Unix(at, 0)) < minAge {
+		if at, ok := done[key]; ok && !again[key] && now.Sub(time.Unix(at, 0)) < minAge {
 			continue
 		}
 		if searched > 0 {
@@ -256,6 +269,10 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 		searched++
 		_, g, errs := r.AutoSearch(ctx, target)
 		grabbed += g
+		if !again[key] && paused(errs) {
+			again[key] = true
+			targets = append(targets, t)
+		}
 		if ctx.Err() == nil { // interrompue (redémarrage) : la cible reste à chercher
 			_ = r.Store.SetSetting("missing.cursor", key)
 			done[key] = now.Unix()

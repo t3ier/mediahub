@@ -76,3 +76,23 @@ func TestFetchSearchHitsEndpoint(t *testing.T) {
 		t.Fatalf("%v %s", err, got)
 	}
 }
+
+// Les titres partent comme les releases les écrivent ; le titre exact reste essayé quand il diffère.
+func TestTermsPlain(t *testing.T) {
+	for in, want := range map[string]string{
+		"Demon Slayer -Kimetsu no Yaiba- The Movie": "Demon Slayer Kimetsu no Yaiba The Movie",
+		"Halal police d’État":                       "Halal police d Etat",
+		"L'Œuf du roi conquérant":                   "L Oeuf du roi conquerant",
+		"劇場版「鬼滅の刃」":                                 "劇場版 鬼滅の刃",
+		"ベルセルク ゴールデン":                               "ベルセルク ゴールデン",
+		"Dune":                                      "Dune",
+	} {
+		if got := plain(in); got != want {
+			t.Errorf("%q : %q, attendu %q", in, got, want)
+		}
+	}
+	got := Target{Kind: "movie", Title: "Cyberpunk: Edge", Alt: []string{"Cyberpunk Edge"}, Year: 2020}.Terms()
+	if strings.Join(got, "|") != "Cyberpunk Edge 2020|Cyberpunk: Edge 2020" {
+		t.Errorf("termes : %q", got)
+	}
+}

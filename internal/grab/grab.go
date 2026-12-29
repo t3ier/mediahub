@@ -599,7 +599,11 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 					}
 				}
 			case t.Progress > 0 && r.state == "grabbed":
-				_, _ = s.DB.Exec(`UPDATE download SET state='downloading' WHERE id=?`, r.id)
+				_, _ = s.DB.Exec(`UPDATE download SET state='downloading', detail=CASE WHEN detail=? THEN '' ELSE detail END WHERE id=?`, noSource, r.id)
+			case r.state == "grabbed" && (t.State == "stalledDL" || t.State == "metaDL" || t.State == "forcedMetaDL"):
+				if at, err := time.Parse(time.RFC3339, r.grabbedAt); err == nil && now.Sub(at) >= noSourceAfter {
+					_, _ = s.DB.Exec(`UPDATE download SET detail=? WHERE id=? AND detail=''`, noSource, r.id)
+				}
 			}
 		}
 	}

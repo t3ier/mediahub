@@ -16,6 +16,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"mediahub/internal/decide"
 	"mediahub/internal/feed"
@@ -50,12 +53,37 @@ type Target struct {
 	Packs bool
 }
 
+// plain écrit un titre comme le font les releases : sans accents ni ponctuation. Nyaa lit « -mot » comme une exclusion, et
+// une apostrophe typographique ne correspond à aucun nom de release.
+func plain(title string) string {
+	var b strings.Builder
+	latin := false
+	for _, r := range norm.NFD.String(strings.NewReplacer("œ", "oe", "Œ", "Oe", "æ", "ae", "Æ", "Ae").Replace(title)) {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+			if !latin { // les signes japonais font partie de la lettre
+				b.WriteRune(r)
+			}
+		case unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Mc, r) || r == 'ー':
+			latin = unicode.Is(unicode.Latin, r)
+			b.WriteRune(r)
+		default:
+			latin = false
+			b.WriteByte(' ')
+		}
+	}
+	return norm.NFC.String(strings.Join(strings.Fields(b.String()), " "))
+}
+
 // Terms : requêtes envoyées aux indexeurs (une par titre connu, sans doublon).
 func (t Target) Terms() []string {
 	var out []string
 	seen := map[string]bool{}
+	var titles []string
 	for _, title := range append([]string{t.Title}, t.Alt...) {
-		title = strings.TrimSpace(title)
+		titles = append(titles, plain(title), strings.TrimSpace(title))
+	}
+	for _, title := range titles {
 		if title == "" {
 			continue
 		}

@@ -13,6 +13,11 @@ import (
 
 const live = `state IN ('grabbed','downloading','completed','quarantine')`
 
+// noSource : détail d'un téléchargement resté à 0 % sans aucune source. Il continue, mais n'empêche plus d'en prendre un autre.
+const noSource = "aucune source depuis 24 h : une autre release peut être prise"
+
+const noSourceAfter = 24 * time.Hour
+
 type liveDL struct {
 	season       int
 	eps, seasons []int
@@ -36,7 +41,8 @@ func (s *Service) ranked(kind string, media, qualityID, score int) observe.Candi
 // overlap : tout ce que ce candidat apporte est déjà en cours de téléchargement, en au moins aussi bon.
 func (s *Service) overlap(c observe.Candidate) string {
 	kind, media := c.Result.Kind, c.Result.MediaID
-	rows, err := s.DB.Query(`SELECT COALESCE(season,0), episodes, seasons, quality_id, score, indexer FROM download WHERE kind=? AND media_src_id=? AND `+live, kind, media)
+	rows, err := s.DB.Query(`SELECT COALESCE(season,0), episodes, seasons, quality_id, score, indexer FROM download WHERE kind=? AND media_src_id=? AND `+live+`
+		AND NOT (state='grabbed' AND detail=? AND title<>?)`, kind, media, noSource, c.Item.Title)
 	if err != nil {
 		return "téléchargements en cours illisibles"
 	}

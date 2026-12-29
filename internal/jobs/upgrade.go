@@ -195,15 +195,17 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 		}
 	}
 	defer r.busy(key)()
-	for i, t := range targets {
+	again := map[string]bool{} // cherchées pendant la pause d'un indexeur : reprises une fois, à la fin
+	for i := 0; i < len(targets); i++ {
+		t := targets[i]
 		r.progress(key, i, len(targets))
-		if at, ok := kept[t.key]; ok && r.now().Sub(time.Unix(at, 0)) < skip {
+		if at, ok := kept[t.key]; ok && !again[t.key] && r.now().Sub(time.Unix(at, 0)) < skip {
 			continue
 		}
 		if why := r.DiskShort(0); why != "" {
 			return searched, grabbed, fmt.Errorf("%s", why)
 		}
-		if !r.waitIndexers(ctx) || ctx.Err() != nil {
+		if !r.waitIndexers(ctx, again[t.key]) || ctx.Err() != nil {
 			return searched, grabbed, errIncomplete
 		}
 		if searched > 0 {
@@ -219,6 +221,10 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 		}
 		searched++
 		results, errs := r.Search(ctx, target)
+		if !again[t.key] && paused(errs) {
+			again[t.key] = true
+			targets = append(targets, t)
+		}
 		for _, e := range errs {
 			r.Log.Debug("recherche de meilleures versions", "titre", target.Title, "err", e)
 		}

@@ -136,6 +136,16 @@ func AllResting(ss []Source) bool {
 	return len(ss) > 0
 }
 
+// AnyResting : au moins un de ces indexeurs est en pause.
+func AnyResting(ss []Source) bool {
+	for _, s := range ss {
+		if resting(s.Name + "|" + s.BaseURL + s.APIPath) {
+			return true
+		}
+	}
+	return false
+}
+
 func awake(key string) {
 	pauseMu.Lock()
 	defer pauseMu.Unlock()
