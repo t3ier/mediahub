@@ -61,3 +61,36 @@ func TestMembreRefuse(t *testing.T) {
 		}
 	}
 }
+
+// Sans connexion, seules ces routes répondent autrement que par un renvoi vers /login. Une nouvelle route publique doit
+// être ajoutée ici volontairement.
+func TestAnonymeRefuse(t *testing.T) {
+	public := map[string]bool{"GET /healthz": true, "GET /login": true, "POST /login": true, "GET /manifest.webmanifest": true,
+		"GET /lancement/{image}": true, "GET /systeme": true, "GET /reglages/journal": true}
+	e := setup(t)
+	src, err := os.ReadFile("web.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	param := strings.NewReplacer("{id}", "1", "{n}", "1", "{app}", "radarr", "{$}", "", "{image}", "x")
+	n := 0
+	for _, m := range regexp.MustCompile(`mux\.HandleFunc\("((?:GET|POST) [^"]*)"`).FindAllStringSubmatch(string(src), -1) {
+		if public[m[1]] {
+			continue
+		}
+		method, path, _ := strings.Cut(m[1], " ")
+		req, _ := http.NewRequest(method, e.srv.URL+param.Replace(path), nil)
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		n++
+		if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login" {
+			t.Errorf("%s : %d, renvoi vers /login attendu", m[1], resp.StatusCode)
+		}
+	}
+	if n < 70 {
+		t.Errorf("trop peu de routes vérifiées : %d", n)
+	}
+}
