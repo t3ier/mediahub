@@ -49,7 +49,7 @@ type Target struct {
 	// MissingOnly : recherche d'une saison limitée aux épisodes sans fichier (recherche automatique des manquants).
 	MissingOnly bool
 	// Packs : recherche des packs de plusieurs saisons d'une série entière (Season == 0) : le titre seul, puis le titre
-	// suivi de « integrale » et de « complete ».
+	// suivi de « integrale » et de « complete ». Avec une saison (recherche interactive) : ces deux formes en plus.
 	Packs bool
 }
 
@@ -101,7 +101,7 @@ func (t Target) Terms() []string {
 			q = title
 		}
 		qs := []string{q}
-		if t.Kind == "series" && t.Packs && t.Season == 0 {
+		if t.Kind == "series" && t.Packs && len(t.Episodes) == 0 {
 			qs = append(qs, title+" integrale", title+" complete")
 		}
 		if t.Kind == "series" && t.Anime && t.Season > 0 {

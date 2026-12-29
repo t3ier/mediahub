@@ -11,4 +11,8 @@ try { var c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.ef
 addEventListener("keydown", function (e) { if (e.key === "Tab") document.documentElement.classList.add("clavier"); }, true);
 addEventListener("pointerdown", function () { document.documentElement.classList.remove("clavier"); }, true);
 // Arrivée depuis l'écran de lancement : l'adresse redevient celle de l'accueil.
-if (location.search === "?lancement") history.replaceState(null, "", "/");
+if (location.search === "?lancement") {
+  history.replaceState(null, "", "/");
+  document.documentElement.classList.add("arrivee");
+  addEventListener("animationend", function (e) { if (e.animationName === "eloigne") document.documentElement.classList.remove("arrivee"); });
+}

@@ -219,5 +219,5 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.
 - **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier. À la fermeture, rien n'est encadré.
-- **Lancement** : logo centré sur le fond du thème, sans texte ni animation (images d'iOS et page `/` à l'ouverture sur téléphone).
+- **Lancement** : logo centré sur le fond du thème, sans texte (images d'iOS et page `/` à l'ouverture sur téléphone). Au passage à l'accueil, le logo grandit et s'efface avec son fond en 320 ms ; seule animation d'ouverture de l'accueil.
 - **Indexeurs** : « Score bonus » (0 par défaut) départage les releases ; il s'affiche dans le détail du score.

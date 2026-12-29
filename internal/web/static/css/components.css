@@ -1239,3 +1239,8 @@ details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 /* Écran de lancement (lancement.go) : le logo seul, au centre. */
 .lancement { display: grid; place-items: center; min-height: var(--pleine-hauteur); }
 .lancement > img { width: var(--taille-lancement); height: var(--taille-lancement); }
+/* De l'écran de lancement à l'accueil : la page arrive sous le même logo, qui grandit et s'efface (classe posée par theme.js). */
+.arrivee::before, .arrivee::after { content: ""; position: fixed; inset: 0; z-index: var(--z-lancement); pointer-events: none; animation: fondu var(--duree-lente) var(--sortie) var(--duree-rapide) reverse both; }
+.arrivee::before { background: var(--fond); }
+.arrivee::after { background: var(--img-logo) center / var(--taille-lancement) no-repeat; animation-name: eloigne; animation-direction: normal; }
+@keyframes eloigne { to { opacity: 0; transform: scale(4); } }

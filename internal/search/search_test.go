@@ -91,6 +91,14 @@ func TestTermsPlain(t *testing.T) {
 			t.Errorf("%q : %q, attendu %q", in, got, want)
 		}
 	}
+	saison := Target{Kind: "series", Title: "Ozark", Season: 2, Packs: true}
+	if got := strings.Join(saison.Terms(), "|"); got != "Ozark S02|Ozark integrale|Ozark complete" {
+		t.Errorf("saison : %q", got)
+	}
+	saison.Episodes = []int{1}
+	if got := saison.Terms(); len(got) != 1 {
+		t.Errorf("épisode : %q", got)
+	}
 	got := Target{Kind: "movie", Title: "Cyberpunk: Edge", Alt: []string{"Cyberpunk Edge"}, Year: 2020}.Terms()
 	if strings.Join(got, "|") != "Cyberpunk Edge 2020|Cyberpunk: Edge 2020" {
 		t.Errorf("termes : %q", got)
