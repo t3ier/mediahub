@@ -92,14 +92,14 @@ func Plan(db *sql.DB, mediaID int64) ([]Move, error) {
 		cr.Close()
 	}
 	eps := map[int64][]naming.Episode{}
-	er, err := db.Query(`SELECT file_src_id, season, number, title FROM episode WHERE media_id=? AND file_src_id<>0`, mediaID)
+	er, err := db.Query(`SELECT file_src_id, season, number, absolute, title FROM episode WHERE media_id=? AND file_src_id<>0`, mediaID)
 	if err != nil {
 		return nil, err
 	}
 	for er.Next() {
 		var f int64
 		var e naming.Episode
-		if er.Scan(&f, &e.Season, &e.Number, &e.Title) == nil {
+		if er.Scan(&f, &e.Season, &e.Number, &e.Absolute, &e.Title) == nil {
 			eps[f] = append(eps[f], e)
 		}
 	}

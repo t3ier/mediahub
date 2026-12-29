@@ -61,3 +61,22 @@ func TestPlanApply(t *testing.T) {
 		t.Fatalf("conflit attendu: %+v", m)
 	}
 }
+
+// Le numéro absolu d'un anime doit survivre au renommage.
+func TestPlanAbsolute(t *testing.T) {
+	root := t.TempDir()
+	st, err := store.Open(filepath.Join(root, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	db := st.DB
+	db.Exec(`INSERT INTO arr_config(app,name,json) VALUES('sonarr','config_naming',?)`, `{"animeEpisodeFormat":"{Series TitleYear} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90}","seasonFolderFormat":"Season {season:00}"}`)
+	db.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,year,path,raw,series_type) VALUES(1,'series',1,'Bleach','bleach',2004,?,'{}','anime')`, root)
+	db.Exec(`INSERT INTO episode(media_id,src_id,season,number,absolute,title,file_src_id) VALUES(1,1,1,21,21,'Entrée',10)`)
+	db.Exec(`INSERT INTO media_file(media_id,src_id,relative_path,raw) VALUES(1,10,'Season 02/x.mkv','{}')`)
+	m, err := Plan(db, 1)
+	if err != nil || len(m) != 1 || m[0].New != "Season 01/Bleach (2004) - S01E21 - 021 - Entrée.mkv" {
+		t.Fatalf("%v %+v", err, m)
+	}
+}
