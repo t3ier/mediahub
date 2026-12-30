@@ -2,6 +2,8 @@
 <div id="stockage-medias" class="pile" data-partiel>
 <div class="stockage-tete"><h1 class="titre-carte">{{$.Title}}</h1><span class="pastilles"><span class="badge">{{len .Medias}} média{{if gt (len .Medias) 1}}s{{end}}</span><span class="badge">{{.Taille}}</span></span></div>
 {{if .Absent}}<p class="flash err" role="status">Dossier introuvable : le disque n'est peut-être pas branché. La suppression est désactivée.</p>{{end}}
+{{if .Medias}}<details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span>Trier : {{if .ParNom}}ordre alphabétique{{else}}taille{{end}}</span></summary>
+  <nav class="menu-tri-liste" aria-label="Trier les médias"><a href="{{.Lien}}"{{if not .ParNom}} class="actif" aria-current="true"{{end}}>Taille</a><a href="{{.Lien}}&amp;tri=nom"{{if .ParNom}} class="actif" aria-current="true"{{end}}>Ordre alphabétique</a></nav></details>{{end}}
 <ul class="card poids">{{range .Medias}}
   <li class="poids-media">
     <a class="poids-nom tronque" href="/media/{{.ID}}" title="{{.Titre}}">{{.Titre}}</a>

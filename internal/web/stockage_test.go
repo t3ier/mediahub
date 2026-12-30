@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestAssistantStockage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,path,raw) VALUES
-		(1,'movie',1,'Petit film','petit',?,'{}'),(2,'series',2,'Grosse série','grosse',?,'{}'),(3,'series',3,'Ailleurs','ailleurs',?,'{}')`,
+		(1,'movie',1,'Petit film','a petit film',?,'{}'),(2,'series',2,'Grosse série','grosse',?,'{}'),(3,'series',3,'Ailleurs','ailleurs',?,'{}')`,
 		root+"/Petit", root+"/Grosse", base+"/Series2/Ailleurs"); err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +56,10 @@ func TestAssistantStockage(t *testing.T) {
 	}
 	if strings.Contains(b, "Ailleurs") {
 		t.Error("un média d'un autre dossier apparaît")
+	}
+	_, n := page(adresse + "&tri=nom")
+	if g, p := strings.Index(n, ">Grosse série<"), strings.Index(n, ">Petit film<"); p < 0 || g < p || !strings.Contains(n, "Trier : ordre alphabétique") {
+		t.Error("tri alphabétique")
 	}
 	if code, _ := page("/stockage?dossier=" + url.QueryEscape(base)); code != 404 {
 		t.Errorf("dossier non déclaré : %d", code)
@@ -93,7 +98,7 @@ func TestAssistantStockage(t *testing.T) {
 func TestCamembert(t *testing.T) {
 	fs := []folderRow{{Octets: 3}, {Octets: 0}, {Octets: 1}}
 	camembert(fs)
-	if fs[0].Trace != "M50.000 1.000A49 49 0 1 1 1.000 50.000L21.000 50.000A29 29 0 1 0 50.000 21.000Z" || fs[1].Trace != "" || fs[2].Trace != "M1.000 50.000A49 49 0 0 1 50.000 1.000L50.000 21.000A29 29 0 0 0 21.000 50.000Z" {
+	if !strings.HasPrefix(fs[0].Trace, "M50.369 1.001A49 49 0 1 1 1.001 50.369L") || fs[1].Trace != "" || !strings.HasPrefix(fs[2].Trace, "M1.001 49.631A49 49 0 0 1 49.631 1.001L") {
 		t.Errorf("tracés : %+v", fs)
 	}
 	if fs[0].Pourcent != "75,0 %" || fs[2].Couleur != 3 {
@@ -102,5 +107,16 @@ func TestCamembert(t *testing.T) {
 	seul := []folderRow{{Octets: 5}}
 	if camembert(seul); !strings.HasPrefix(seul[0].Trace, "M50.000 1.000A49 49 0 1 1 49.9") {
 		t.Errorf("tour complet : %s", seul[0].Trace)
+	}
+}
+
+// app.js pose ces classes sur toute la page pendant une ouverture : une règle seule du même nom changerait ses textes.
+func TestClassesOuvertureReservees(t *testing.T) {
+	css, err := os.ReadFile("static/css/components.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := regexp.MustCompile(`(?m)^\s*\.(directe|avance|recule|part|vient|gauche|droite)\s*[,{].*`).Find(css); m != nil {
+		t.Errorf("règle à renommer : %s", m)
 	}
 }

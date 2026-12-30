@@ -43,7 +43,8 @@ func camembert(fs []folderRow) {
 		}
 		part := float64(f.Octets) / total
 		f.Pourcent = virgule(fmt.Sprintf("%.1f %%", 100*part))
-		f.Trace = trancheSVG(debut, debut+part)
+		jour := min(0.0012, part/4) // fin espace entre deux parts, sans trait autour
+		f.Trace = trancheSVG(debut+jour, debut+part-jour)
 		debut += part
 	}
 }
@@ -51,8 +52,8 @@ func camembert(fs []folderRow) {
 // trancheSVG : tracé d'une part d'anneau (fractions de tour, depuis midi) dans un dessin de 100 sur 100.
 func trancheSVG(a, b float64) string {
 	const c, ext, inter = 50.0, 49.0, 29.0
-	if b-a > 0.9999 { // un arc ne sait pas faire un tour complet : il s'arrête un cheveu avant
-		b = a + 0.9999
+	if b-a > 0.997 { // dossier seul : pas d'espace ; un arc ne sait pas faire un tour complet, il s'arrête un cheveu avant
+		a, b = 0, 0.9999
 	}
 	point := func(r, t float64) string {
 		x, y := math.Sincos(2 * math.Pi * t)
@@ -91,9 +92,11 @@ type poidsMedia struct {
 
 type stockageData struct {
 	Dossier, Taille, Retour string
+	Lien                    string // la page, sans son tri
 	Medias                  []poidsMedia
 	Absent                  bool // disque ou dossier absent : rien ne peut être supprimé
 	CanDelete               bool
+	ParNom                  bool // tri alphabétique ; sinon du plus gros au plus petit
 }
 
 func dirExists(p string) bool {
@@ -101,19 +104,23 @@ func dirExists(p string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// stockage affiche les médias d'un dossier racine, triés par la place qu'ils prennent.
+// stockage affiche les médias d'un dossier racine, par taille ou par ordre alphabétique (?tri=nom).
 func (s *Server) stockage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	dir := r.URL.Query().Get("dossier")
 	if !slices.Contains(addmedia.Roots(s.Store.DB), dir) {
 		s.notFound(w, r, sess)
 		return
 	}
-	ms, err := s.poids(dir)
+	parNom := r.URL.Query().Get("tri") == "nom"
+	ms, err := s.poids(dir, parNom)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	d := stockageData{Dossier: dir, Medias: ms, Retour: folderRow{Path: dir}.Lien(), CanDelete: s.canDelete(), Absent: !dirExists(dir)}
+	d := stockageData{Dossier: dir, Medias: ms, Retour: folderRow{Path: dir}.Lien(), CanDelete: s.canDelete(), Absent: !dirExists(dir), ParNom: parNom, Lien: folderRow{Path: dir}.Lien()}
+	if parNom { // la suppression revient sur la page telle qu'elle était triée
+		d.Retour += "&tri=nom"
+	}
 	var total int64
 	for _, m := range ms {
 		total += m.octets
@@ -125,18 +132,19 @@ func (s *Server) stockage(w http.ResponseWriter, r *http.Request, sess *store.Se
 
 // poids : la place prise par chaque média du dossier, par saison pour une série. Un fichier qui contient plusieurs
 // épisodes compte une seule fois. Un média sans fichier n'apparaît pas.
-func (s *Server) poids(dir string) ([]poidsMedia, error) {
+func (s *Server) poids(dir string, parNom bool) ([]poidsMedia, error) {
 	prefix := strings.TrimRight(dir, "/") + "/"
 	rows, err := s.Store.DB.Query(`SELECT m.id, m.title, m.kind, f.size,
 			COALESCE((SELECT MIN(e.season) FROM episode e WHERE e.media_id=m.id AND e.file_src_id=f.src_id), -1),
 			EXISTS (SELECT 1 FROM download d WHERE d.kind=m.kind AND d.media_src_id=m.src_id AND d.state='imported')
 		FROM media m JOIN media_file f ON f.media_id=m.id
-		WHERE substr(m.path, 1, length(?))=?`, prefix, prefix)
+		WHERE substr(m.path, 1, length(?))=? ORDER BY `+triTitre+`, m.id`, prefix, prefix)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	par := map[int64]*poidsMedia{}
+	var ordre []*poidsMedia // alphabétique, comme la bibliothèque
 	for rows.Next() {
 		var id, size int64
 		var titre, kind string
@@ -148,7 +156,7 @@ func (s *Server) poids(dir string) ([]poidsMedia, error) {
 		m := par[id]
 		if m == nil {
 			m = &poidsMedia{ID: id, Titre: titre, Serie: kind == "series", Partage: partage}
-			par[id] = m
+			par[id], ordre = m, append(ordre, m)
 		}
 		m.octets += size
 		if !m.Serie {
@@ -165,7 +173,7 @@ func (s *Server) poids(dir string) ([]poidsMedia, error) {
 		return nil, err
 	}
 	out := make([]poidsMedia, 0, len(par))
-	for _, m := range par {
+	for _, m := range ordre {
 		m.Taille = goSize(m.octets)
 		rang := func(n int) int { // spéciaux puis fichiers sans épisode, après les vraies saisons
 			if n <= 0 {
@@ -187,11 +195,8 @@ func (s *Server) poids(dir string) ([]poidsMedia, error) {
 		}
 		out = append(out, *m)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].octets != out[j].octets {
-			return out[i].octets > out[j].octets
-		}
-		return out[i].Titre < out[j].Titre
-	})
+	if !parNom {
+		sort.SliceStable(out, func(i, j int) bool { return out[i].octets > out[j].octets })
+	}
 	return out, nil
 }

@@ -608,8 +608,8 @@ label.option-active.option-active { flex-direction: row; align-items: center; ju
 .camembert-dessin { position: relative; isolation: isolate; align-self: center; width: var(--taille-camembert); aspect-ratio: 1; max-width: 100%; }
 .camembert-dessin svg { display: block; width: 100%; height: 100%; }
 .camembert-dessin > a, .camembert-halo { position: absolute; inset: 0; pointer-events: none; }
-.camembert-dessin > a path { pointer-events: auto; cursor: pointer; stroke: var(--surface); stroke-width: 1.4; stroke-linejoin: round; transition: opacity var(--duree-rapide) var(--sortie); }
-.camembert-halo { z-index: -1; transform: scale(1.12); filter: blur(var(--flou)) saturate(1.5); opacity: var(--force-ambiance); }
+.camembert-dessin > a path { pointer-events: auto; cursor: pointer; transition: opacity var(--duree-rapide) var(--sortie); }
+.camembert-halo { z-index: -1; filter: blur(var(--flou)); opacity: calc(var(--force-ambiance) * 0.4); }
 .eco .camembert-halo { display: none; }
 .camembert-dessin::after { content: ""; position: absolute; inset: 1%; border-radius: var(--rayon-rond); background: var(--reflet); mask-image: var(--anneau); -webkit-mask-image: var(--anneau); pointer-events: none; }
 .camembert-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
@@ -628,6 +628,7 @@ path[class^="part-"] { fill: var(--part); }
 .poids { display: flex; flex-direction: column; gap: var(--e4); list-style: none; }
 .poids-media { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: var(--e1) var(--e4); min-height: var(--haut-tactile); }
 .poids-nom { color: var(--texte); font-weight: var(--graisse-moyenne); }
+.pile > .menu-tri { align-self: flex-start; justify-self: start; }
 .poids .badge { font-variant-numeric: tabular-nums; }
 .stockage-tete .pastilles > .badge { border-radius: var(--rayon-rond); font-variant-numeric: tabular-nums; }
 /* Les saisons pendent à leur série comme des dossiers : un fil descend du parent, un coude mène à chaque saison. */
@@ -940,8 +941,9 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 .metrique-bulle[hidden], .trace-curseur[hidden] { display: none; }
 .metrique-bulle > strong { font-weight: var(--graisse-moyenne); }
 .metrique-bulle.a-gauche { transform: translateX(-100%); }
-/* Avancement en direct d'un téléchargement (file d'attente d'Activité) */
-.avance { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
+/* Avancement en direct d'un téléchargement (file d'attente d'Activité). Ne pas l'appeler « avance » : app.js pose ce nom sur
+   toute la page pendant l'ouverture d'une sous-page, et ses textes rapetissaient. */
+.avancement { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-nom-court); font-size: var(--texte-xs); }
 .avance-tache { max-width: var(--larg-nom-court); }
 /* compte membre : les commandes réservées disparaissent (le serveur les refuse de toute façon) */
 body.lecture form[method="post"]:not([action="/ajouter"]):not([action$="/recherche/auto"]):not([action="/logout"]),
@@ -973,7 +975,7 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], [data-ouv
   table.file-attente td.cellule-taille { grid-area: taille; font-size: var(--texte-s); }
   table.file-attente td.cellule-depuis { grid-area: depuis; font-size: var(--texte-s); }
   table.file-attente td[colspan] { grid-column: 1 / -1; }
-  table.file-attente .avance { width: 100%; min-width: 0; }
+  table.file-attente .avancement { width: 100%; min-width: 0; }
   table.file-attente td.col-actions { grid-area: actions; }
   table.file-attente td.col-actions .actions-ligne { width: 100%; }
   table.file-attente td.col-actions .actions-ligne > * { flex: 1 1 0; min-width: 0; }
@@ -1034,7 +1036,7 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
   /* Une case dans une ligne : la case, puis son nom. */
   table.stack td[data-libelle]:has(> input[type=checkbox]) { display: flex; align-items: center; gap: var(--e2); min-height: var(--haut-tactile); }
   table.stack td[data-libelle]:has(> input[type=checkbox])::before { order: 1; content: attr(data-libelle); }
-  table.file-attente .avance { padding-bottom: var(--e1); }
+  table.file-attente .avancement { padding-bottom: var(--e1); }
   details.card summary .muted { font-size: var(--texte-s); }
 }
 /* Tablette : les colonnes secondaires s'effacent au lieu de faire défiler le tableau. */
@@ -1076,7 +1078,7 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
 @media (pointer: coarse) { label:has(> input[type=checkbox]) { min-height: var(--haut-tactile); align-items: center; } }
 /* Tablette : la file garde ses boutons à l'écran, les tuiles de l'accueil vont par deux. */
 @media (min-width: 640px) and (max-width: 1023px) {
-  table.file-attente .avance { min-width: var(--larg-champ-court); }
+  table.file-attente .avancement { min-width: var(--larg-champ-court); }
   table.file-attente th, table.file-attente td { padding-inline: var(--e2); }
   .fenetre .cellule-release { min-width: var(--larg-colonne); }
   .table-alignee th.col-actions { width: var(--larg-champ); }
@@ -1231,7 +1233,7 @@ table.stack.releases tr[hidden] { display: none; }
   .fiche-corps > .heros > .heros-texte { position: static; padding: var(--e0); background: none; color: var(--texte); text-shadow: none; }
   .fiche-corps .fiche-titre { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .file-attente td { vertical-align: middle; }
-  .file-attente .avance { min-width: 0; width: 100%; }
+  .file-attente .avancement { min-width: 0; width: 100%; }
   .file-attente td .badge, .file-attente td .tronque { vertical-align: middle; }
   .reglages-grille { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e5) var(--e6); align-items: start; }
   .reglages-grille .card.reglages { max-width: none; }
