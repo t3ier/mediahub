@@ -620,6 +620,11 @@ func TestRechercheSerieEtFenetreProfil(t *testing.T) {
 	if fs.target.Season != 0 || !fs.target.Packs {
 		t.Errorf("recherche de la série entière : %+v", fs.target)
 	}
+	resp, _ = e.cli.PostForm(e.srv.URL+"/media/5/recherche/telecharger", url.Values{"csrf": {tok}, "resultat": {"r1"}})
+	e.body(t, resp)
+	if len(fs.grabbed) != 1 {
+		t.Errorf("téléchargement depuis la série entière : %v (%s)", fs.grabbed, resp.Header.Get("Location"))
+	}
 	resp, _ = e.cli.PostForm(e.srv.URL+"/reglages/profils/sonarr/999", url.Values{"csrf": {tok}, "nom": {"X"}})
 	if l := resp.Header.Get("Location"); !strings.HasPrefix(l, "/reglages/profils?ouvre=%2Freglages%2Fprofils%2Fsonarr%2F999&m=") {
 		t.Errorf("profil refusé : %s", l)
