@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"mediahub/internal/store"
 )
 
 // Lancée à la main pendant l'autre recherche, une tâche reste « en attente », puis passe quand la place est libre.
@@ -17,24 +19,26 @@ func TestLancementEnAttente(t *testing.T) {
 	if err := r.RunTask(ctx, "upgrades-recent"); err != nil {
 		t.Fatal(err)
 	}
-	r.searchMu.Lock() // laisse finir la boucle lancée par RunTask
-	r.searchMu.Unlock()
 	r.searches(ctx)
-	if waiting() != "1" || !r.force["upgrades-recent"] {
+	r.forceMu.Lock()
+	forced := r.force["upgrades-recent"]
+	r.forceMu.Unlock()
+	if waiting() != "1" || !forced {
 		t.Fatal("la demande doit rester en attente")
 	}
 	r.upgradeMu.Unlock()
-	r.searches(ctx)
-	if waiting() != "" {
-		t.Fatal("la demande doit être prise en compte")
-	}
-	js, _ := r.Store.Jobs()
-	for _, j := range js { // téléchargement non actif dans ce test : la raison est dite
-		if j.Name == "upgrades-recent" && !j.OK && strings.Contains(j.Detail, "pas actif") {
-			return
+	// La boucle lancée par RunTask peut démarrer tard et tenir la place : comme en vrai, un passage suivant prend la demande.
+	var js []store.JobRun
+	for fin := time.Now().Add(10 * time.Second); time.Now().Before(fin); time.Sleep(5 * time.Millisecond) {
+		r.searches(ctx)
+		js, _ = r.Store.Jobs()
+		for _, j := range js { // téléchargement non actif dans ce test : la raison est dite
+			if waiting() == "" && j.Name == "upgrades-recent" && !j.OK && strings.Contains(j.Detail, "pas actif") {
+				return
+			}
 		}
 	}
-	t.Fatalf("raison absente : %+v", js)
+	t.Fatalf("demande non prise en compte, ou raison absente : en attente=%q %+v", waiting(), js)
 }
 
 // Une tâche impossible ici le dit aussitôt ; une tâche déjà en cours n'est pas relancée.
