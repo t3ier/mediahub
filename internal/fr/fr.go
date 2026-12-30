@@ -77,6 +77,10 @@ var rejections = []struct {
 	{regexp.MustCompile(`^Not enough seeders: (\d+)\. Minimum seeders: (\d+)$`), "Pas assez de seeders : %s (minimum %s)"},
 	{regexp.MustCompile(`^Unknown Series or Movie$`), "Série ou film inconnu de la bibliothèque"},
 	{regexp.MustCompile(`^Quality profile not found$`), "Profil de qualité introuvable"},
+	{regexp.MustCompile(`^Episode is not in mediahub's library \(absolute number unknown\)$`), "Numéro absolu inconnu pour cette série dans mediahub"},
+	{regexp.MustCompile(`^Multi-season pack covers season (\d+), which is not in mediahub's library \(or not aired yet\)$`), "Le pack couvre la saison %s, absente de mediahub ou pas encore diffusée"},
+	{regexp.MustCompile(`^Multi-season pack for a series without any aired season in mediahub's library$`), "Pack de plusieurs saisons pour une série sans saison diffusée dans mediahub"},
+	{regexp.MustCompile(`^Story arc release whose numbering cannot be mapped to the library$`), "Numérotation par arc impossible à rattacher aux épisodes de mediahub"},
 	{regexp.MustCompile(`^Episode is not in mediahub's library: (.+)$`), "La release contient un épisode que la série n'a pas dans mediahub : %s"},
 }
 

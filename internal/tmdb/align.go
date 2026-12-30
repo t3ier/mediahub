@@ -203,11 +203,13 @@ func alignByDates(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmd
 				maxAbs++
 				abs = maxAbs
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored,runtime,absolute) VALUES(?,?,?,?,?,?,?,?,?)`,
-				mediaID, -e.ID, mine, number, e.Name, e.AirDate, monitored, e.Runtime, abs); err != nil {
+			res, err := tx.ExecContext(ctx, insertEpisode,
+				mediaID, -e.ID, mine, number, e.Name, e.AirDate, monitored, e.Runtime, abs)
+			if err != nil {
 				return 0, false, err
 			}
-			added++
+			n, _ := res.RowsAffected()
+			added += int(n)
 		}
 	}
 	return added, true, tx.Commit()

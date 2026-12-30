@@ -191,6 +191,12 @@ func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...fun
 	return sum, nil
 }
 
+// insertEpisode : TMDB déplace parfois un épisode en gardant son identifiant, unique dans la série. Un épisode spécial sans
+// fichier suit ; tout autre reste en place, sans faire échouer l'actualisation du reste de la série.
+const insertEpisode = `INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored,runtime,absolute) VALUES(?,?,?,?,?,?,?,?,?)
+	ON CONFLICT(media_id,src_id) DO UPDATE SET season=excluded.season, number=excluded.number, title=excluded.title, air_date=excluded.air_date,
+		monitored=excluded.monitored, absolute=excluded.absolute WHERE episode.season=0 AND episode.file_src_id=0`
+
 func refreshOne(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmdbID, monitored int) (added int, why string, err error) {
 	known := map[int]map[int]bool{}
 	rows, err := db.Query(`SELECT season, number FROM episode WHERE media_id=? AND season>=1`, mediaID)
@@ -299,11 +305,13 @@ func refreshOne(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmdbI
 			if len(known[s]) > 0 && monitored == 1 { // une saison que l'on ne suit pas reste non suivie
 				_ = tx.QueryRowContext(ctx, `SELECT MAX(monitored) FROM episode WHERE media_id=? AND season=?`, mediaID, s).Scan(&suivi)
 			}
-			if _, err := tx.Exec(`INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored,runtime,absolute) VALUES(?,?,?,?,?,?,?,?,?)`,
-				mediaID, -e.ID, s, e.Number, e.Name, e.AirDate, suivi, e.Runtime, abs); err != nil {
+			res, err := tx.Exec(insertEpisode,
+				mediaID, -e.ID, s, e.Number, e.Name, e.AirDate, suivi, e.Runtime, abs)
+			if err != nil {
 				return 0, "", err
 			}
-			added++
+			n, _ := res.RowsAffected()
+			added += int(n)
 		}
 	}
 	return added, "", tx.Commit()

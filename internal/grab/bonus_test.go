@@ -148,3 +148,54 @@ func TestSansSource(t *testing.T) {
 	}
 	etat("stalledDL", 0, 27)
 }
+
+// Pack de saison : à formats égaux, le bonus de son indexeur suffit à remplacer les fichiers en place, une seule fois.
+func TestBonusPackImport(t *testing.T) {
+	e, dir := seriesEnv(t)
+	e.bonus("favori", 300)
+	os.MkdirAll(filepath.Join(dir, "Season 01"), 0o755)
+	for n := 1; n <= 3; n++ {
+		rel := fmt.Sprintf("Season 01/ancien S01E%02d.mkv", n)
+		os.WriteFile(filepath.Join(dir, rel), []byte("ancien"), 0o644)
+		if _, err := e.st.DB.Exec(`INSERT INTO media_file(media_id,src_id,relative_path,size,quality,custom_format_score,raw) VALUES(2,?,?,10,'WEBDL-1080p',2550,'{"quality":{"quality":{"id":5}}}')`, 9000+n, rel); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.st.DB.Exec(`UPDATE episode SET file_src_id=?, air_date='2020-01-01' WHERE media_id=2 AND number=?`, 9000+n, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const title = "Ma.Serie.S01.1080p.WEB-DL-PACK"
+	pack := func(indexer string) observe.Candidate {
+		c := e.seriesCand("/a.torrent", title, 1, nil)
+		c.Item.Indexer, c.Result.Score, c.Result.Bonus = indexer, 2550, observe.Bonuses(e.st.DB)[indexer]
+		return c
+	}
+	if e.svc.eligible(pack("public")) == "" {
+		t.Fatal("sans bonus, le pack n'apporte rien")
+	}
+	want := map[int][]int{1: {1, 2, 3}}
+	if n, errs := e.svc.ProcessSeries(context.Background(), []observe.Candidate{pack("favori")}, want, e.now); n != 1 || len(errs) != 0 {
+		t.Fatal(n, errs)
+	}
+	dl := filepath.Join(e.root, "downloads", title)
+	os.MkdirAll(dl, 0o755)
+	for n := 1; n <= 3; n++ {
+		os.WriteFile(filepath.Join(dl, fmt.Sprintf("Ma.Serie.S01E%02d.1080p.WEB-DL-PACK.mkv", n)), []byte(strings.Repeat("v", 5000)), 0o644)
+	}
+	hash, _ := torrent.InfoHash([]byte(torrentA))
+	e.q.list["mh-series"] = []qbit.Torrent{{Hash: hash, Category: "mh-series", ContentPath: dl, State: "stalledUP", Progress: 1}}
+	for i := 0; i < 2; i++ {
+		e.now = e.now.Add(time.Minute)
+		if err := e.svc.Track(context.Background(), e.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := e.count(`SELECT COUNT(*) FROM media_file WHERE media_id=2 AND src_id<0`); n != 3 {
+		t.Fatalf("%d fichiers remplacés sur 3", n)
+	}
+	autre := pack("favori")
+	autre.Item.Title += "2"
+	if n, _ := e.svc.ProcessSeries(context.Background(), []observe.Candidate{pack("favori"), autre}, want, e.now); n != 0 {
+		t.Error("à score égal, bonus compris, plus rien ne doit être téléchargé")
+	}
+}

@@ -27,6 +27,9 @@ func TestRejection(t *testing.T) {
 		"110.0 MB is larger than maximum allowed 100.0 MB (for Test Film A)":                             "110.0 MB est plus grand que le maximum autorisé (100.0 MB) pour Test Film A",
 		"Not enough seeders: 0. Minimum seeders: 1":                                                      "Pas assez de seeders : 0 (minimum 1)",
 		"Existing file on disk and Quality Profile 'VF - Films' does not allow upgrades":                 "Le profil « VF - Films » n'autorise pas les mises à niveau",
+		"Episode is not in mediahub's library: S01E07":                                                   "La release contient un épisode que la série n'a pas dans mediahub : S01E07",
+		"Episode is not in mediahub's library (absolute number unknown)":                                 "Numéro absolu inconnu pour cette série dans mediahub",
+		"Multi-season pack covers season 3, which is not in mediahub's library (or not aired yet)":       "Le pack couvre la saison 3, absente de mediahub ou pas encore diffusée",
 		"Unknown Series or Movie": "Série ou film inconnu de la bibliothèque",
 		"Quelque chose d'inédit":  "Quelque chose d'inédit",
 	} {
