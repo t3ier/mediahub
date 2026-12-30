@@ -132,7 +132,16 @@ func topActive(rows []dlRow, n int) []dlRow {
 // queued : ce qui est en file, par média (« 12 »), saison entière (« 12:3 ») et épisode (« 12:3:7 »).
 func (s *Server) queued() map[string]bool {
 	out := map[string]bool{}
-	rows, err := s.Store.DB.Query(`SELECT m.id, d.season, d.episodes, d.seasons FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id WHERE d.state IN ('grabbed','downloading','completed')`)
+	for k := range s.queuedSince() {
+		out[k] = true
+	}
+	return out
+}
+
+// queuedSince : comme queued, avec la date du lancement le plus récent.
+func (s *Server) queuedSince() map[string]string {
+	out := map[string]string{}
+	rows, err := s.Store.DB.Query(`SELECT m.id, d.season, d.episodes, d.seasons, d.grabbed_at FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id WHERE d.state IN ('grabbed','downloading','completed') ORDER BY d.grabbed_at`)
 	if err != nil {
 		return out
 	}
@@ -140,8 +149,8 @@ func (s *Server) queued() map[string]bool {
 	for rows.Next() {
 		var id int64
 		var season *int
-		var eps, seasons string
-		if rows.Scan(&id, &season, &eps, &seasons) != nil {
+		var eps, seasons, at string
+		if rows.Scan(&id, &season, &eps, &seasons, &at) != nil {
 			continue
 		}
 		var nums, packs []int
@@ -150,15 +159,15 @@ func (s *Server) queued() map[string]bool {
 		switch {
 		case len(packs) > 0:
 			for _, n := range packs {
-				out[fmt.Sprintf("%d:%d", id, n)] = true
+				out[fmt.Sprintf("%d:%d", id, n)] = at
 			}
 		case season == nil:
-			out[fmt.Sprint(id)] = true
+			out[fmt.Sprint(id)] = at
 		case len(nums) == 0:
-			out[fmt.Sprintf("%d:%d", id, *season)] = true
+			out[fmt.Sprintf("%d:%d", id, *season)] = at
 		default:
 			for _, n := range nums {
-				out[fmt.Sprintf("%d:%d:%d", id, *season, n)] = true
+				out[fmt.Sprintf("%d:%d:%d", id, *season, n)] = at
 			}
 		}
 	}

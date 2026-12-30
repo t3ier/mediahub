@@ -396,10 +396,20 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
+	start := time.Now().UTC().Format(time.RFC3339)
 	found, grabbed, errs := s.Search.AutoSearch(ctx, t)
 	msg := fmt.Sprintf("%d release(s) approuvée(s), %d téléchargement(s) lancé(s).", found, grabbed)
 	if found == 0 {
 		msg = "Aucune release approuvée trouvée."
+		// la raison enregistrée par la recherche : la même que « Dernier résultat » dans les manquants
+		var why string
+		n := 0
+		if len(eps) == 1 {
+			n = eps[0]
+		}
+		if s.Store.DB.QueryRow(`SELECT message FROM search_result WHERE media_id=? AND season=? AND episode=? AND at>=?`, id, t.Season, n, start).Scan(&why) == nil && why != "" {
+			msg = why + "."
+		}
 	}
 	if len(errs) > 0 {
 		msg += fmt.Sprintf(" %d indexeur(s) en erreur.", len(errs))
@@ -942,7 +952,7 @@ type taskRow struct {
 	Times                           []string // champs d'heure, vides compris
 	From, To                        string
 	OK, Ran, Enabled, Locked        bool
-	Running                         bool
+	Running, Waiting                bool // en cours ; lancée à la main, en attente de son tour
 	Done, Total                     int
 }
 type taskRate struct {
@@ -989,6 +999,8 @@ func (s *Server) systemRender(w http.ResponseWriter, r *http.Request, sess *stor
 				row.Running, row.Done, row.Total = true, done, total
 			}
 		}
+		w, _, _ := s.Store.Setting(jobs.WaitingKey(t.Key))
+		row.Waiting = w != "" && !row.Running
 		if t.Key == "feeds" && !s.Cfg.Feeds.Enabled {
 			row.Every, row.Locked = "désactivée dans la configuration du serveur", true
 		}

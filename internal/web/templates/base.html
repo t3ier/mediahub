@@ -58,7 +58,7 @@
 {{define "stockage"}}{{$calcul := false}}{{range .}}{{if .Pending}}{{$calcul = true}}{{end}}{{end}}<div class="stockage" id="stockage"{{if $calcul}} data-actualise="4"{{end}}>
 {{range .}}{{$p := .Parent}}{{$pb := .Problem}}<div class="stockage-groupe">
   <div class="stockage-tete"><strong>{{.Parent}}</strong>{{if .Problem}}<span class="badge err">{{icon "erreur"}}{{maj .Problem}}</span>{{else}}<span class="muted">{{if .Pending}}calcul de l'espace occupé en cours…{{else}}{{.ParentUsed}} réellement utilisés{{end}}</span>{{end}}</div>
-  {{if .HasVolume}}<div class="usage"><progress value="{{.Pct}}" max="100" class="{{if gt .Pct 90}}err{{else if gt .Pct 80}}warn{{end}}" aria-label="Occupation du volume de {{.Parent}}"></progress><span class="muted">Volume : {{.Pct}} %, {{.Free}} sur {{.Total}}</span></div>{{end}}
+  {{if .HasVolume}}<div class="usage"><progress value="{{.Pct}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}"></progress><span class="muted">Volume : {{.Pct}} %, {{.Free}} sur {{.Total}}</span></div>{{end}}
   <ul class="stockage-dossiers">{{range .Folders}}<li class="stockage-dossier">
     <div class="stockage-ligne"><span class="titre-ligne"><span class="mono" title="{{.Path}}">{{.Court}}</span></span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<strong>{{.Used}}</strong>{{else if $pb}}{{else}}<strong>…</strong>{{end}}</div>
     {{if .Used}}<div class="usage"><progress value="{{.Share}}" max="100" aria-label="Part de {{.Path}} dans {{$p}}"></progress></div>{{end}}

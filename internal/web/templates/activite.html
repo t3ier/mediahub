@@ -49,7 +49,7 @@
   <tbody>
   {{range .Queue}}
   <tr>
-    <td class="cellule-media"><div class="file-media">{{if .Actionable}}<input type="checkbox" class="coche-file" name="id" value="{{.ID}}" form="file-lot" aria-label="Sélectionner {{.Target}}">{{else}}<span class="coche-file"></span>{{end}}{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 92}}" width="92" height="138" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
+    <td class="cellule-media"><div class="file-media">{{if .Actionable}}<input type="checkbox" class="coche-file" name="id" value="{{.ID}}" form="file-lot" aria-label="Sélectionner {{.Target}}">{{else}}<span class="coche-file"></span>{{end}}{{if .Poster}}<img class="vignette vignette-carree" src="{{poster .Poster 185}}" width="185" height="278" alt="" loading="lazy" decoding="async">{{else}}<span class="vignette vignette-carree vignette-vide"></span>{{end}}<div class="file-texte">
       <div class="file-titre">{{if .MediaID}}<a class="nom tronque" data-bulle-rogne href="/media/{{.MediaID}}" title="{{.Target}}">{{.Target}}</a>{{else}}<span class="nom tronque" data-bulle-rogne title="{{.Target}}">{{.Target}}</span>{{end}}{{if .Scope}}<span class="muted">({{.Scope}})</span>{{end}}</div>
       {{if .InfoURL}}<a class="mono tronque release muted" data-bulle-rogne href="{{.InfoURL}}" target="_blank" rel="noopener noreferrer" title="{{.Title}}">{{.Title}}</a>{{else}}<span class="mono tronque release muted" data-bulle-rogne title="{{.Title}}">{{.Title}}</span>{{end}}</div></div></td>
     <td class="cellule-source muted"><span class="tronque" data-bulle-rogne title="{{.Indexer}}">{{.Indexer}}</span></td>

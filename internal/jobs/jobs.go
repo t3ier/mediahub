@@ -60,6 +60,7 @@ func (r *Runner) now() time.Time {
 func (r *Runner) Run(ctx context.Context) {
 	for _, t := range Tasks {
 		_ = r.Store.SetSetting(t.Key+".progress", "")
+		_ = r.Store.SetSetting(WaitingKey(t.Key), "")
 	}
 	// deux boucles : les grandes recherches durent des heures et ne doivent jamais retarder le suivi ni les imports
 	go every(ctx, r.searches)

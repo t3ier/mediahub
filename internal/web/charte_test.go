@@ -358,6 +358,9 @@ func TestCharteContrastes(t *testing.T) {
 			}
 		}
 	}
+	for _, fg := range []string{"texte", "stockage-jaune", "stockage-orange", "stockage-rouge"} { // barres du stockage
+		check(fg, "surface-2", 3)
+	}
 	for _, fg := range []string{"texte", "texte-discret", "accent", "succes", "attention", "danger", "info"} {
 		check(fg, "surface", 4.5)
 		check(fg, "fond", 4.5)

@@ -217,6 +217,10 @@ progress, .progression { appearance: none; width: 100%; height: var(--e2); borde
 progress::-webkit-progress-bar { background: var(--surface-2); }
 progress::-webkit-progress-value { background: var(--marque); border-radius: var(--rayon-rond); transition: width var(--duree-lente) var(--sortie); }
 progress::-moz-progress-bar { background: var(--marque); border-radius: var(--rayon-rond); }
+/* Durée inconnue : la barre entière respire, pour montrer que la tâche travaille. */
+progress:indeterminate { background: var(--marque); animation: respire var(--duree-boucle) var(--entree-sortie) infinite alternate; }
+progress:indeterminate::-webkit-progress-bar { background: transparent; }
+progress:indeterminate::-moz-progress-bar { background: transparent; }
 #barre-chargement { position: fixed; inset: 0 0 auto 0; height: var(--haut-barre); z-index: var(--z-barre); background: var(--marque); transform: scaleX(0); transform-origin: left; opacity: 0; pointer-events: none; }
 #barre-chargement.actif { opacity: 1; transform: scaleX(0.85); transition: transform var(--duree-barre) var(--sortie); }
 #barre-chargement.fini { opacity: 0; transform: scaleX(1); transition: transform var(--duree) var(--sortie), opacity var(--duree-lente) var(--sortie) var(--duree); }
@@ -419,10 +423,14 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 
 /* Barres d'occupation */
 .usage { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-minimale); }
-.usage progress.warn::-webkit-progress-value { background: var(--attention); }
-.usage progress.err::-webkit-progress-value { background: var(--danger); }
-.usage progress.warn::-moz-progress-bar { background: var(--attention); }
-.usage progress.err::-moz-progress-bar { background: var(--danger); }
+/* Stockage : noir ou blanc tant que la place ne manque pas, puis jaune, orange et rouge (niveauDisque, dans usage.go). */
+.usage progress { --plein: var(--texte); }
+.usage progress.jaunit { --plein: var(--stockage-jaunit); }
+.usage progress.jaune { --plein: var(--stockage-jaune); }
+.usage progress.orange { --plein: var(--stockage-orange); }
+.usage progress.rouge { --plein: var(--stockage-rouge); }
+.usage progress::-webkit-progress-value { background: var(--plein); }
+.usage progress::-moz-progress-bar { background: var(--plein); }
 
 /* Fil d'activité */
 .fil { list-style: none; padding: var(--e0); display: flex; flex-direction: column; }
@@ -911,13 +919,17 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], [data-ouv
 .associations select { grid-column: 2; max-width: 100%; }
 .associations .badge { align-self: flex-start; }
 /* File d'attente d'Activité sur téléphone : une carte par téléchargement, toujours les mêmes lignes au même endroit :
-   média et release, état, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
+   titre, release et état à droite de l'affiche, barre d'avancement, puis indexeur, qualité, taille et ancienneté, enfin les actions. */
 @media (max-width: 639px) {
-  table.file-attente tbody tr { display: grid; grid-template-columns: minmax(0, max-content) max-content minmax(max-content, 1fr) max-content; grid-template-areas: "media media media media" "etat etat etat etat" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
+  table.file-attente tbody tr { display: grid; grid-template-columns: minmax(0, max-content) max-content minmax(max-content, 1fr) max-content; grid-template-areas: "media media media media" "progres progres progres progres" "source qualite taille depuis" "actions actions actions actions"; align-items: center; gap: var(--e2) var(--e3); }
   /* Un nom de release long ne doit pas élargir la carte : ces lignes prennent la largeur, elles ne la décident pas. */
   table.file-attente td.cellule-media, table.file-attente td.cellule-progres, table.file-attente td.col-actions { contain: inline-size; }
   table.file-attente td.cellule-media { grid-area: media; }
-  table.file-attente td.cellule-etat { grid-area: etat; justify-self: start; }
+  /* L'état se pose dans la case du média, en bas à droite de l'affiche ; le texte lui réserve sa hauteur. */
+  table.file-attente td.cellule-etat { grid-area: media; align-self: end; padding-left: calc(var(--e8) + var(--e3)); contain: inline-size; pointer-events: none; }
+  table.file-attente td.cellule-etat > .badge { display: block; width: fit-content; max-width: 100%; height: var(--e5); padding-block: var(--e0); line-height: var(--e5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
+  table.file-attente td.cellule-etat > .badge > .icone { margin-right: var(--e1); /* exception : icône posée dans le texte, pour que la pastille puisse être rognée */ vertical-align: var(--decalage-icone); }
+  table.file-attente .file-texte { padding-bottom: calc(var(--e5) + var(--e2)); }
   table.file-attente td.cellule-progres { grid-area: progres; }
   table.file-attente td.cellule-source { grid-area: source; font-size: var(--texte-s); white-space: nowrap; }
   table.file-attente td.cellule-qualite { grid-area: qualite; white-space: nowrap; }
@@ -931,7 +943,7 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], [data-ouv
   table.file-attente td.col-actions .btn-icone, table.file-attente td.col-actions button { width: 100%; justify-content: center; }
 }
 /* Très petits écrans : indexeur, qualité, taille et ancienneté ne tiennent pas sur une ligne, ils en prennent deux. */
-@media (max-width: 359px) { table.file-attente tbody tr { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "media media" "etat etat" "progres progres" "source qualite" "taille depuis" "actions actions"; } table.file-attente td.cellule-qualite, table.file-attente td.cellule-depuis { justify-self: end; } }
+@media (max-width: 359px) { table.file-attente tbody tr { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "media media" "progres progres" "source qualite" "taille depuis" "actions actions"; } table.file-attente td.cellule-qualite, table.file-attente td.cellule-depuis { justify-self: end; } }
 /* File d'attente sur grand écran : la colonne du média prend ce qui reste et rogne le nom de la release ; état et actions restent visibles. */
 @media (min-width: 640px) {
   table.file-attente td.cellule-media { width: 100%; max-width: var(--e0); min-width: var(--larg-colonne); }
@@ -1003,19 +1015,21 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
 
 /* File d'attente : recherche, filtre et tri sur une seule ligne, sur téléphone aussi. */
 .file-media > .vignette-carree { width: var(--haut-tactile); height: var(--haut-tactile); }
-@media (max-width: 639px) { .file-titre a.nom, .file-titre span.nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (max-width: 639px) { .file-media > .vignette-carree { width: var(--e8); height: var(--e8); } .file-titre a.nom, .file-titre span.nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .barre-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
 .barre-file form[role=search] { flex: 1 1 0; min-width: 0; max-width: var(--larg-champ); }
 .barre-file > form ~ .menu-tri > .menu-tri-liste { inset-inline: auto 0; }
 /* Ligne de la file : titre et épisode, puis le nom de la release sur une ligne. */
 .file-media { display: flex; align-items: center; gap: var(--e3); min-width: 0; }
-/* Le titre s'aligne sur le haut de l'affiche, la release sur son bas. */
+/* Le haut des lettres du titre s'aligne sur le haut de l'affiche, le bas de celles de la release sur son bas : les blancs de
+   la ligne sont retirés (text-box), et la hauteur de doigt des liens de tableau aussi, sinon le texte dépasse de l'affiche. */
 .file-texte { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; gap: var(--e0); min-width: 0; flex: 1; line-height: var(--interligne-serre); }
 .file-titre { display: flex; align-items: baseline; gap: var(--e2); min-width: 0; white-space: nowrap; }
 .file-titre .nom { min-width: 0; min-height: 0; font-weight: var(--graisse-moyenne); color: var(--texte); }
 .file-titre .muted { flex: none; font-size: var(--texte-xs); }
-.file-texte > .mono { display: block; max-width: var(--larg-release); font-size: var(--texte-xs); }
-@media (max-width: 639px) { .file-texte > .mono { max-width: 100%; } }
+.file-texte > .mono { max-width: 100%; font-size: var(--texte-xs); }
+.file-texte > .file-titre > *, .file-media > .file-texte > .mono { display: block; min-height: 0; text-box: trim-both cap alphabetic; padding-block: var(--e1); margin-block: calc(var(--e1) * -1); /* exception : la réserve garde visibles les accents et les jambages, sans compter dans l'alignement */ }
+.file-media > .file-texte > .mono { margin-bottom: calc(var(--jambage) - var(--e1)); /* exception : c'est le bas des jambages qui touche le bas de l'affiche */ }
 
 /* Affiches : grille de la bibliothèque et bande « Derniers arrivés » de l'accueil. */
 /* Fiche : ce qui se télécharge pour ce média. */
@@ -1251,7 +1265,6 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   .entete-filtres summary.btn { padding-inline-end: var(--e3); }
 }
 /* Grand écran : le nom de la release se lit en entier, sur plusieurs lignes au besoin. */
-@media (min-width: 640px) { .file-texte > .mono.release { max-width: none; white-space: normal; overflow-wrap: anywhere; } }
 /* Lien vers la page du torrent : souligné au survol ; sur téléphone, inactif pour ne pas quitter l'application d'un doigt maladroit. */
 @media (hover: hover) { a.release:hover { text-decoration: underline; } }
 @media (max-width: 639px) { a.release { pointer-events: none; } }

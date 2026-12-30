@@ -85,3 +85,12 @@ func TestStorageTellsMissingFoldersFromMissingDisk(t *testing.T) {
 		t.Fatal("dossiers manquants sur un disque présent : attendu « dossiers introuvables »")
 	}
 }
+
+// La barre du stockage reste neutre tant que 40 % du disque sont libres, puis va du jaune au rouge.
+func TestNiveauDisque(t *testing.T) {
+	for libre, want := range map[float64]string{100: "", 40: "", 39.9: "jaunit", 30: "jaunit", 29: "jaune", 20: "jaune", 19: "orange", 10: "orange", 9.9: "rouge", 0: "rouge"} {
+		if got := niveauDisque(libre); got != want {
+			t.Errorf("%v %% libres : %q, attendu %q", libre, got, want)
+		}
+	}
+}

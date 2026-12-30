@@ -69,6 +69,15 @@ func (r *Runner) ensureRoots(now time.Time) {
 // la recherche part d'elle-même à la minute où il revient. Comme pour les meilleures versions, le passage n'est noté qu'à
 // sa fin : interrompu, il reprend sans refaire ce qui est cherché.
 func (r *Runner) autoMissing(ctx context.Context, now time.Time) {
+	if !r.missingRun.TryLock() {
+		return
+	}
+	started := false
+	defer func() {
+		if !started {
+			r.missingRun.Unlock()
+		}
+	}()
 	due, forced := r.due("missing", now)
 	if !due || !forced && !AutoSearchOn(r.Store) {
 		return
@@ -86,9 +95,7 @@ func (r *Runner) autoMissing(ctx context.Context, now time.Time) {
 		}
 		return
 	}
-	if !r.missingRun.TryLock() {
-		return
-	}
+	started = true
 	go func() {
 		defer r.missingRun.Unlock()
 		c, cancel := context.WithTimeout(ctx, 12*time.Hour)

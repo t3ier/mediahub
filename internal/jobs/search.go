@@ -182,7 +182,8 @@ func paused(errs []error) bool {
 	return slices.ContainsFunc(errs, func(e error) bool { return strings.Contains(e.Error(), "HTTP 429") })
 }
 
-// searchMissing : SearchMissing en laissant de côté les cibles cherchées depuis moins de minAge.
+// searchMissing : SearchMissing en laissant de côté les cibles cherchées depuis moins de minAge. À 0 (recherche demandée à la
+// main), tout ce que montre la liste des manquants est cherché, films pas encore disponibles compris.
 func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge time.Duration) (searched, grabbed int, err error) {
 	if !r.missingMu.TryLock() {
 		return 0, 0, errors.New("une recherche des manquants est déjà en cours")
@@ -209,8 +210,8 @@ func (r *Runner) searchMissing(ctx context.Context, limit int, pause, minAge tim
 	for rows.Next() {
 		var t tgt
 		if rows.Scan(&t.id, &t.season, &t.raw) == nil {
-			if t.raw != "" && !search.MovieAvailable(t.raw, r.now()) {
-				continue // film pas encore disponible selon sa disponibilité minimale
+			if minAge > 0 && t.raw != "" && !search.MovieAvailable(t.raw, r.now()) {
+				continue // passage automatique : film pas encore disponible selon sa disponibilité minimale
 			}
 			targets = append(targets, t)
 		}

@@ -290,16 +290,27 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			}
 		}
 		rows.Close() // la base n'a qu'une connexion
-		file := s.queued()
+		file := s.queuedSince()
 		for i, x := range lus {
 			se, n := ou[i][0], ou[i][1]
-			x.Queued = file[fmt.Sprint(x.ID)] || (se > 0 && (file[fmt.Sprintf("%d:%d", x.ID, se)] || file[fmt.Sprintf("%d:%d:%d", x.ID, se, n)]))
-			// le plus précis d'abord : l'épisode, sa saison, puis le média entier
+			keys := []string{fmt.Sprint(x.ID)}
+			if se > 0 {
+				keys = append(keys, fmt.Sprintf("%d:%d", x.ID, se), fmt.Sprintf("%d:%d:%d", x.ID, se, n))
+			}
 			var at string
-			if db.QueryRow(`SELECT message, at FROM search_result WHERE media_id=? AND (season=? AND episode IN (?, 0) OR season=0 AND episode=0) ORDER BY season DESC, episode DESC LIMIT 1`, x.ID, se, n).Scan(&x.Last, &at) == nil {
-				if t, err := time.Parse(time.RFC3339, at); err == nil {
-					x.LastAt = t.Local().Format("02/01 à 15:04")
+			for _, k := range keys {
+				if v, ok := file[k]; ok {
+					x.Queued, at = true, max(at, v)
 				}
+			}
+			switch {
+			case x.Queued: // le téléchargement lancé est le vrai dernier résultat, quoi qu'ait dit la recherche
+				x.Last = "Téléchargement lancé"
+			// le plus récent d'abord ; à égalité le plus précis : l'épisode, sa saison, puis le média entier
+			case db.QueryRow(`SELECT message, at FROM search_result WHERE media_id=? AND (season=? AND episode IN (?, 0) OR season=0 AND episode=0) ORDER BY at DESC, season DESC, episode DESC LIMIT 1`, x.ID, se, n).Scan(&x.Last, &at) == nil:
+			}
+			if t, err := time.Parse(time.RFC3339, at); err == nil {
+				x.LastAt = t.Local().Format("02/01 à 15:04")
 			}
 			d.Missing = append(d.Missing, x)
 		}

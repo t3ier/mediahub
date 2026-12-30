@@ -28,9 +28,7 @@ func (r *Runner) maintainPosters(ctx context.Context, now time.Time) {
 		if err != nil {
 			detail += " ; nettoyage : " + err.Error()
 		}
-		if fetched+failed+removed > 0 || err != nil {
-			r.Store.RecordJob("posters", err == nil, detail)
-		}
+		r.Store.RecordJob("posters", err == nil, detail)
 	}()
 }
 

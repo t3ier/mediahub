@@ -35,6 +35,7 @@
   --graisse-titre: 700;
   --interligne-serre: 1.22;
   --interligne: 1.4;
+  --jambage: 0.2em; /* ce qui descend sous la ligne dans « p » ou « g », police à chasse fixe */
   --haut-deux-lignes: 2.8em; /* deux lignes de texte, à --interligne */
   --crenage-titre: -0.022em;
   --crenage-majuscule: 0.04em;
@@ -230,6 +231,11 @@
   --p-orange-700: #9a5300;
   --p-orange-400: #f5ae45;
   --p-orange-import: #c2410c;
+  --p-jaune-600: #a37500;
+  --p-jaune-300: #ffd60a;
+  --p-orange-600: #c75000;
+  --p-orange-500: #ff9500;
+  --p-rouge-500: #ff3b30;
   --p-rouge-600: #b92b26;
   --p-rouge-400: #ff7b72;
   --p-bleu-600: #1962b5;
@@ -305,6 +311,10 @@
   --fond-danger: light-dark(var(--p-rouge-600), var(--p-rouge-600));
   --succes: light-dark(var(--p-vert-600), var(--p-vert-400));
   --attention: light-dark(var(--p-orange-700), var(--p-orange-400));
+  --stockage-jaune: light-dark(var(--p-jaune-600), var(--p-jaune-300));
+  --stockage-jaunit: color-mix(in srgb, var(--texte) 50%, var(--stockage-jaune));
+  --stockage-orange: light-dark(var(--p-orange-600), var(--p-orange-500));
+  --stockage-rouge: light-dark(var(--p-rouge-marque), var(--p-rouge-500));
   --danger: light-dark(var(--p-rouge-600), var(--p-rouge-400));
   --info: light-dark(var(--p-bleu-600), var(--p-bleu-400));
   --accent-doux: color-mix(in srgb, var(--accent) 8%, transparent);

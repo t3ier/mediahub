@@ -999,15 +999,15 @@
     li.querySelector("[data-note]").textContent = !sel.value ? "" : actuel ? "Fichier en place : " + actuel : "Épisode sans fichier : il sera ajouté";
   });
 
-  // --- tâches planifiées : la barre de progression avance sans recharger ------------------------------------------------
+  // --- tâches planifiées : suivi en direct, boutons laissés en place ---
   setInterval(function () {
     var bloc = $("#taches-table");
-    if (!bloc || document.hidden || $("dialog[open]") || bloc.contains(document.activeElement)) return;
+    if (!bloc || document.hidden || $("dialog[open]")) return;
     fetch(location.pathname, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { return r.ok && !r.redirected ? r.text() : ""; })
+      .then(function (r) { return r.text(); })
       .then(function (h) {
-        var neuf = $("#taches-table", new DOMParser().parseFromString(h, "text/html"));
-        if (neuf && bloc.isConnected && !$("dialog[open]") && bloc.innerHTML !== neuf.innerHTML) bloc.innerHTML = neuf.innerHTML;
+        var neuf = $$("#taches-table td", new DOMParser().parseFromString(h, "text/html"));
+        $$("td", bloc).forEach(function (c, i) { if (!$("button", c) && c.innerHTML !== neuf[i].innerHTML) c.innerHTML = neuf[i].innerHTML; });
       })
       .catch(function () {});
   }, 3000);

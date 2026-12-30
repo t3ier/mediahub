@@ -138,13 +138,24 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 // autoUpgrade lance la tâche key (« upgrades-recent » ou « upgrades-old ») à son intervalle. La date du passage n'est
 // notée qu'à sa fin : interrompu par un redémarrage, il reprend là où il en était.
 func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
+	if !r.upgradeMu.TryLock() {
+		return // l'autre passe est en cours : ce sera à la minute suivante, et un lancement à la main reste en attente
+	}
 	due, forced := r.due(key, now)
 	if !due || !forced && !AutoSearchOn(r.Store) {
+		r.upgradeMu.Unlock()
 		return
 	}
-	svc := r.service()
-	if svc == nil || svc.Mode != grab.ModeLive || LibraryProblem(r.Cfg) != "" || !r.upgradeMu.TryLock() {
-		return // l'autre passe est en cours : ce sera à la minute suivante
+	why := LibraryProblem(r.Cfg)
+	if svc := r.service(); svc == nil || svc.Mode != grab.ModeLive {
+		why = "le téléchargement n'est pas actif (automation.mode: live requis)"
+	}
+	if why != "" {
+		if forced {
+			r.Store.RecordJob(key, false, why)
+		}
+		r.upgradeMu.Unlock()
+		return
 	}
 	go func() {
 		defer r.upgradeMu.Unlock()
@@ -170,6 +181,7 @@ func (r *Runner) autoUpgrade(ctx context.Context, now time.Time, key string) {
 }
 
 func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause time.Duration) (searched, grabbed int, err error) {
+	defer r.busy(key)()
 	done := map[string]int64{}
 	if v, ok, _ := r.Store.Setting(key + ".done"); ok {
 		_ = json.Unmarshal([]byte(v), &done)
@@ -184,7 +196,6 @@ func (r *Runner) searchUpgrades(ctx context.Context, key string, skip, pause tim
 			kept[t.key] = at
 		}
 	}
-	defer r.busy(key)()
 	start := r.now()
 	again := map[string]bool{} // cherchées pendant la pause d'un indexeur : reprises une fois, à la fin
 	for i := 0; i < len(targets); i++ {

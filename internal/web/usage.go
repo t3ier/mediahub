@@ -96,9 +96,25 @@ type storageGroup struct {
 	Parent, ParentUsed string
 	Free, Total        string
 	Pct                int
+	Niveau             string // couleur de la barre
 	Pending, HasVolume bool
 	Problem            string // disque non monté, hors ligne ou en lecture seule : aucun chiffre n'est affiché
 	Folders            []folderRow
+}
+
+// niveauDisque : couleur de la barre selon la part libre du disque (%). Rouge sous 10 %, la réserve par défaut.
+func niveauDisque(libre float64) string {
+	switch {
+	case libre < 10:
+		return "rouge"
+	case libre < 20:
+		return "orange"
+	case libre < 30:
+		return "jaune"
+	case libre < 40:
+		return "jaunit"
+	}
+	return ""
 }
 
 // storageGroups regroupe tous les dossiers racines par dossier parent.
@@ -152,6 +168,7 @@ func (s *Server) storageGroups() []storageGroup {
 			if free, total, ok := importer.Space(par); ok && total > 0 {
 				g.HasVolume, g.Free, g.Total = true, humanSize(int64(free)), humanSize(int64(total))
 				g.Pct = int(100 * (total - free) / total)
+				g.Niveau = niveauDisque(100 * float64(free) / float64(total))
 			}
 		}
 		res, ready := usageRes{}, true // disque absent ou hors ligne : rien à mesurer, rien à attendre
