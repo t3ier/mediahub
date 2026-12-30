@@ -103,19 +103,8 @@ func TestFormatEdit(t *testing.T) {
 	}
 }
 
-func TestSizesAndNaming(t *testing.T) {
+func TestNaming(t *testing.T) {
 	db := env(t)
-	if SaveSizes(db, "sonarr", map[int]SizeUpdate{3: {Min: 50, Preferred: 60, Max: 10}}) == nil {
-		t.Fatal("min > max accepté")
-	}
-	if err := SaveSizes(db, "sonarr", map[int]SizeUpdate{3: {Min: 5, Preferred: 90, Max: 0}}); err != nil {
-		t.Fatal(err)
-	}
-	var j string
-	db.QueryRow(`SELECT json FROM arr_config WHERE name='qualitydefinition'`).Scan(&j)
-	if !strings.Contains(j, `"maxSize":null`) || !strings.Contains(j, `"minSize":5`) {
-		t.Fatal(j)
-	}
 	db.Exec(`INSERT INTO arr_config(app,name,json) VALUES('sonarr','config_naming','{"colonReplacementFormat":4,"multiEpisodeStyle":5,"standardEpisodeFormat":"{Series Title} - S{season:00}E{episode:00}","seasonFolderFormat":"Season {season:00}"}')`)
 	if err := SaveNaming(db, map[string]string{"standardEpisodeFormat": "{Series Title} - {season}x{episode:00} - {Episode Title}"}); err != nil {
 		t.Fatal(err)

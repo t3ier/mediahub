@@ -8,10 +8,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"mediahub/internal/langue"
 )
 
 // Field est un champ d'un message ; Key dit comment le présenter.
@@ -109,22 +112,18 @@ func inQuiet(h, from, to int) bool {
 // Intitulé des informations dont la valeur seule serait ambiguë (« Français » : audio ou sous-titres ?).
 var pillMark = map[string]string{"languages": "Audio ", "subtitles": "Sous-titres ", "seed": "Seed "}
 
-// Les langues s'affichent en drapeaux, nommés (« Audio », « Sous-titres ») sur leur propre ligne.
-// Une langue sans drapeau n'est pas citée ; « Originale » et « Multiples », qui ne sont pas des langues, restent écrites.
-var drapeaux = map[string]string{"Français": "🇫🇷", "Anglais": "🇬🇧", "Japonais": "🇯🇵", "Allemand": "🇩🇪", "Espagnol": "🇪🇸", "Italien": "🇮🇹",
-	"Portugais": "🇵🇹", "Portugais (Brésil)": "🇧🇷", "Espagnol (Amérique latine)": "🇲🇽", "Néerlandais": "🇳🇱", "Flamand": "🇧🇪", "Russe": "🇷🇺", "Chinois": "🇨🇳",
-	"Coréen": "🇰🇷", "Arabe": "🇸🇦", "Polonais": "🇵🇱", "Suédois": "🇸🇪", "Norvégien": "🇳🇴", "Danois": "🇩🇰", "Finnois": "🇫🇮", "Islandais": "🇮🇸",
-	"Turc": "🇹🇷", "Hindi": "🇮🇳", "Thaï": "🇹🇭", "Vietnamien": "🇻🇳", "Grec": "🇬🇷", "Hébreu": "🇮🇱", "Tchèque": "🇨🇿", "Hongrois": "🇭🇺",
-	"Roumain": "🇷🇴", "Ukrainien": "🇺🇦", "Indonésien": "🇮🇩"}
-
 // insecable empêche Discord de couper une information en fin de ligne (espaces et traits d'union insécables).
 var insecable = strings.NewReplacer(" ", "\u00a0", "-", "\u2011")
 
+// Les langues s'affichent en drapeaux, nommés (« Audio », « Sous-titres ») sur leur propre ligne.
+// Une langue sans drapeau n'est pas citée ; « Originale » et « Multiples », qui ne sont pas des langues, restent écrites.
 func langues(v string) string {
 	var out []string
 	for _, n := range strings.Split(v, ", ") {
-		if f, ok := drapeaux[n]; ok {
-			out = append(out, f)
+		if f := langue.Emoji(n); f != "" {
+			if !slices.Contains(out, f) { // plusieurs langues partagent un pays (Inde)
+				out = append(out, f)
+			}
 		} else if n == "Originale" || n == "Multiples" {
 			out = append(out, n)
 		}

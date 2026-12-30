@@ -125,7 +125,7 @@ func (s *Server) fileDelete(w http.ResponseWriter, r *http.Request, sess *store.
 		importer.PruneEmpty(dir)
 	}
 	s.logHistory(kind, msrc, "file_deleted", title, rel)
-	redirectMsg(w, r, back, "Fichier supprimé définitivement.")
+	redirectMsg(w, r, back, "")
 }
 
 func (s *Server) dropFileRows(kind string, mediaID, fileSrc int64, rel string) {

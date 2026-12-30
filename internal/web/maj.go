@@ -50,10 +50,10 @@ func (s *Server) majCheck(w http.ResponseWriter, r *http.Request, _ *store.Sessi
 		return
 	}
 	if m := s.majState(); m.Latest != "" {
-		redirectMsg(w, r, "/reglages", "Version "+m.Latest+" disponible.")
+		redirectMsg(w, r, "/reglages", "")
 		return
 	}
-	redirectMsg(w, r, "/reglages", "mediahub est à jour.")
+	redirectMsg(w, r, "/reglages", "")
 }
 
 // majInstall demande l'installation de la dernière version.

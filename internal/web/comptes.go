@@ -51,7 +51,7 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, sess *store
 		if hash, err = auth.HashPassword(pw); err == nil {
 			err = s.Store.AddAccount(name, hash, role)
 		}
-		msg = "Compte créé"
+		msg = ""
 	case "modifier":
 		// le mot de passe d'abord : s'il est refusé, rien n'est changé
 		var hash string
@@ -69,7 +69,7 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, sess *store
 			return
 		}
 		err = s.Store.DeleteAccount(id)
-		msg = "Compte supprimé"
+		msg = ""
 	default:
 		redirectMsg(w, r, back, "Action inconnue")
 		return

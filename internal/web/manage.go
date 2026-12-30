@@ -54,7 +54,15 @@ func toolBack(w http.ResponseWriter, r *http.Request, id int64, reopen, msg stri
 	redirectMsg(w, r, to, msg)
 }
 
+// searchStarted : une recherche en arrière-plan ne se voit pas sur la page d'où elle part.
+const searchStarted = "Recherche lancée. Les résultats arriveront dans Activité."
+
+// redirectMsg renvoie vers une page avec un message : une erreur, ou un résultat qui ne se voit pas à l'écran (sinon vide).
 func redirectMsg(w http.ResponseWriter, r *http.Request, to, msg string) {
+	if msg == "" { // le résultat se voit à l'écran : rien à dire de plus
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
 	sep := "?"
 	if strings.Contains(to, "?") {
 		sep = "&"
@@ -167,11 +175,11 @@ func (s *Server) addSubmit(w http.ResponseWriter, r *http.Request, sess *store.S
 		return
 	}
 	s.logHistory(kind, -tm, "added", "", "ajouté depuis TMDB")
-	msg := "Ajouté."
+	msg := ""
 	if r.PostFormValue("recherche") != "" && s.Search != nil {
 		if t, ok := s.target(id, 0, nil); ok {
 			s.searchLater([]search.Target{t})
-			msg = "Ajouté ; recherche lancée en arrière-plan."
+			msg = searchStarted
 		}
 	}
 	redirectMsg(w, r, fmt.Sprintf("/media/%d", id), msg)
@@ -232,7 +240,7 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 	case season > 0:
 		d.Scope = fmt.Sprintf("saison %d", season)
 	}
-	t.Packs = t.Season > 0                           // les intégrales contiennent aussi la saison ; la recherche automatique, elle, ne les prend que pour toute la série
+	t.Packs = t.Kind == "series"                     // les intégrales contiennent aussi la saison
 	fragment := r.URL.Query().Get("fragment") == "1" // popup de la fiche : seulement le tableau
 	show := func(v view) {
 		if fragment {
@@ -364,7 +372,7 @@ func (s *Server) grabResult(w http.ResponseWriter, r *http.Request, sess *store.
 		redirectMsg(w, r, back, "Téléchargement impossible : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/activite", "Téléchargement lancé.")
+	redirectMsg(w, r, "/activite", "")
 }
 
 func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -379,7 +387,7 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 	if t.Kind == "series" && len(eps) == 0 {
 		// saison ou série entière : packs de saison, puis épisode par épisode, puis comparaison. Trop long pour une requête.
 		s.searchLater([]search.Target{t})
-		redirectMsg(w, r, back, "Recherche lancée en arrière-plan : packs de saison, puis épisode par épisode, puis choix au meilleur score. Les téléchargements apparaîtront dans Activité.")
+		redirectMsg(w, r, back, searchStarted)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
@@ -490,9 +498,9 @@ func (s *Server) mediaSettings(w http.ResponseWriter, r *http.Request, sess *sto
 			_, _ = db.Exec(`UPDATE episode SET monitored=(`+on+`) WHERE media_id=?2 AND ?1<>''`, time.Now().Format("2006-01-02"), id)
 		}
 	}
-	msg := "Réglages enregistrés."
+	msg := ""
 	if root := filepath.Clean(r.PostFormValue("racine")); r.PostFormValue("racine") != "" && root != filepath.Dir(filepath.Clean(dir)) {
-		msg += " " + s.moveMedia(id, root)
+		msg = s.moveMedia(id, root)
 	}
 	redirectMsg(w, r, back, msg)
 }
@@ -517,7 +525,7 @@ func (s *Server) mediaDelete(w http.ResponseWriter, r *http.Request, sess *store
 		redirectMsg(w, r, back, msg)
 		return
 	}
-	redirectMsg(w, r, "/bibliotheque?type="+kind, msg)
+	redirectMsg(w, r, "/bibliotheque?type="+kind, "")
 }
 
 // deleteMedia retire un média de mediahub (et, si demandé, supprime définitivement son dossier). ok=false : le média reste,
@@ -622,7 +630,7 @@ func (s *Server) libraryBulk(w http.ResponseWriter, r *http.Request, sess *store
 			return
 		}
 		s.searchLater(targets)
-		msg := fmt.Sprintf("Recherche lancée en arrière-plan pour %d élément(s) : le meilleur score est cherché pour chaque film et chaque épisode. Les téléchargements apparaîtront dans Activité.", len(targets))
+		msg := searchStarted
 		if n := len(ids) - len(targets); n > 0 {
 			msg += fmt.Sprintf(" %d élément(s) ignoré(s), non gérés par mediahub.", n)
 		}
@@ -637,9 +645,9 @@ func (s *Server) libraryBulk(w http.ResponseWriter, r *http.Request, sess *store
 				last = msg
 			}
 		}
-		msg := fmt.Sprintf("%d élément(s) retiré(s) de mediahub.", done)
+		msg := ""
 		if n := len(ids) - done; n > 0 {
-			msg += fmt.Sprintf(" %d non supprimé(s) : %s", n, last)
+			msg = fmt.Sprintf("Non supprimé : %d. %s", n, last)
 		}
 		redirectMsg(w, r, back, msg)
 	default:
@@ -663,7 +671,7 @@ func (s *Server) searchMissing(w http.ResponseWriter, r *http.Request, sess *sto
 		n, g, err := s.Search.SearchMissing(ctx, math.MaxInt32, 5*time.Second)
 		s.Log.Info("recherche des manquants", "cibles", n, "téléchargements", g, "err", err)
 	}()
-	backToMissing(w, r, "Recherche lancée sur tous les manquants. Les téléchargements apparaîtront dans la file.")
+	backToMissing(w, r, searchStarted)
 }
 
 // missingProgress : « 12 / 160 » pendant une recherche des manquants, sinon vide. Un avancement qui n'a pas bougé depuis
@@ -892,7 +900,7 @@ func (s *Server) rootAdd(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		redirectMsg(w, r, "/dossiers", "Non ajouté : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/dossiers", "Dossier racine ajouté.")
+	redirectMsg(w, r, "/dossiers", "")
 }
 
 func (s *Server) rootUpdate(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -916,7 +924,7 @@ func (s *Server) rootDelete(w http.ResponseWriter, r *http.Request, sess *store.
 		redirectMsg(w, r, "/dossiers", "Non supprimé : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/dossiers", "Dossier racine retiré de mediahub. Rien n'a été supprimé sur le disque.")
+	redirectMsg(w, r, "/dossiers", "")
 }
 
 // ---------- système : tâches, sauvegardes, journaux ----------
@@ -1021,7 +1029,7 @@ func (row *taskRow) schedule(st jobs.TaskState) {
 	for _, m := range st.Times {
 		row.Times = append(row.Times, jobs.Clock(m))
 	}
-	for n := min(jobs.MaxTimes, max(4, len(st.Times)/2*2+2)); len(row.Times) < n; { // toujours une case libre
+	for len(row.Times) < jobs.MaxTimes { // les cases libres se montrent une à une (« Ajouter une heure »)
 		row.Times = append(row.Times, "")
 	}
 	if st.From != st.To {
@@ -1040,7 +1048,7 @@ func (s *Server) runTask(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		return
 	}
 	s.logHistory("system", 0, "task_run", key, "lancée à la main")
-	redirectMsg(w, r, "/reglages/taches", "Tâche lancée.")
+	redirectMsg(w, r, "/reglages/taches", "")
 }
 
 // taskSave enregistre la planification d'une tâche : fréquence, jours, puis heures précises ou plage horaire.
@@ -1055,7 +1063,7 @@ func (s *Server) taskSave(w http.ResponseWriter, r *http.Request, sess *store.Se
 		return
 	}
 	s.logHistory("system", 0, "task_edit", key, jobs.Every(jobs.LoadTask(s.Store, s.Cfg, key)))
-	redirectMsg(w, r, "/reglages/taches", "Tâche enregistrée.")
+	redirectMsg(w, r, "/reglages/taches", "")
 }
 
 func taskForm(r *http.Request) (st jobs.TaskState, err error) {
@@ -1100,7 +1108,7 @@ func (s *Server) backupNow(w http.ResponseWriter, r *http.Request, sess *store.S
 		redirectMsg(w, r, "/reglages/sauvegardes", "Sauvegarde en échec : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/sauvegardes", "Sauvegarde créée et vérifiée.")
+	redirectMsg(w, r, "/reglages/sauvegardes", "")
 }
 
 func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request, sess *store.Session) {

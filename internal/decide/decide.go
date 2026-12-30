@@ -36,7 +36,6 @@ type EpisodeRef struct {
 type App struct {
 	Profiles map[int]*decision.Profile
 	Engine   *decision.Engine
-	Sizes    map[int]decision.QualitySize
 	QualityN map[string]int // nom de qualité → identifiant (issu des définitions de qualité)
 	QualityI map[int]string // identifiant → nom
 	Formats  map[int]string // identifiant de format → nom
@@ -302,7 +301,7 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, q.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Series"))
-	res.add(decision.SonarrSize(it.Size, info.Special, series.Runtime, runtimes, a.Sizes[qid]))
+	res.add(decision.SonarrSize(it.Size, info.Special, series.Runtime, runtimes))
 	next := decision.QualityModel{ID: qid, Revision: decision.Revision{Version: 1}}
 	res.add(prof.CheckDiskUpgrade(e.Settings, diskFiles(refs), next, res.Formats, func(id int) string { return a.QualityI[id] }))
 	res.add(res.preferred(prof, refs))
@@ -347,7 +346,7 @@ func (e *Env) DecideMovie(it feed.Item) *Result {
 	res.Detail = scoreDetail(prof, formatNames(a, res.Formats), res.Formats)
 	res.add(prof.CheckQualityAllowed(qid, rp.Quality.Name))
 	res.add(prof.CheckMinimumScore(res.Score, formatNames(a, res.Formats), "Movie's"))
-	res.add(decision.RadarrSize(it.Size, movie.Runtime, movie.Title, a.Sizes[qid]))
+	res.add(decision.RadarrSize(it.Size, movie.Runtime, movie.Title))
 	next := decision.QualityModel{ID: qid, Revision: decision.Revision{Version: 1}}
 	refs := []*FileRef{e.MovieFile(movie.ID)}
 	res.add(prof.CheckDiskUpgrade(e.Settings, diskFiles(refs), next, res.Formats, func(id int) string { return a.QualityI[id] }))

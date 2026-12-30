@@ -23,7 +23,7 @@
   <div class="champ"><label>Rôle <select name="role" autocomplete="off"><option value="admin"{{if eq .Role "admin"}} selected{{end}}>Administrateur</option><option value="membre"{{if eq .Role "membre"}} selected{{end}}>Membre</option></select></label></div>
   <div class="champ"><label>Nouveau mot de passe <input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="laisser vide pour le garder"></label><p class="aide">8 caractères au moins. Le changer ferme les autres sessions du compte.</p></div>
 </div>
-<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
 </dialog>
 {{end}}
@@ -35,7 +35,7 @@
   <div class="champ"><label>Mot de passe <input type="password" name="password" minlength="8" required autocomplete="new-password"></label><p class="aide">8 caractères au moins.</p></div>
   <div class="champ"><label>Rôle <select name="role" autocomplete="off"><option value="membre">Membre</option><option value="admin">Administrateur</option></select></label></div>
 </div>
-<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
 </form>
 </dialog>
 </div>

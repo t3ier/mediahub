@@ -1,12 +1,7 @@
 {{define "resultats"}}{{with .Data}}
 {{if .Disabled}}<p class="err">La recherche n'est pas disponible.</p>{{else}}
 {{range .Errors}}<p class="err">{{icon "attention"}} Indexeur en erreur : {{.}}</p>{{end}}
-<div class="outils-recherche">
-  <label><span class="sr-only">Afficher</span><select class="select-s" data-filtre-rech autocomplete="off"><option value="">Toutes les releases</option><option value="1">Acceptées</option><option value="0">Rejetées</option></select></label>
-  <details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span data-tri-nom>Score</span></summary>
-    <div class="menu-tri-liste"><button type="button" data-tri-rech="6" data-defaut="-1" data-sens="-1" class="actif" aria-current="true">Score<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="4" data-defaut="-1" data-sens="-1">Sources<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="3" data-defaut="-1" data-sens="-1">Taille<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="5" data-defaut="1" data-sens="1">Âge<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button></div></details>
-  <button type="button" class="btn btn-secondaire btn-s puce-filtre" data-retire-masque title="Afficher aussi les qualités non souhaitées">Masquer les qualités non souhaitées{{icon "fermer"}}</button>
-</div>
+{{template "outils"}}
 <div class="card table-wrap table-triable"><table class="stack releases" data-masque>
   {{template "entete" $}}
   <tbody>
@@ -29,22 +24,17 @@
     <td class="nowrap muted cache-etroit" data-v="{{.Indexer}}">{{.Indexer}}</td>
     <td class="nowrap" data-v="{{.Quality}}"><span class="badge">{{.Quality}}</span></td>
     <td class="nowrap" data-v="{{.SizeB}}">{{.Size}}</td>
-    <td class="nowrap{{if eq .SeedN 0}} err{{end}}" data-v="{{.SeedN}}" data-libelle="Sources">{{.Seeders}}</td>
+    <td class="nowrap{{if eq .SeedN 0}} err{{end}}" data-v="{{.SeedN}}" data-libelle="Seeders">{{.Seeders}}</td>
     <td class="nowrap muted cache-etroit" data-v="{{.AgeS}}" data-libelle="Âge">{{.Age}}</td>
     <td class="nowrap" data-v="{{.Score}}" data-libelle="Score">{{if .Detail}}<span class="score-detail" tabindex="0" data-etiquettes title="{{.Detail}}">{{.Score}}</span>{{else}}{{.Score}}{{end}}</td>
-    <td class="nowrap" data-v="{{if .Approved}}0{{else}}{{len .Reasons}}{{end}}">{{if .Approved}}<span class="statut ok" tabindex="0" title="Acceptée par le profil">{{icon "ok"}}<span class="sr-only">Acceptée</span></span>{{else}}<details class="motifs"><summary class="statut warn" title="Rejetée par le profil">{{icon "alerte"}}<span>{{len .Reasons}}<span class="libelle-court"> motif{{if gt (len .Reasons) 1}}s{{end}}</span></span></summary><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul></details>{{end}}</td>
+    <td class="nowrap" data-v="{{if .Approved}}0{{else}}{{len .Reasons}}{{end}}">{{if .Approved}}<span class="statut ok" tabindex="0" title="Acceptée par le profil">{{icon "ok"}}<span class="sr-only">Acceptée</span></span>{{else}}<span class="statut warn score-detail" tabindex="0" data-etiquettes="motif" title="{{.Warning}}">{{icon "alerte"}}<span>{{len .Reasons}}<span class="libelle-court"> motif{{if gt (len .Reasons) 1}}s{{end}}</span></span></span>{{end}}</td>
     <td class="col-actions"><button type="submit" form="telecharger" name="resultat" value="{{.ID}}" class="btn-icone{{if not .Approved}} btn-secondaire{{end}}" title="Télécharger" aria-label="Télécharger"{{if not .Approved}} data-confirme="Cette release est rejetée par le profil ({{.Warning}}). L'envoyer quand même ?"{{end}}>{{icon "telechargement"}}</button></td>
   </tr>
 {{end}}{{end}}
 
 {{/* Flux de la fenêtre : la coque du tableau part tout de suite, les lignes arrivent ensuite par lots. */}}
 {{define "coque"}}{{with .Data}}<div data-erreurs class="pile"></div>
-<div class="outils-recherche">
-  <label><span class="sr-only">Afficher</span><select class="select-s" data-filtre-rech autocomplete="off"><option value="">Toutes les releases</option><option value="1">Acceptées</option><option value="0">Rejetées</option></select></label>
-  <details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span data-tri-nom>Score</span></summary>
-    <div class="menu-tri-liste"><button type="button" data-tri-rech="6" data-defaut="-1" data-sens="-1" class="actif" aria-current="true">Score<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="4" data-defaut="-1" data-sens="-1">Sources<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="3" data-defaut="-1" data-sens="-1">Taille<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="5" data-defaut="1" data-sens="1">Âge<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button></div></details>
-  <button type="button" class="btn btn-secondaire btn-s puce-filtre" data-retire-masque title="Afficher aussi les qualités non souhaitées">Masquer les qualités non souhaitées{{icon "fermer"}}</button>
-</div>
+{{template "outils"}}
 <div class="card table-wrap table-triable"><table class="stack releases" data-masque>{{template "entete" $}}<tbody></tbody></table></div>{{end}}{{end}}
 
 {{define "erreur"}}<p class="err">{{icon "attention"}} Indexeur en erreur : {{.}}</p>{{end}}
@@ -53,3 +43,11 @@
 {{with .Data}}<h1 class="sr-only">Recherche interactive{{if .Scope}}, {{.Scope}}{{end}}</h1>{{end}}
 {{template "resultats" .}}
 {{end}}
+
+{{/* Au-dessus des résultats : tri et filtres. */}}
+{{define "outils"}}<div class="outils-recherche">
+  <label class="cache-tel"><span class="sr-only">Afficher</span><select class="select-s" data-filtre-rech autocomplete="off"><option value="">Toutes les releases</option><option value="1">Acceptées</option><option value="0">Rejetées</option></select></label>
+  <details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span data-tri-nom>Score</span></summary>
+    <div class="menu-tri-liste"><button type="button" data-tri-rech="6" data-defaut="-1" data-sens="-1" class="actif" aria-current="true">Score<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="4" data-defaut="-1" data-sens="-1">Seeders<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button><button type="button" data-tri-rech="3" data-defaut="-1" data-sens="-1">Taille<span class="sens sens-haut" title="Croissant">{{icon "tri-haut"}}</span><span class="sens sens-bas" title="Décroissant">{{icon "tri-bas"}}</span></button></div></details>
+  <button type="button" class="btn btn-secondaire btn-s puce-filtre" data-retire-masque aria-pressed="true">{{icon "valide"}}<span>Masquer les qualités hors profil</span></button>
+</div>{{end}}

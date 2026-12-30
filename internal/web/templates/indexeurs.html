@@ -63,7 +63,7 @@
 <form method="post" action="/reglages/indexeurs" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="nom" value="{{.Name}}">
 <div class="fenetre-tete"><span class="puce info">{{icon "radar"}}</span><div><h2 id="idx-{{.Slug}}-t">{{.Name}}</h2><p class="muted">Type : {{.Impl}}</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
 <div class="fenetre-corps">{{template "champs-indexeur" .}}</div>
-<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
 </dialog>
 {{end}}
@@ -80,7 +80,7 @@
 </section>
 {{template "champs-indexeur" .Data.New}}
 </div>
-<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
 </form>
 </dialog>
 </div>

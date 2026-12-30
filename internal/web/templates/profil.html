@@ -37,6 +37,6 @@
  {{if .Scores}}<div class="grille-points">{{range .Scores}}<label><span title="{{.Name}}">{{.Name}}</span><input type="number" name="f_{{.ID}}" value="{{.Score}}" autocomplete="off"></label>{{end}}</div>{{else}}<p class="muted">Aucun format personnalisé.</p>{{end}}
 </section>
 
-<div class="barre-envoi"><a class="btn btn-discret" href="/reglages/profils" data-ferme>Annuler</a><button type="submit">{{icon "valide"}}Enregistrer le profil</button></div>
+<div class="barre-envoi"><a class="btn btn-secondaire" href="/reglages/profils" data-ferme>Annuler</a><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
 {{end}}{{end}}

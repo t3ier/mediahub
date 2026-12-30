@@ -56,13 +56,14 @@ func (s *Server) funcs() template.FuncMap {
 func (s *Server) suggestions(w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if len([]rune(q)) < 2 {
+	pq := store.Plie(q)
+	if len([]rune(pq)) < 2 {
 		return
 	}
 	// au plus 4 résultats de la bibliothèque ; le lien « voir tous » porte le nombre total
 	var total int
-	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM media WHERE instr(lower(title), lower(?)) > 0`, q).Scan(&total)
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, title, year, kind, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(media.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media WHERE instr(lower(title), lower(?)) > 0 ORDER BY title LIMIT 4`, q)
+	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM media WHERE instr(plie(title), ?) > 0`, pq).Scan(&total)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, title, year, kind, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(media.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media WHERE instr(plie(title), ?) > 0 ORDER BY title LIMIT 4`, pq)
 	if err != nil {
 		http.Error(w, "recherche indisponible", http.StatusInternalServerError)
 		return

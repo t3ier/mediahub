@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+
+	"mediahub/internal/store"
 )
 
 type chip struct {
@@ -46,9 +48,9 @@ func filterQueue(d *activityData, r *http.Request) {
 	}
 	count := map[string]int{}
 	var shown []dlRow
-	want := strings.ToLower(d.Q)
+	want := store.Plie(d.Q)
 	for _, x := range d.Queue {
-		if want != "" && !strings.Contains(strings.ToLower(x.Target+" "+x.Title), want) {
+		if want != "" && !strings.Contains(store.Plie(x.Target+" "+x.Title), want) {
 			continue
 		}
 		g := queueGroup(x)
@@ -175,7 +177,9 @@ func backToMissing(w http.ResponseWriter, r *http.Request, msg string) {
 		v = u.Query()
 	}
 	v.Set("onglet", "manquants")
-	v.Set("m", msg)
+	if v.Del("m"); msg != "" {
+		v.Set("m", msg)
+	}
 	http.Redirect(w, r, "/activite?"+v.Encode(), http.StatusSeeOther)
 }
 
@@ -185,6 +189,8 @@ func backToQueue(w http.ResponseWriter, r *http.Request, msg string) {
 	if u, err := url.Parse(r.Referer()); err == nil && u.Path == "/activite" && u.Query().Get("onglet") == "" {
 		v = u.Query()
 	}
-	v.Set("m", msg)
+	if v.Del("m"); msg != "" {
+		v.Set("m", msg)
+	}
 	http.Redirect(w, r, "/activite?"+v.Encode(), http.StatusSeeOther)
 }

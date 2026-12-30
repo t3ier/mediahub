@@ -56,11 +56,6 @@ func loadApp(t *testing.T, app string) *App {
 	}
 	var defs []json.RawMessage
 	readJSON(t, "export/"+app+"/qualitydefinition.json", &defs)
-	rawDefs, _ := json.Marshal(defs)
-	sizes, err := decision.ParseQualitySizes(rawDefs)
-	if err != nil {
-		t.Fatal(err)
-	}
 	qn, qi := map[string]int{}, map[int]string{}
 	for _, d := range defs {
 		var h struct {
@@ -73,7 +68,7 @@ func loadApp(t *testing.T, app string) *App {
 		qn[h.Quality.Name] = h.Quality.ID
 		qi[h.Quality.ID] = h.Quality.Name
 	}
-	return &App{Profiles: profiles, Engine: eng, Sizes: sizes, QualityN: qn, QualityI: qi, Formats: names}
+	return &App{Profiles: profiles, Engine: eng, QualityN: qn, QualityI: qi, Formats: names}
 }
 
 type fileJSON struct {
@@ -205,7 +200,7 @@ func category(msg string) string {
 	case strings.HasPrefix(msg, "Custom Formats "):
 		return decision.RejMinimumScore
 	case strings.Contains(msg, "is smaller than minimum"):
-		return decision.RejBelowMinimumSize
+		return decision.RejAboveMaximumSize
 	case strings.Contains(msg, "is larger than maximum"):
 		return decision.RejAboveMaximumSize
 	case strings.Contains(msg, "meets cutoff"), strings.Contains(msg, "meets quality cutoff"):
@@ -227,6 +222,9 @@ func category(msg string) string {
 func codes(in []string) string {
 	seen := map[string]bool{}
 	for _, c := range in {
+		if c == decision.RejAboveMaximumSize { // les tailles par qualité n'existent plus dans mediahub
+			continue
+		}
 		seen[c] = true
 	}
 	var out []string

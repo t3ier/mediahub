@@ -98,7 +98,7 @@ func New(d Deps) (*Server, error) {
 	if s.assets, err = newAssets(); err != nil {
 		return nil, err
 	}
-	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "tailles", "nommage", "introuvable", "comptes"} {
+	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "nommage", "introuvable", "comptes"} {
 		t, err := template.New("base.html").Funcs(s.funcs()).ParseFS(assets, "templates/base.html", "templates/"+p+".html")
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
@@ -198,10 +198,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /reglages/formats", s.authed(s.formatsList))
 	mux.HandleFunc("GET /reglages/formats/{app}/{id}", s.authed(s.formatForm))
 	mux.HandleFunc("POST /reglages/formats/{app}/{id}", s.authed(s.formatSave))
-	mux.HandleFunc("POST /reglages/formats/{app}/{id}/dupliquer", s.authed(s.formatClone))
 	mux.HandleFunc("POST /reglages/formats/{app}/{id}/supprimer", s.authed(s.formatDelete))
-	mux.HandleFunc("GET /reglages/tailles/{app}", s.authed(s.sizesForm))
-	mux.HandleFunc("POST /reglages/tailles/{app}", s.authed(s.sizesSave))
 	mux.HandleFunc("GET /reglages/nommage", s.authed(s.namingForm))
 	mux.HandleFunc("POST /reglages/nommage", s.authed(s.namingSave))
 	mux.HandleFunc("POST /reglages/nommage/films", s.authed(s.movieNamingSave))

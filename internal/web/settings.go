@@ -91,14 +91,14 @@ func (s *Server) diskReserveSave(w http.ResponseWriter, r *http.Request, sess *s
 		return
 	}
 	s.logHistory("system", 0, "config_edit", "", fmt.Sprintf("espace disque à garder libre : %g %%", p))
-	redirectMsg(w, r, "/reglages", "Enregistré.")
+	redirectMsg(w, r, "/reglages", "")
 }
 
 // autoSearchSave enregistre la case « Rechercher automatiquement les éléments suivis de la bibliothèque ».
 func (s *Server) autoSearchSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	v, msg := "0", "Recherche automatique désactivée : mediahub ne télécharge plus rien de lui-même."
+	v, msg := "0", ""
 	if r.PostFormValue("active") == "1" {
-		v, msg = "1", "Recherche automatique activée : les éléments manquants vont être cherchés."
+		v = "1"
 		if pb := jobs.LibraryProblem(s.Cfg); pb != "" {
 			msg = "Recherche automatique activée. Elle démarrera quand le disque sera là : " + pb + "."
 		}
@@ -226,12 +226,17 @@ func (s *Server) profileForm(w http.ResponseWriter, r *http.Request, sess *store
 	s.render(w, "profil", http.StatusOK, view{Title: "Profil " + d.Name, Fragment: frag(r), User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
 }
 
+// reopen : la liste, avec la fenêtre d'un profil ou d'un format ouverte.
+func reopen(list, app string, id int) string {
+	return list + "?ouvre=" + url.QueryEscape(fmt.Sprintf("%s/%s/%d", list, app, id))
+}
+
 func atoi(s string) int { n, _ := strconv.Atoi(strings.TrimSpace(s)); return n }
 
 func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	app := r.PathValue("app")
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	back := fmt.Sprintf("/reglages/profils/%s/%d", app, id)
+	back := reopen("/reglages/profils", app, id)
 	if !validApp(app) {
 		s.notFound(w, r, sess)
 		return
@@ -260,7 +265,7 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 		return
 	}
 	s.revalue()
-	redirectMsg(w, r, "/reglages/profils", "Profil enregistré. Une sauvegarde de la base a été faite juste avant.")
+	redirectMsg(w, r, "/reglages/profils", "")
 }
 
 func (s *Server) profileClone(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -279,7 +284,7 @@ func (s *Server) profileClone(w http.ResponseWriter, r *http.Request, sess *stor
 		redirectMsg(w, r, "/reglages/profils", "Non dupliqué : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, fmt.Sprintf("/reglages/profils/%s/%d", app, nid), "Profil dupliqué : adapte la copie.")
+	redirectMsg(w, r, reopen("/reglages/profils", app, nid), "")
 }
 
 func (s *Server) profileDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -294,7 +299,7 @@ func (s *Server) profileDelete(w http.ResponseWriter, r *http.Request, sess *sto
 		redirectMsg(w, r, "/reglages/profils", "Non supprimé : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/profils", "Profil supprimé.")
+	redirectMsg(w, r, "/reglages/profils", "")
 }
 
 // ---------- formats personnalisés ----------
@@ -374,7 +379,7 @@ func (s *Server) formatForm(w http.ResponseWriter, r *http.Request, sess *store.
 func (s *Server) formatSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	app := r.PathValue("app")
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	back := fmt.Sprintf("/reglages/formats/%s/%d", app, id)
+	back := reopen("/reglages/formats", app, id)
 	if !validApp(app) {
 		s.notFound(w, r, sess)
 		return
@@ -390,26 +395,7 @@ func (s *Server) formatSave(w http.ResponseWriter, r *http.Request, sess *store.
 		return
 	}
 	s.rescore()
-	redirectMsg(w, r, "/reglages/formats", "Format enregistré. Une sauvegarde de la base a été faite juste avant.")
-}
-
-func (s *Server) formatClone(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	app := r.PathValue("app")
-	id, _ := strconv.Atoi(r.PathValue("id"))
-	if !validApp(app) {
-		s.notFound(w, r, sess)
-		return
-	}
-	var nid int
-	err := s.mutate("format "+app+" "+strconv.Itoa(id)+" dupliqué", func() (e error) {
-		nid, e = cfgedit.CloneFormat(s.Store.DB, app, id, r.PostFormValue("nom"))
-		return
-	})
-	if err != nil {
-		redirectMsg(w, r, "/reglages/formats", "Non dupliqué : "+err.Error())
-		return
-	}
-	redirectMsg(w, r, fmt.Sprintf("/reglages/formats/%s/%d", app, nid), "Format dupliqué (score 0 dans tous les profils) : adapte la copie.")
+	redirectMsg(w, r, "/reglages/formats", "")
 }
 
 func (s *Server) formatDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -424,69 +410,7 @@ func (s *Server) formatDelete(w http.ResponseWriter, r *http.Request, sess *stor
 		redirectMsg(w, r, "/reglages/formats", "Non supprimé : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/formats", "Format supprimé (et retiré des profils).")
-}
-
-// ---------- tailles de qualité ----------
-
-type sizeRow struct {
-	ID                  int
-	Name                string
-	Min, Preferred, Max string // vide : sans limite (valeur absente dans Sonarr et Radarr)
-}
-type sizeData struct {
-	App, Label string
-	Rows       []sizeRow
-}
-
-func (s *Server) sizesForm(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	app := r.PathValue("app")
-	var raw string
-	if !validApp(app) || s.Store.DB.QueryRow(`SELECT json FROM arr_config WHERE app=? AND name='qualitydefinition'`, app).Scan(&raw) != nil {
-		s.notFound(w, r, sess)
-		return
-	}
-	var defs []map[string]any
-	_ = json.Unmarshal([]byte(raw), &defs)
-	d := sizeData{App: app, Label: appNames[app]}
-	for _, x := range defs {
-		q, _ := x["quality"].(map[string]any)
-		id, _ := q["id"].(float64)
-		val := func(k string) string {
-			if v, ok := x[k].(float64); ok {
-				return strconv.FormatFloat(v, 'f', -1, 64)
-			}
-			return ""
-		}
-		d.Rows = append(d.Rows, sizeRow{int(id), fmt.Sprint(x["title"]), val("minSize"), val("preferredSize"), val("maxSize")})
-	}
-	s.render(w, "tailles", http.StatusOK, view{Title: "Tailles de qualité", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
-}
-
-func (s *Server) sizesSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	app := r.PathValue("app")
-	if !validApp(app) {
-		s.notFound(w, r, sess)
-		return
-	}
-	_ = r.ParseForm()
-	upd := map[int]cfgedit.SizeUpdate{}
-	f := func(k string) float64 {
-		v, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(k), ",", "."), 64)
-		return v
-	}
-	for k, v := range r.PostForm {
-		if strings.HasPrefix(k, "min_") {
-			id := atoi(k[4:])
-			upd[id] = cfgedit.SizeUpdate{Min: f(v[0]), Preferred: f(r.PostFormValue("pref_" + k[4:])), Max: f(r.PostFormValue("max_" + k[4:]))}
-		}
-	}
-	back := "/reglages/tailles/" + app
-	if err := s.mutate("tailles de qualité "+app+" modifiées", func() error { return cfgedit.SaveSizes(s.Store.DB, app, upd) }); err != nil {
-		redirectMsg(w, r, back, "Non enregistré : "+err.Error())
-		return
-	}
-	redirectMsg(w, r, back, "Tailles enregistrées.")
+	redirectMsg(w, r, "/reglages/formats", "")
 }
 
 // ---------- nommage ----------
@@ -553,7 +477,7 @@ func (s *Server) namingSave(w http.ResponseWriter, r *http.Request, sess *store.
 		redirectMsg(w, r, "/reglages/nommage", "Non enregistré : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/nommage", "Formats enregistrés. Les fichiers existants ne sont pas renommés : utilise « Renommer » série par série.")
+	redirectMsg(w, r, "/reglages/nommage", "Nommage enregistré. Les fichiers déjà en place gardent leur nom.")
 }
 
 // movieNamingSave enregistre le nommage des films (renommer à l'import, format du nom de fichier).
@@ -563,7 +487,7 @@ func (s *Server) movieNamingSave(w http.ResponseWriter, r *http.Request, sess *s
 		redirectMsg(w, r, "/reglages/nommage", "Non enregistré : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/nommage", "Nommage des films enregistré. Les fichiers existants ne sont pas renommés : utilise « Renommer » sur la fiche d'un film.")
+	redirectMsg(w, r, "/reglages/nommage", "Nommage enregistré. Les fichiers déjà en place gardent leur nom.")
 }
 
 // ---------- indexeurs ----------
@@ -723,7 +647,7 @@ func (s *Server) indexerSave(w http.ResponseWriter, r *http.Request, sess *store
 		return
 	}
 	s.rescore()
-	redirectMsg(w, r, "/reglages/indexeurs", "Indexeur enregistré.")
+	redirectMsg(w, r, "/reglages/indexeurs", "")
 }
 
 // indexerAdd ajoute un indexeur (Torznab ou Nyaa) aux séries et aux films.
@@ -738,7 +662,7 @@ func (s *Server) indexerAdd(w http.ResponseWriter, r *http.Request, sess *store.
 		return
 	}
 	s.rescore()
-	redirectMsg(w, r, "/reglages/indexeurs", "Indexeur ajouté. Teste la connexion avec le bouton radar.")
+	redirectMsg(w, r, "/reglages/indexeurs", "")
 }
 
 func (s *Server) indexerDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -747,7 +671,7 @@ func (s *Server) indexerDelete(w http.ResponseWriter, r *http.Request, sess *sto
 		redirectMsg(w, r, "/reglages/indexeurs", "Non supprimé : "+err.Error())
 		return
 	}
-	redirectMsg(w, r, "/reglages/indexeurs", "Indexeur supprimé.")
+	redirectMsg(w, r, "/reglages/indexeurs", "")
 }
 
 func (s *Server) indexerTest(w http.ResponseWriter, r *http.Request, sess *store.Session) {

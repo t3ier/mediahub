@@ -423,52 +423,6 @@ func deleteFormatApp(db *sql.DB, app string, id int) error {
 	})
 }
 
-// ---------- tailles de qualité ----------
-
-type SizeUpdate struct{ Min, Preferred, Max float64 }
-
-func SaveSizes(db *sql.DB, app string, upd map[int]SizeUpdate) error {
-	var raw string
-	if err := db.QueryRow(`SELECT json FROM arr_config WHERE app=? AND name='qualitydefinition'`, app).Scan(&raw); err != nil {
-		return err
-	}
-	var defs []obj
-	if err := json.Unmarshal([]byte(raw), &defs); err != nil {
-		return err
-	}
-	for _, d := range defs {
-		q, _ := d["quality"].(obj)
-		u, ok := upd[int(num(q["id"]))]
-		if !ok {
-			continue
-		}
-		if u.Min < 0 || u.Preferred < 0 || u.Max < 0 {
-			return errors.New("les tailles ne peuvent pas être négatives")
-		}
-		if u.Max != 0 && (u.Min > u.Max || u.Preferred > u.Max) {
-			return fmt.Errorf("%v : la taille minimale et la taille préférée ne peuvent pas dépasser la maximale", d["title"])
-		}
-		if u.Preferred != 0 && u.Preferred < u.Min {
-			return fmt.Errorf("%v : la taille préférée ne peut pas être sous la minimale", d["title"])
-		}
-		d["minSize"], d["preferredSize"] = u.Min, any(u.Preferred)
-		if u.Preferred == 0 {
-			d["preferredSize"] = nil // sans préférence, comme dans Sonarr et Radarr
-		}
-		if u.Max == 0 {
-			d["maxSize"] = nil
-		} else {
-			d["maxSize"] = u.Max
-		}
-	}
-	b, _ := json.Marshal(defs)
-	if _, err := decision.ParseQualitySizes(b); err != nil {
-		return err
-	}
-	_, err := db.Exec(`UPDATE arr_config SET json=? WHERE app=? AND name='qualitydefinition'`, string(b), app)
-	return err
-}
-
 // ---------- nommage ----------
 
 var NamingFields = []string{"standardEpisodeFormat", "dailyEpisodeFormat", "animeEpisodeFormat", "seriesFolderFormat", "seasonFolderFormat", "specialsFolderFormat"}

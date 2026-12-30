@@ -64,9 +64,7 @@ var rejections = []struct {
 }{
 	{regexp.MustCompile(`^(.+) is not wanted in profile$`), "%s n'est pas voulu dans le profil"},
 	{regexp.MustCompile(`^Custom Formats (.+) have score (-?\d+) below (.+) profile minimum (-?\d+)$`), "Les formats personnalisés %s ont un score de %s, inférieur au minimum du profil (%[4]s)"},
-	{regexp.MustCompile(`^(.+) is smaller than minimum allowed (.+) \(for (.+)\)$`), "%s est plus petit que le minimum autorisé (%s) pour %s"},
 	{regexp.MustCompile(`^(.+) is larger than maximum allowed (.+) \(for (.+)\)$`), "%s est plus grand que le maximum autorisé (%s) pour %s"},
-	{regexp.MustCompile(`^Runtime of all episodes is 0.*$`), "La durée de tous les épisodes est inconnue : impossible de vérifier la taille"},
 	{regexp.MustCompile(`^Existing file meets cutoff: (.+)$`), "Le fichier existant atteint déjà le seuil de qualité : %s"},
 	{regexp.MustCompile(`^Existing file on disk meets quality cutoff: (.+)$`), "Le fichier existant atteint le seuil de qualité : %s"},
 	{regexp.MustCompile(`^Existing file on disk is of equal or higher preference: (.+)$`), "Le fichier existant est de préférence égale ou supérieure : %s"},

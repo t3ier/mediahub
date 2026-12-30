@@ -14,13 +14,13 @@
 <form method="post" action="/reglages/taches" class="planif"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="tache" value="{{.Key}}">
   <div class="fenetre-tete"><span class="puce accent">{{icon "horloge"}}</span><div><h2 id="tache-{{.Key}}-t">{{.Label}}</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
   <div class="fenetre-corps">
-    <div class="champ"><label><input type="checkbox" name="active" value="1"{{if .Enabled}} checked{{end}}> Lancer cette tâche automatiquement</label></div>
+    <label class="interrupteur option-active"><span>Lancer automatiquement</span><input type="checkbox" name="active" value="1"{{if .Enabled}} checked{{end}}><span class="piste"></span></label>
     <div class="champ"><label>Fréquence <select name="minutes" autocomplete="off"><option value="0"{{if eq .Minutes 0}} selected{{end}}>À heures précises</option>{{$m := .Minutes}}{{range .Rates}}<option value="{{.Minutes}}"{{if eq .Minutes $m}} selected{{end}}>{{maj .Label}}</option>{{end}}</select></label></div>
-    <fieldset class="champ"><legend>Jours</legend><div class="planif-champs">{{range .Days}}<label><input type="checkbox" name="jour" value="{{.N}}"{{if .Checked}} checked{{end}}> {{maj .Label}}</label>{{end}}</div></fieldset>
-    <fieldset class="champ planif-heures"><legend>Heures</legend><div class="planif-champs">{{range .Times}}<input type="time" name="heure" value="{{.}}" aria-label="Heure de passage" autocomplete="off">{{end}}</div><p class="aide">Une ou plusieurs. Laisse vides celles qui ne servent pas.</p></fieldset>
-    <fieldset class="champ planif-plage"><legend>Plage horaire</legend><div class="planif-champs"><label>De <input type="time" name="de" value="{{.From}}" autocomplete="off"></label><label>À <input type="time" name="a" value="{{.To}}" autocomplete="off"></label></div><p class="aide">Vide : toute la journée.</p></fieldset>
+    <fieldset class="champ"><legend>Jours</legend><div class="jours">{{range .Days}}<label><input type="checkbox" class="sr-only" name="jour" value="{{.N}}"{{if .Checked}} checked{{end}} aria-label="{{maj .Label}}"><span aria-hidden="true">{{printf "%.3s" (maj .Label)}}</span></label>{{end}}</div></fieldset>
+    <fieldset class="champ planif-heures"><legend>Heures</legend><div class="heures">{{range $i, $h := .Times}}<span class="heure"{{if and $i (not $h)}} data-libre{{end}}><input type="time" name="heure" value="{{$h}}" aria-label="Heure de passage" autocomplete="off"><button type="button" class="btn-icone btn-discret" data-retire-heure title="Retirer cette heure" aria-label="Retirer cette heure">{{icon "fermer"}}</button></span>{{end}}<button type="button" class="btn-secondaire" data-ajoute-heure>{{icon "ajouter"}}Ajouter une heure</button></div></fieldset>
+    <fieldset class="champ planif-plage"><legend>Plage horaire</legend><div class="planif-champs"><label>De <input type="time" name="de" value="{{.From}}" autocomplete="off"></label><label>À <input type="time" name="a" value="{{.To}}" autocomplete="off"></label></div><p class="aide">Vide : toute la journée</p></fieldset>
   </div>
-  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+  <div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
 </dialog>
 {{end}}{{end}}

@@ -5,61 +5,36 @@ import (
 	"testing"
 )
 
-func f64(v float64) *float64 { return &v }
-
-func TestSonarrSize(t *testing.T) {
-	q := QualitySize{Min: f64(4), Max: f64(130)} // Mo par minute
-	const mb = 1024 * 1024
-	cases := []struct {
+// Une seule limite : 2 Go par minute, sans minimum.
+func TestSizes(t *testing.T) {
+	const gb = 1 << 30
+	for _, c := range []struct {
 		name     string
 		size     int64
 		special  bool
 		runtimes []int
 		series   int
-		want     string
+		refus    bool
 	}{
-		{"dans les limites", 1000 * mb, false, []int{45}, 45, ""},
-		{"trop petit", 100 * mb, false, []int{45}, 45, RejBelowMinimumSize},
-		{"trop gros", 7000 * mb, false, []int{45}, 45, RejAboveMaximumSize},
-		{"taille inconnue acceptée", 0, false, []int{45}, 45, ""},
-		{"spécial accepté", 1, true, []int{45}, 45, ""},
-		{"durée inconnue rejetée", 1000 * mb, false, []int{0}, 0, RejUnknownRuntime},
-		{"repli sur la durée de la série", 1000 * mb, false, []int{0}, 45, ""},
-		{"somme des épisodes (pack)", 20000 * mb, false, []int{45, 45, 45, 45}, 45, ""},
-		{"limite basse inclusive", 4 * 45 * mb, false, []int{45}, 45, ""},
-	}
-	for _, c := range cases {
-		got := ""
-		if r := SonarrSize(c.size, c.special, c.series, c.runtimes, q); r != nil {
-			got = r.Code
-		}
-		if got != c.want {
-			t.Errorf("%s: %q, attendu %q", c.name, got, c.want)
+		{"à la limite", 90 * gb, false, []int{45}, 45, false},
+		{"au-dessus", 90*gb + 1, false, []int{45}, 45, true},
+		{"minuscule", 1, false, []int{45}, 45, false},
+		{"taille inconnue", 0, false, []int{45}, 45, false},
+		{"spécial", 500 * gb, true, []int{45}, 45, false},
+		{"durée inconnue : 45 min", 90 * gb, false, []int{0}, 0, false},
+		{"durée inconnue, au-dessus", 91 * gb, false, []int{0}, 0, true},
+		{"durée de la série", 50 * gb, false, []int{0}, 24, true},
+		{"pack", 300 * gb, false, []int{45, 45, 45, 45}, 45, false},
+	} {
+		if r := SonarrSize(c.size, c.special, c.series, c.runtimes); (r != nil) != c.refus {
+			t.Errorf("%s : %v", c.name, r)
 		}
 	}
-	// maximum 0 ou absent = illimité
-	if SonarrSize(1<<40, false, 45, []int{45}, QualitySize{Min: f64(1), Max: f64(0)}) != nil {
-		t.Error("max 0 doit être illimité")
+	if r := RadarrSize(220*gb, 0, "X"); r != nil {
+		t.Errorf("durée par défaut de 110 min : %v", r)
 	}
-	if SonarrSize(1<<40, false, 45, []int{45}, QualitySize{}) != nil {
-		t.Error("sans limites, tout est accepté")
-	}
-}
-
-func TestRadarrSize(t *testing.T) {
-	const mb = 1024 * 1024
-	q := QualitySize{Min: f64(0), Max: f64(100)}
-	if r := RadarrSize(5000*mb, 0, "X", q); r != nil { // 110 min x 100 Mo = 11000 Mo
-		t.Errorf("durée par défaut 110 min: %v", r)
-	}
-	if r := RadarrSize(12000*mb, 100, "X", q); r == nil || r.Code != RejAboveMaximumSize {
-		t.Errorf("trop gros attendu: %v", r)
-	}
-	if r := RadarrSize(1, 100, "X", QualitySize{Min: f64(1)}); r == nil || r.Code != RejBelowMinimumSize {
-		t.Errorf("trop petit attendu: %v", r)
-	}
-	if RadarrSize(0, 100, "X", q) != nil {
-		t.Error("taille inconnue acceptée")
+	if r := RadarrSize(201*gb, 100, "X"); r == nil || r.Code != RejAboveMaximumSize {
+		t.Errorf("trop gros attendu : %v", r)
 	}
 }
 

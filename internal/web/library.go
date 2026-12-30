@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"mediahub/internal/addmedia"
 	"mediahub/internal/fr"
+	"mediahub/internal/langue"
 	"net/http"
 	"net/url"
 	"path"
@@ -60,15 +61,7 @@ func sortValue(m mediaRow, tri string) string {
 }
 
 // triTitre : le titre sans ses accents, pour que « À la recherche… » se range avec les A et non après les Z.
-var triTitre = func() string {
-	q := "m.sort_title"
-	for from, to := range map[string]string{"àâäáÀÂÄÁ": "a", "çÇ": "c", "éèêëÉÈÊË": "e", "îïíÎÏ": "i", "ôöóÔÖ": "o", "ùûüúÙÛÜ": "u", "œŒ": "oe"} {
-		for _, r := range from {
-			q = "replace(" + q + ",'" + string(r) + "','" + to + "')"
-		}
-	}
-	return q
-}()
+const triTitre = "plie(m.sort_title)"
 
 // colHead : en-tête de colonne triable (clic = tri, second clic = sens inverse).
 type colHead struct {
@@ -133,7 +126,7 @@ func (x seasonRow) Complet() bool { return x.Manque == 0 && x.Have > 0 }
 
 type fileRow struct {
 	Name, Path, Quality, Group, Size, Added string
-	Voices, Subs                            []langue
+	Voices, Subs                            []nomDrapeau
 	Tech                                    []string
 	Score                                   int
 }
@@ -184,29 +177,25 @@ func statut(s string) string {
 	return s
 }
 
-// langue : un nom, et le drapeau qui le représente (vide : la langue est écrite).
-type langue struct{ Nom, Drapeau string }
+// nomDrapeau : une langue, et le drapeau qui le représente (vide : la langue est écrite).
+type nomDrapeau struct{ Nom, Drapeau string }
 
-var codesDrapeaux = map[string]string{"Français": "fr", "Anglais": "gb", "Japonais": "jp", "Allemand": "de", "Espagnol": "es", "Italien": "it",
-	"Portugais": "pt", "Coréen": "kr", "Chinois": "cn", "Russe": "ru", "Néerlandais": "nl", "Polonais": "pl", "Suédois": "se", "Norvégien": "no",
-	"Danois": "dk", "Finnois": "fi", "Turc": "tr", "Thaï": "th", "Hongrois": "hu", "Roumain": "ro", "Ukrainien": "ua", "Grec": "gr", "Tchèque": "cz"}
-
-func drapeaux(noms []string) (out []langue) {
+func drapeaux(noms []string) (out []nomDrapeau) {
 	for _, n := range noms {
-		out = append(out, langue{n, codesDrapeaux[n]})
+		out = append(out, nomDrapeau{n, langue.Pays(n)})
 	}
 	return out
 }
 
 // describe range les caractéristiques d'un fichier en pastilles : voix et sous-titres lus par MediaInfo (à défaut,
 // langues annoncées par la release et indications de son nom), puis résolution et codecs.
-func (f *fileRow) describe(info, languages string) {
+func (f *fileRow) describe(kind, info, languages string) {
 	var m map[string]any
 	_ = json.Unmarshal([]byte(info), &m)
 	str := func(k string) string { v, _ := m[k].(string); return v }
 	voix := grab.TrackLanguages(str("audioLanguages"))
 	if len(voix) == 0 {
-		annonce := grab.LanguageLabel(languages) // identifiants « [2,1] » ; à défaut, des noms
+		annonce := grab.LanguageLabel(kind, languages) // identifiants « [2,1] » ; à défaut, des noms
 		if annonce == "" {
 			annonce = languages
 		}
@@ -289,7 +278,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		d.Cols = append(d.Cols, h)
 	}
 	if q != "" {
-		where += " AND instr(lower(m.title), lower(?)) > 0"
+		where += " AND instr(plie(m.title), plie(?)) > 0"
 		args = append(args, q)
 	}
 	// une seule lecture pour les trois compteurs des onglets (filtres en cours appliqués), puis le filtre de type
@@ -416,7 +405,7 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 				return
 			}
 			f.Size, f.Name = humanSize(sz), path.Base(f.Path)
-			f.describe(info, languages)
+			f.describe("movie", info, languages)
 			if len(f.Added) >= 10 {
 				f.Added = fr.ISODate(f.Added[:10])
 			}
@@ -543,7 +532,7 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 		}
 		if e.HasFile {
 			f.Size, f.Name = humanSize(size), path.Base(f.Path)
-			f.describe(info, languages)
+			f.describe("series", info, languages)
 			if len(f.Added) >= 10 {
 				f.Added = fr.ISODate(f.Added[:10])
 			}

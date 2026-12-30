@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"mediahub/internal/importer"
+	"mediahub/internal/langue"
 	"mediahub/internal/notify"
 )
 
@@ -38,23 +39,18 @@ func (s *Service) previousFile(mediaID int64, srcIDs ...int64) prevFile {
 	return p
 }
 
-var langNames = map[int]string{-2: "Originale", 1: "Anglais", 2: "Français", 3: "Espagnol", 4: "Allemand", 5: "Italien", 6: "Danois", 7: "Néerlandais",
-	8: "Japonais", 9: "Islandais", 10: "Chinois", 11: "Russe", 12: "Polonais", 13: "Vietnamien", 14: "Suédois", 15: "Norvégien", 16: "Finnois",
-	17: "Turc", 18: "Portugais", 19: "Flamand", 20: "Grec", 21: "Coréen", 22: "Hongrois", 23: "Hébreu", 25: "Tchèque", 26: "Arabe", 27: "Hindi",
-	30: "Ukrainien", 32: "Thaï", 33: "Portugais (Brésil)", 34: "Espagnol (Amérique latine)", 35: "Roumain", 38: "Catalan"}
-
 // LanguageLabel : languageLabel, pour les fiches.
-func LanguageLabel(raw string) string { return languageLabel(raw) }
+func LanguageLabel(kind, raw string) string { return languageLabel(kind, raw) }
 
 // languageLabel : « Français, Anglais » à partir de la liste d'identifiants stockée (JSON). Vide si inconnue.
-func languageLabel(raw string) string {
+func languageLabel(kind, raw string) string {
 	var ids []int
 	if json.Unmarshal([]byte(raw), &ids) != nil {
 		return ""
 	}
 	var out []string
 	for _, id := range ids {
-		if n, ok := langNames[id]; ok {
+		if n := langue.ParID(kind, id); n != "" {
 			out = append(out, n)
 		}
 	}
@@ -122,7 +118,7 @@ func (s *Service) emitImport(kind string, media int, release, episodes string, p
 	// Les pistes lues dans le fichier priment sur la langue déduite du nom de la release.
 	voix := strings.Join(TrackLanguages(audio), ", ")
 	if voix == "" {
-		voix = languageLabel(langs)
+		voix = languageLabel(kind, langs)
 	}
 	s.Emit(notify.Message{Event: ev, Title: title, Thumbnail: poster, Fields: []notify.Field{
 		fld("quality", "Qualité", quality), fld("size", "Taille", humanSize(size)),
@@ -130,19 +126,11 @@ func (s *Service) emitImport(kind string, media int, release, episodes string, p
 	}})
 }
 
-var isoNames = map[string]string{"fre": "Français", "fra": "Français", "eng": "Anglais", "jpn": "Japonais", "ger": "Allemand", "deu": "Allemand", "spa": "Espagnol",
-	"ita": "Italien", "por": "Portugais", "dut": "Néerlandais", "nld": "Néerlandais", "rus": "Russe", "chi": "Chinois", "zho": "Chinois", "kor": "Coréen",
-	"ara": "Arabe", "pol": "Polonais", "swe": "Suédois", "tur": "Turc", "hin": "Hindi", "tha": "Thaï", "vie": "Vietnamien", "dan": "Danois", "nor": "Norvégien",
-	"fin": "Finnois", "gre": "Grec", "ell": "Grec", "heb": "Hébreu", "cze": "Tchèque", "ces": "Tchèque", "hun": "Hongrois", "rum": "Roumain", "ron": "Roumain",
-	"ukr": "Ukrainien", "cat": "Catalan", "ind": "Indonésien",
-	"nb": "Norvégien", "nn": "Norvégien", "nob": "Norvégien", "nno": "Norvégien", "no": "Norvégien", "fr": "Français", "en": "Anglais", "ja": "Japonais",
-	"de": "Allemand", "es": "Espagnol", "it": "Italien", "pt": "Portugais", "nl": "Néerlandais", "ru": "Russe", "zh": "Chinois", "ko": "Coréen"}
-
 // TrackLanguages nomme les langues de pistes « fre/eng/hrv ». Une langue inconnue n'est pas citée.
 func TrackLanguages(tracks string) []string {
 	var out []string
-	for _, c := range strings.Split(strings.ToLower(tracks), "/") {
-		if n, ok := isoNames[strings.TrimSpace(c)]; ok && !slices.Contains(out, n) {
+	for _, c := range strings.Split(tracks, "/") {
+		if n := langue.Nom(c); n != "" && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
 	}

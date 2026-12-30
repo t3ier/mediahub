@@ -14,7 +14,6 @@
   <form method="post" action="/reglages/disque" class="reglage"><input type="hidden" name="csrf" value="{{.CSRF}}">{{icon "disque"}}<span title="Pourcentage du disque à garder libre : en dessous, notification et arrêt des recherches et téléchargements automatiques">Avertissement stockage{{with .Data.ReserveGo}} <span class="muted">{{.}}</span>{{end}}</span><input class="champ-court" type="number" name="pct" min="0" max="90" step="1" inputmode="numeric" value="{{.Data.Reserve}}" data-auto-envoi autocomplete="off" aria-label="Pourcentage du disque à garder libre"><span class="muted">%</span><noscript><button type="submit" class="btn-s">OK</button></noscript></form>
   <a class="reglage" href="/reglages/profils">{{icon "jauge"}}<span>Profils de qualité</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/formats">{{icon "etiquette"}}<span>Formats personnalisés</span>{{icon "deplier"}}</a>
-  <a class="reglage" href="/reglages/tailles/sonarr">{{icon "regle"}}<span>Tailles de qualité</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/indexeurs">{{iconc "radar" "info"}}<span>Indexeurs</span>{{icon "deplier"}}</a>
 </div>
 </section>
@@ -37,5 +36,5 @@
 </section>
 {{end}}
 </div>
-<p class="muted"><span translate="no">mediahub</span> {{.Version}}, connecté avec {{.User}}</p>
+<p class="muted"><span translate="no">mediahub</span> {{.Version}}</p>
 {{end}}

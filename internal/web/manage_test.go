@@ -91,7 +91,7 @@ func TestManageMedia(t *testing.T) {
 
 	// page : boutons de recherche sur la fiche
 	resp, _ := e.cli.Get(e.srv.URL + "/media/1")
-	if b := e.body(t, resp); !strings.Contains(b, "Recherche automatique") || !strings.Contains(b, "VF - Films") {
+	if b := e.body(t, resp); !strings.Contains(b, `form="fiche-auto"`) || !strings.Contains(b, `data-recherche data-titre="Mon Film">`) || !strings.Contains(b, "VF - Films") {
 		t.Error("actions attendues sur la fiche")
 	}
 
@@ -553,7 +553,7 @@ func TestMediaDeleteWithFiles(t *testing.T) {
 	if l := del("3"); !strings.Contains(l, "rien n'a été supprimé") {
 		t.Fatalf("dossier racine accepté : %s", l)
 	}
-	if l := del("1"); !strings.Contains(l, "définitivement") {
+	if l := del("1"); l != "/bibliotheque?type=movie" {
 		t.Fatal(l)
 	}
 	if _, err := os.Stat(a); err == nil {
@@ -603,5 +603,46 @@ func TestChampsAjout(t *testing.T) {
 	}
 	if strings.Contains(b, "Choisir…") || strings.Contains(b, "Lancer une recherche") {
 		t.Errorf("réglages : champs réservés à l'ajout : %s", b)
+	}
+}
+
+// Une série entière se cherche aussi à la main (intégrales comprises), et un profil refusé rouvre sa fenêtre.
+func TestRechercheSerieEtFenetreProfil(t *testing.T) {
+	fs := &fakeSearcher{}
+	e := setup(t, func(d *Deps) { d.Search = fs })
+	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,year,path,monitored,raw) VALUES (5,'series',50,'Ma Série','ma serie',2020,'/data/Series/Ma Serie',1,'{}')`); err != nil {
+		t.Fatal(err)
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	tok := e.csrf(t, "/media/5")
+	resp, _ := e.cli.Get(e.srv.URL + "/media/5/recherche?fragment=1")
+	e.body(t, resp)
+	if fs.target.Season != 0 || !fs.target.Packs {
+		t.Errorf("recherche de la série entière : %+v", fs.target)
+	}
+	resp, _ = e.cli.PostForm(e.srv.URL+"/reglages/profils/sonarr/999", url.Values{"csrf": {tok}, "nom": {"X"}})
+	if l := resp.Header.Get("Location"); !strings.HasPrefix(l, "/reglages/profils?ouvre=%2Freglages%2Fprofils%2Fsonarr%2F999&m=") {
+		t.Errorf("profil refusé : %s", l)
+	}
+	resp, _ = e.cli.PostForm(e.srv.URL+"/activite/supprimer-echecs", url.Values{"csrf": {tok}})
+	if l := resp.Header.Get("Location"); strings.Contains(l, "m=") {
+		t.Errorf("message inutile : %s", l)
+	}
+}
+
+// L'apostrophe du clavier trouve l'apostrophe courbe des titres, dans les suggestions comme dans la bibliothèque.
+func TestRechercheApostrophe(t *testing.T) {
+	e := setup(t)
+	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,year,path,raw) VALUES (9,'movie',90,'L’Attaque du métro 123','l’attaque du métro 123',2009,'/x','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	for _, q := range []string{"Atta", "L'atta", "l’atta", "METRO"} {
+		for _, p := range []string{"/recherche/suggestions?q=", "/bibliotheque?type=all&q="} {
+			resp, _ := e.cli.Get(e.srv.URL + p + url.QueryEscape(q))
+			if b := e.body(t, resp); !strings.Contains(b, `href="/media/9"`) {
+				t.Errorf("%s%s : film introuvable", p, q)
+			}
+		}
 	}
 }

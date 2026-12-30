@@ -66,9 +66,6 @@ func LoadApp(db *sql.DB, app string) (*decide.App, error) {
 	if err := db.QueryRow(`SELECT json FROM arr_config WHERE app=? AND name='qualitydefinition'`, app).Scan(&defs); err != nil {
 		return nil, fmt.Errorf("définitions de qualité %s: %w", app, err)
 	}
-	if a.Sizes, err = decision.ParseQualitySizes([]byte(defs)); err != nil {
-		return nil, err
-	}
 	var list []struct {
 		Quality struct {
 			ID   int    `json:"id"`

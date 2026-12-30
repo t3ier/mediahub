@@ -16,7 +16,7 @@
   <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="{{.Self}}">
   <button type="button" class="btn-icone btn-discret" data-lot-vide title="Annuler la sélection" aria-label="Annuler la sélection">{{icon "fermer"}}</button>
   <strong class="barre-lot-compte" data-lot-compte aria-live="polite">Sélection</strong>
-  <label class="btn btn-discret btn-s"><input type="checkbox" data-lot-tout="lot">Tout</label>
+  <label class="btn btn-icone btn-secondaire" title="Tout sélectionner"><input type="checkbox" class="sr-only" data-lot-tout="lot" aria-label="Tout sélectionner">{{icon "tout"}}</label>
   <button type="submit" name="action" value="rechercher" class="btn-icone btn-secondaire" title="Rechercher le meilleur score pour chaque film et chaque épisode" aria-label="Rechercher">{{icon "recherche"}}</button>
   <button type="button" class="btn-icone btn-danger" data-ouvre="lot-suppr" title="Supprimer" aria-label="Supprimer">{{icon "corbeille"}}</button>
   <dialog id="lot-suppr" class="fenetre fenetre-petite" aria-labelledby="lot-suppr-t">
@@ -24,7 +24,7 @@
     <div class="fenetre-corps">
       <label><input type="checkbox" name="fichiers" value="1"> Supprimer aussi définitivement les dossiers et leurs fichiers</label>
     </div>
-    <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit" name="action" value="supprimer" class="btn-danger">{{icon "corbeille"}}Supprimer</button></div>
+    <div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit" name="action" value="supprimer" class="btn-danger">{{icon "corbeille"}}Supprimer</button></div>
   </dialog>
 </form>
 {{end}}

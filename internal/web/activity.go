@@ -370,7 +370,7 @@ func (s *Server) changeDownload(w http.ResponseWriter, r *http.Request, block bo
 		backToQueue(w, r, "Téléchargement introuvable ou déjà terminé")
 		return
 	}
-	backToQueue(w, r, "Fait")
+	backToQueue(w, r, "")
 }
 
 // activityRemoveMany retire les téléchargements cochés dans la file (mêmes effets que le retrait un par un).
@@ -378,13 +378,12 @@ func (s *Server) activityRemoveMany(w http.ResponseWriter, r *http.Request, sess
 	_ = r.ParseForm()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
 	defer cancel()
-	n := 0
 	for _, v := range r.PostForm["id"] {
-		if id, err := strconv.Atoi(v); err == nil && s.endDownload(ctx, id, false, r.PostFormValue("fichiers") == "1") {
-			n++
+		if id, err := strconv.Atoi(v); err == nil {
+			s.endDownload(ctx, id, false, r.PostFormValue("fichiers") == "1")
 		}
 	}
-	backToQueue(w, r, fmt.Sprintf("Téléchargements retirés : %d", n))
+	backToQueue(w, r, "")
 }
 
 // endDownload clôt le suivi d'un téléchargement, en le mettant en liste de blocage si block. files : le torrent et ses
@@ -417,7 +416,7 @@ func (s *Server) endDownload(ctx context.Context, id int, block, files bool) boo
 func (s *Server) blocklistDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	id, _ := strconv.Atoi(r.PostFormValue("id"))
 	_, _ = s.Store.DB.Exec(`DELETE FROM blocklist WHERE id=?`, id)
-	http.Redirect(w, r, "/activite?onglet=blocklist&m=Entrée+retirée+de+la+liste+de+blocage", http.StatusSeeOther)
+	http.Redirect(w, r, "/activite?onglet=blocklist", http.StatusSeeOther)
 }
 
 // failedEvents : les événements d'échec de l'historique ; groupeEchecs n'en montre qu'un par release répétée.
@@ -451,7 +450,7 @@ func (s *Server) clearFailures(w http.ResponseWriter, r *http.Request, sess *sto
 		s.fail(w, err)
 		return
 	}
-	backToQueue(w, r, "Échecs effacés")
+	backToQueue(w, r, "")
 
 }
 
@@ -573,11 +572,7 @@ func (s *Server) activityPause(w http.ResponseWriter, r *http.Request, sess *sto
 		backToQueue(w, r, "qBittorrent n'a pas répondu : "+fr.Explain("qBittorrent", err.Error()))
 		return
 	}
-	msg := "Téléchargement repris"
-	if pause {
-		msg = "Téléchargement mis en pause"
-	}
-	backToQueue(w, r, msg)
+	backToQueue(w, r, "")
 }
 
 // speedText : le débit toujours en Mo/s, avec une décimale (« 4,2 Mo/s », « 0,3 Mo/s »).

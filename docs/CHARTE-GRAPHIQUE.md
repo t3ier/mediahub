@@ -59,12 +59,12 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 
 ## 5. Boutons et contrôles
 
-- **Trois niveaux** : *plein* (encre) pour l'action principale, une seule par groupe ; *gris* (`btn-secondaire` : fond gris, texte encre) pour les autres ; *simple* (`btn-discret`) pour « Annuler ». Une suppression est en rouge (`btn-danger` plein, ou teinté avec `texte-danger`).
+- **Trois niveaux** : *plein* (encre) pour l'action principale, une seule par groupe ; *gris* (`btn-secondaire` : fond gris, texte encre) pour les autres ; « Annuler » compris ; *simple* (`btn-discret`) pour les symboles seuls. Une suppression est en rouge (`btn-danger` plein, ou teinté avec `texte-danger`).
 - **Libellé de bouton** : 15 px demi-gras sur téléphone, 13 px pour un bouton compact.
 - **Un bouton d'action porte un symbole et un texte** (`{{icon "x"}}Verbe`). Exceptions : « Annuler » (texte seul) ; les listes « Filtrer », « Trier » et les `select` (texte seul) ; fermer, retour et actions d'une ligne de tableau sur grand écran (symbole seul, avec `title` et `aria-label`).
 - **Libellé d'action** : un verbe à l'infinitif. Quand le long ne tient pas, un libellé court distinct (`libelle-court`, `data-court`) est permis : un mot entier, jamais une abréviation, le libellé complet restant en `title`.
-- **Pieds de fenêtre** : toujours visibles. Sur téléphone les boutons se partagent la largeur ; à partir de la deuxième étape d'un formulaire, « Précédent » remplace « Annuler » (la croix reste).
-- **Listes** (`select`, `details.menu-tri`) : grises, à la largeur de leur contenu ; les menus se ferment au clic ailleurs et à Échap.
+- **Pieds de fenêtre** : toujours visibles. Sur téléphone les boutons se partagent la largeur ; « Annuler », « Précédent » et « Suivant » ou « Enregistrer » tiennent sur une seule ligne. Le bouton dit « Enregistrer », sans répéter quoi.
+- **Listes** (`select`, `details.menu-tri`) : grises, à la largeur de leur contenu ; la place de la flèche est réservée sur chaque choix de tri. Une liste ouverte reste entière à l'écran. Les menus se ferment au clic ailleurs et à Échap.
 - **Voir tout** : quand une carte ne montre qu'un extrait, le lien « Voir tout » (simple, chevron) est à droite de son titre, sur la même ligne. Jamais de bouton sous la liste.
 - **Cibles** ≥ 44 px sur téléphone et écran tactile ; contour de focus au clavier seulement (`--contour`, visible après la touche Tab, retiré au premier appui) ; jamais de `outline: none`.
 - **Appui** : tout élément touchable change de fond à l'appui, avec des angles arrondis qui débordent un peu du contenu.
@@ -79,17 +79,17 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Affiches** (`.affiches`, `.affiche`) : grille (Médias) ou rangée qui défile (accueil). Format 2:3, titre et une ligne de détail dessous (la valeur sur laquelle on trie) ; une pastille seulement si un fichier manque ou arrive. Sans affiche, un fond neutre. Au survol, l'affiche grossit légèrement.
 - **Image de tête** (`.heros`) : accueil et fiche, à fond perdu. Titre **en haut à gauche** (`--texte-xl`) sur un voile sombre, bouton en bas sur un second voile, dans les deux thèmes. Sans image de fond, la fiche montre l'affiche centrée.
 - **Carrousel** (accueil) : six images au plus (prochaines sorties puis bibliothèque), défilement au doigt, points pour choisir, avance seul toutes les 7 secondes jusqu'au premier toucher ; immobile si les animations sont réduites.
-- **Sélection multiple** (bibliothèque) : pas de bouton « Sélectionner ». À la souris, la case apparaît en haut à gauche de l'affiche survolée ; au doigt, un appui long sélectionne, puis toucher une affiche la coche. Les actions tiennent dans une **capsule flottante** en bas (au-dessus de la barre d'onglets) : fermer, compte, « Tout », rechercher, supprimer. « Tout » porte aussi sur les titres pas encore affichés. La suppression demande « Êtes-vous sûr ? », sans rien à saisir.
+- **Sélection multiple** (bibliothèque) : pas de bouton « Sélectionner ». À la souris, la case apparaît en haut à gauche de l'affiche survolée ; au doigt, un appui long sélectionne, puis toucher une affiche la coche. Les actions tiennent dans une **capsule flottante** en bas (au-dessus de la barre d'onglets) : fermer, compte, puis trois boutons ronds : tout sélectionner (plein quand tout est coché), rechercher, supprimer. Tout sélectionner porte aussi sur les titres pas encore affichés. La suppression demande « Êtes-vous sûr ? », sans rien à saisir.
 - **Peu de texte** : pas de paragraphe d'introduction sous un titre, ni d'aide qui répète le libellé. Les Réglages sont une liste par groupe (Téléchargements, Bibliothèque, Système) : une ligne par réglage, icône, nom, puis chevron, interrupteur ou bouton, sans description ni trait de séparation.
-- **Page ou fenêtre** : un profil ou un format s'ouvre en page, avec retour ; « Fichiers » et « Import manuel » s'ouvrent en fenêtre venant du bas ; la fenêtre sert aussi aux actions courtes (dupliquer, supprimer, confirmer, résoudre) et à la recherche de releases, dont les résultats arrivent au fur et à mesure.
+- **Page ou fenêtre** : tout ce qui se modifie s'ouvre en fenêtre venant du bas (profil, format, « Fichiers », « Import manuel », tâche, indexeur), comme les actions courtes (dupliquer, supprimer, confirmer, résoudre) et la recherche de releases, dont les résultats arrivent au fur et à mesure. Après une erreur, la fenêtre se rouvre.
 - **Boutons sur téléphone** : rectangulaires dès qu'ils portent un libellé ; ronds seulement sans texte.
-- **Fiche** : image de tête ; actions (sur téléphone, parts égales avec symbole au-dessus, sur deux rangs sous 360 px s'il y en a cinq) ; résumé ; qualité, voix et sous-titres en pastilles. « Réglages » (entre « Fichiers » et « Supprimer ») ouvre les mêmes champs que l'ajout, remplis : profil, dossier racine, type, épisodes surveillés. Pas de volet « Détails ».
+- **Fiche** : image de tête ; actions (sur téléphone, parts égales avec symbole au-dessus) ; résumé ; qualité, voix et sous-titres en pastilles. « Réglages » (entre « Fichiers » et « Supprimer ») ouvre les mêmes champs que l'ajout, remplis : profil, dossier racine, type, épisodes surveillés. Pas de volet « Détails ». « Rechercher » propose « Automatique » ou « Interactive », pour un film comme pour une série entière.
 - **Téléchargement arrêté** (quarantaine ou échec) : un bouton « Résoudre » dans la file ouvre la raison, les fichiers reçus et les choix (importer les épisodes reconnus, chercher une autre version, réessayer, retirer).
 - **Téléchargements** : la barre de progression suffit, ni pourcentage, ni débit, ni temps restant. Épisode au format S01E01, à droite du titre. Sans téléchargement, la carte le dit.
 - **Cases à cocher** : angles de 4 px ; un rond se lit comme un bouton radio.
 - **Fenêtres** : `.fenetre-tete / -corps / -pied` ; sur téléphone, une feuille qui monte du bas, 80 % de l'écran au plus. Un formulaire long est découpé en trois ou quatre étapes. Une confirmation reprend le verbe de l'action.
 - **Fichiers** : le chemin du dossier, puis le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers, avec qualité, score et taille en pastilles. Le changement de dossier se fait dans « Réglages ».
-- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release (qualité et taille en tête, nom ensuite sur trois lignes au plus, bouton rond à droite). Les motifs de rejet se déplient au toucher : jamais dans une infobulle seule.
+- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release : le nom sur deux lignes au plus et le bouton rond à droite, puis des pastilles jamais coupées (qualité, taille, seeders, indexeur, score, motifs), sans l'âge.
 - **Dossiers racines** : communs à tous les types de média.
 
 ## 7. Mise en page et navigation
@@ -105,18 +105,18 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Barre du haut (à partir de 640 px)** : logo, liens en texte, recherche à droite ; l'onglet courant est souligné en rouge.
 - **Recherche** : sur téléphone, à côté du logo, collée au défilement.
 - **Repères** : pas de titre de page en haut, la barre de navigation dit où l'on est. Un bouton de retour sur les sous-pages au téléphone : il ramène à la page d'où l'on vient (filtre et tri compris), et l'onglet de départ reste marqué. Ouverte directement, une fiche dépend de Médias.
-- **Listes longues** : 50 éléments d'abord, les suivants arrivent en bas de page pendant le défilement (un lien « Afficher la suite » sans JavaScript). Le tri et le filtre portent toujours sur toute la liste.
+- **Listes longues** : 50 éléments d'abord, les suivants arrivent seuls avant le bas de page. Rien à toucher : un anneau si l'attente se voit, « Réessayer » si le chargement échoue. Le tri et le filtre portent toujours sur toute la liste.
 - **Accueil** : image de tête (prochaine sortie, sinon un média de la bibliothèque qui change chaque jour), lien « manquants » s'il y en a, rangées Prochaines sorties, films et séries (ordre différent chaque jour), puis Stockage. Ni téléchargements en cours ni « derniers arrivés ».
 - **Agenda** : pas de carte englobante. La date sert de séparateur (« Jeudi 07/01/2027 » à gauche, « Dans 12 jours » à droite), suivie des sorties du jour ; titre puis épisode à sa droite ; une pastille seulement pour « Présent » ou « Manquant ».
 - **Activité** : un seul graphique de charge avec sa légende, échelle en pourcentage à gauche et débit à droite ; au survol ou au toucher, un trait, un point sur chaque courbe et une infobulle alignée (couleur, nom, valeur). La file se cherche, se filtre et se trie sur une seule ligne. Pas d'onglet Journal. Les échecs identiques de l'historique sont regroupés (« 5 fois ») ; « Supprimer les échecs » les efface.
-- **Recherche interactive** : deux listes « Afficher » et « Trier » au-dessus des résultats ; sur téléphone, les motifs de rejet ont leur propre ligne, leur bouton ne bouge pas quand on l'ouvre.
-- **Agenda** : intertitres de période (Aujourd'hui, Cette semaine, Ce mois-ci, puis le mois), date en grand à gauche, grande vignette et titre. Chaque ligne est légèrement éclairée par sa propre image, floutée et fondue vers la droite (`--force-ambiance-legere`).
+- **Recherche interactive** : au-dessus des résultats, le tri et « Masquer les qualités hors profil » sur une ligne et à la même hauteur ; la liste « Afficher » en plus sur grand écran.
+- **Agenda** : intertitres de période (Aujourd'hui, Cette semaine, Ce mois-ci, puis le mois), date en grand à gauche, grande vignette et titre. Chaque image diffuse un halo très léger qui la dépasse et se fond en haut, en bas et sur les côtés (`--force-ambiance-legere`, `--fondu-halo`).
 
 ## 8. Chargement, performance et images
 
 - **Navigation sans rechargement** (`app.js`, « navigation sans recharger la page ») : un lien interne ne remplace que le contenu ; la barre d'onglets et la recherche restent en place. L'onglet touché est marqué et son titre affiché aussitôt. Une page déjà vue revient telle quelle, à la même position, puis se met à jour en silence (seul ce qui a changé est touché). Une page nouvelle montre un squelette. Session expirée, nouvelle version ou réponse inattendue : navigation classique. Toute initialisation propre à une page passe par `equipePage()`, qui doit pouvoir être rappelée sans effet double.
 - **Squelettes** à la forme exacte de la page attendue (`squelettePage`), avec les classes des vraies pages : rien ne bouge à l'arrivée du contenu. Ils pulsent en opacité, sans reflet qui glisse. Une nouvelle page principale demande son squelette.
-- **Mouvements** : sur téléphone, une sous-page entre par la droite et le retour la ramène par la gauche ; un onglet glisse du côté où il se trouve dans la barre (36 px, 420 ms, courbe de ressort) après que l'ancienne page s'est effacée sur place (120 ms), et le trait rouge de la barre le rejoint en 450 ms. Rien ne change dans la page pendant le mouvement : contenu reçu et mise à jour attendent la fin. Rien au premier affichage ni en mouvement réduit. À l'ouverture, l'accueil et la fiche d'un titre à ajouter restent sans animation. Affiches et vignettes de l'Agenda apparaissent en fondu une fois chargées.
+- **Mouvements** : une sous-page entre par la droite et le retour ramène la page par la gauche, accueil et bouton retour du navigateur compris ; un onglet glisse du côté où il se trouve dans la barre (36 px, 420 ms, courbe de ressort) après que l'ancienne page s'est effacée sur place (120 ms), et le trait rouge de la barre le rejoint en 450 ms. Rien ne change dans la page pendant le mouvement : contenu reçu et mise à jour attendent la fin. Rien au premier affichage ni en mouvement réduit. À l'ouverture, l'accueil et la fiche d'un titre à ajouter restent sans animation. Affiches et vignettes de l'Agenda apparaissent en fondu une fois chargées. S'animent aussi : l'ouverture d'un menu et d'une saison, le contenu d'un onglet ou d'un tri, une affiche cochée, la capsule de sélection, une ligne retirée. Opacité et transformation seulement.
 - **Tirer pour actualiser** met la page à jour sur place. **Retoucher l'onglet courant** remonte en haut.
 - **Barre de progression fine** pour les envois de formulaire et les changements de tri ou de page.
 - **Mise à jour immédiate** de l'écran pour les actions réversibles, avec retour arrière si le serveur refuse ; jamais pour une suppression.
@@ -190,12 +190,12 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Imports** : le suivi et les imports ont leur propre boucle ; une recherche de plusieurs heures ne les retarde jamais.
 - **Titre d’onglet** : « mediahub - Page ».
 - **Activité** : un téléchargement en cours d’import affiche « import en cours » ; les pastilles des onglets et des filtres se mettent à jour toutes les 5 secondes.
-- **Tâches planifiées** : une fréquence, des jours cochés, puis des heures précises ou une plage horaire ; la liste dit la planification en clair et le prochain passage. Triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes.
+- **Tâches planifiées** : une fréquence, des jours cochés, puis des heures précises ou une plage horaire ; la liste dit la planification en clair et le prochain passage. Triées par nom ; une tâche en cours montre « En cours » et une barre (avec faites/total quand il est connu), actualisée toutes les 3 secondes. La fenêtre « Modifier » : interrupteur, fréquence, sept jours en boutons sur une ligne, puis une heure par ligne (croix pour la retirer, « Ajouter une heure »).
 - **File d’activité** : « import en cours » est une pastille orange pleine, avec la barre de l’import ; ordre par défaut : import en cours, terminé, en cours, puis le reste.
 - **Résoudre** : série en quarantaine, un tableau fichier par fichier (épisode reconnu, fichier en place, champ « Langues des releases MULTi » dans la fiche, numéro modifiable) ; film, choix de la vidéo à importer.
 - **Anime** : un fichier « S01E1156 » dont la saison 1 n’a pas cet épisode est lu comme le numéro absolu 1156.
 - **File d’activité** : une quarantaine est à 100 % et remonte sous l’import en cours.
-- **Recherche interactive** : au survol du score (au toucher sur téléphone), une étiquette par format personnalisé (« Nom +900 »).
+- **Recherche interactive** : au survol du score ou des motifs (au toucher sur téléphone), la même infobulle, une étiquette par format personnalisé (« Nom +900 ») ou par motif de rejet.
 - **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
 - **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
@@ -206,7 +206,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Langues des « MULTi »** : champ « Langues des releases MULTi » dans la fiche de chaque indexeur ; aucune règle propre à un tracker.
 - **Points d’un profil** : les fichiers gardent leurs étiquettes, leur score est recalculé à l’enregistrement.
 - **Champ à plusieurs choix** : pastilles dans le champ, liste défilante avec drapeaux, dans le flux de la fenêtre.
-- **Recherche interactive** : pastille « Masquer les qualités non souhaitées », active par défaut, retirée par sa croix.
+- **Recherche interactive** : « Masquer les qualités hors profil » est actif par défaut ; un appui affiche tout, un second masque à nouveau.
 - **Fenêtres** : un champ par ligne, aussi sur ordinateur. Réglages courts : libellé et explication à gauche, contrôle à droite (`.option-ligne`, à ne pas confondre avec `.reglage` de la page Réglages).
 - **Fenêtres** : fermer abandonne la saisie ; la réouverture montre les valeurs enregistrées, à la première étape. Toucher la zone assombrie ferme toujours la fenêtre.
 - **Manquants** : colonnes Diffusion, Statut, Dernier résultat (une phrase : nombre de releases, motif de refus ou erreur).
@@ -221,4 +221,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Ajout d'un média** : profil et dossier racine sont vides (« Choisir… ») et obligatoires ; chaque type dit ce qu'il est.
 - **Profils de qualité** : une seule liste, valable pour les films et les séries.
 - **Réglages** : « Thème » et « Déconnexion » sont deux boutons tout en haut. Pas de page Santé : la notification de test est dans Notifications.
-- **Listes de tri et de filtre** : largeur minimale `--larg-menu-tri`, pour que la flèche du choix ne l'élargisse pas.
+- **Messages** : une bulle seulement pour une erreur ou un résultat invisible à l'écran (recherche lancée, test, nommage). Jamais « Fait », « Enregistré » ou « Supprimé » quand la page le montre déjà.
+- **Langues** : un drapeau pour chaque langue connue (`internal/langue`, `img/drapeaux.svg`), son nom au survol ; une langue inconnue n'est pas citée.
+- **Taille des releases** : aucun réglage par qualité. Une seule limite dans le moteur, 2 Go par minute, sans minimum.
+- **Recherche dans la bibliothèque et la file** : les accents, les majuscules et la forme des apostrophes, tirets et points ne comptent pas.

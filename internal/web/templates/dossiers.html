@@ -22,7 +22,7 @@
     <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" value="{{.Path}}" required autocomplete="off"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p>
     <p class="aide">Le nouveau dossier doit déjà exister. {{if .Used}}Les {{.Used}} média(s) rangés ici suivront le nouveau chemin dans mediahub, mais <strong>aucun fichier n'est déplacé</strong> : fais-le toi-même sur le serveur (dossier renommé ou remonté ailleurs).{{else}}Aucun média n'utilise ce dossier.{{end}}</p></div>
   </div>
-  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+  <div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
 </form>
 </dialog>
 {{end}}
@@ -32,13 +32,13 @@
   <div class="fenetre-corps">
     <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" required autocomplete="off" placeholder="/data/media/series"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p><p class="aide">Le dossier doit déjà exister sur le serveur : mediahub ne le crée pas.</p></div>
   </div>
-  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
+  <div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
 </form>
 </dialog>
 <dialog id="parcourir" class="fenetre fenetre-petite" aria-labelledby="parcourir-t">
 <div class="fenetre-tete"><span class="puce accent">{{icon "dossier"}}</span><div><h2 id="parcourir-t">Choisir un dossier</h2><p class="muted">Dossiers du serveur mediahub.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
 <div class="fenetre-corps" data-parcours-corps></div>
-<div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="button" data-choisir="" disabled>{{icon "valide"}}Choisir ce dossier</button></div>
+<div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="button" data-choisir="" disabled>{{icon "valide"}}Choisir ce dossier</button></div>
 </dialog>
 
 <dialog id="aide-ecriture" class="fenetre fenetre-petite" aria-labelledby="aide-ecriture-t">

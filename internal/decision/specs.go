@@ -1,7 +1,6 @@
 package decision
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -24,9 +23,7 @@ func reject(code, format string, a ...any) *Rejection {
 const (
 	RejQualityNotWanted      = "QualityNotWanted"
 	RejMinimumScore          = "CustomFormatMinimumScore"
-	RejBelowMinimumSize      = "BelowMinimumSize"
 	RejAboveMaximumSize      = "AboveMaximumSize"
-	RejUnknownRuntime        = "UnknownRuntime"
 	RejDiskCutoffMet         = "DiskCutoffMet"
 	RejDiskHigherPreference  = "DiskHigherPreference"
 	RejDiskHigherRevision    = "DiskHigherRevision"
@@ -59,32 +56,9 @@ func (p *Profile) CheckMinimumScore(score int, formatNames []string, what string
 	return nil
 }
 
-// QualitySize : taille minimale / maximale d'une qualité, en Mo par minute (nil = non définie ; max 0 = illimitée).
-type QualitySize struct {
-	Min *float64
-	Max *float64
-}
-
-// ParseQualitySizes lit /api/v3/qualitydefinition : identifiant de qualité → tailles.
-func ParseQualitySizes(raw []byte) (map[int]QualitySize, error) {
-	var in []struct {
-		Quality struct {
-			ID int `json:"id"`
-		} `json:"quality"`
-		MinSize *float64 `json:"minSize"`
-		MaxSize *float64 `json:"maxSize"`
-	}
-	if err := json.Unmarshal(raw, &in); err != nil {
-		return nil, err
-	}
-	out := map[int]QualitySize{}
-	for _, d := range in {
-		out[d.Quality.ID] = QualitySize{Min: d.MinSize, Max: d.MaxSize}
-	}
-	return out, nil
-}
-
-const megabyte = 1024 * 1024
+// MaxPerMinute : seule limite de taille, la même pour toutes les qualités (décision du 30/12/2026) : 2 Go par minute.
+// Aucun minimum. Écart voulu avec Sonarr et Radarr, dont les tailles par qualité bloquaient de bonnes releases.
+const MaxPerMinute = 2 << 30
 
 func humanSize(b float64) string {
 	units := []string{"B", "KB", "MB", "GB", "TB"}
@@ -96,29 +70,21 @@ func humanSize(b float64) string {
 	return fmt.Sprintf("%.1f %s", b, units[i])
 }
 
-func checkSize(size int64, runtime int, q QualitySize, label string) *Rejection {
-	if q.Min != nil {
-		min := *q.Min * megabyte * float64(runtime)
-		if float64(size) < min {
-			return reject(RejBelowMinimumSize, "%s is smaller than minimum allowed %s (for %s)", humanSize(float64(size)), humanSize(min), label)
-		}
-	}
-	if q.Max != nil && *q.Max != 0 {
-		max := *q.Max * megabyte * float64(runtime)
-		if float64(size) > max {
-			return reject(RejAboveMaximumSize, "%s is larger than maximum allowed %s (for %s)", humanSize(float64(size)), humanSize(max), label)
-		}
+func checkSize(size int64, runtime int, label string) *Rejection {
+	if max := int64(runtime) * MaxPerMinute; size > max {
+		return reject(RejAboveMaximumSize, "%s is larger than maximum allowed %s (for %s)", humanSize(float64(size)), humanSize(float64(max)), label)
 	}
 	return nil
 }
 
-// SonarrSize : AcceptableSizeSpecification de Sonarr. runtimes = durée de chaque épisode concerné
-// (0 = inconnue, repli sur seriesRuntime). Les spéciaux et tailles inconnues sont acceptés.
-// defaultRuntime45 : la série n'a pas de durée mais tous les épisodes sortent dans les 24 h du premier de la saison
-// (décision à prendre par l'appelant, qui connaît le calendrier).
-func SonarrSize(size int64, special bool, seriesRuntime int, runtimes []int, q QualitySize) *Rejection {
-	if special || size == 0 {
+// SonarrSize contrôle la taille d'une release de série. runtimes = durée de chaque épisode concerné (0 = inconnue, repli
+// sur seriesRuntime, sinon 45 min). Les spéciaux sont acceptés.
+func SonarrSize(size int64, special bool, seriesRuntime int, runtimes []int) *Rejection {
+	if special || len(runtimes) == 0 {
 		return nil
+	}
+	if seriesRuntime <= 0 {
+		seriesRuntime = 45
 	}
 	total := 0
 	for _, r := range runtimes {
@@ -128,25 +94,19 @@ func SonarrSize(size int64, special bool, seriesRuntime int, runtimes []int, q Q
 			total += seriesRuntime
 		}
 	}
-	if total == 0 {
-		return reject(RejUnknownRuntime, "Runtime of all episodes is 0, unable to validate size until it is available")
-	}
 	label := fmt.Sprintf("%dmin", total)
 	if len(runtimes) != 1 {
 		label = fmt.Sprintf("%dx %dmin", len(runtimes), total)
 	}
-	return checkSize(size, total, q, label)
+	return checkSize(size, total, label)
 }
 
-// RadarrSize : AcceptableSizeSpecification de Radarr (durée par défaut 110 min ; le minimum s'applique toujours).
-func RadarrSize(size int64, movieRuntime int, movieTitle string, q QualitySize) *Rejection {
-	if size == 0 {
-		return nil
-	}
-	if movieRuntime == 0 {
+// RadarrSize contrôle la taille d'une release de film (110 min quand la durée est inconnue).
+func RadarrSize(size int64, movieRuntime int, movieTitle string) *Rejection {
+	if movieRuntime <= 0 {
 		movieRuntime = 110
 	}
-	return checkSize(size, movieRuntime, q, movieTitle)
+	return checkSize(size, movieRuntime, movieTitle)
 }
 
 // DiskFile est un fichier existant que la release remplacerait.
