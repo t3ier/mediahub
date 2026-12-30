@@ -75,7 +75,7 @@
     <label>Type <select name="serie_type" autocomplete="off"><option value="standard">Standard : saisons et épisodes</option><option value="anime"{{if eq .Type "anime"}} selected{{end}}>Anime : épisodes numérotés à la suite</option><option value="daily"{{if eq .Type "daily"}} selected{{end}}>Quotidienne : une émission par date</option></select></label>
     <label>Épisodes surveillés <select name="episodes" autocomplete="off">{{if .Edit}}<option value="">Garder la sélection actuelle</option>{{end}}<option value="all">Tous</option><option value="future">À venir seulement</option><option value="none">Aucun</option></select></label>
     {{else}}
-    <label>Disponibilité minimale <select name="disponibilite" autocomplete="off"><option value="released">Sorti</option><option value="inCinemas"{{if eq .Dispo "inCinemas"}} selected{{end}}>En salles</option><option value="announced"{{if eq .Dispo "announced"}} selected{{end}}>Annoncé</option></select></label>
+    <label>Disponibilité minimale <select name="disponibilite" autocomplete="off">{{if not (or (eq .Dispo "") (eq .Dispo "released") (eq .Dispo "inCinemas") (eq .Dispo "announced"))}}<option value="" selected>Garder le réglage actuel</option>{{end}}<option value="released">Sorti</option><option value="inCinemas"{{if eq .Dispo "inCinemas"}} selected{{end}}>En salles</option><option value="announced"{{if eq .Dispo "announced"}} selected{{end}}>Annoncé</option></select></label>
     {{end}}
     {{if not .Edit}}<label><input type="checkbox" name="recherche" value="1" checked> Lancer une recherche après l'ajout</label>{{end}}
 {{end}}

@@ -456,6 +456,9 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	}
 	_ = s.Store.DB.QueryRow(`SELECT COALESCE(quality_profile_id,0), series_type, COALESCE(CASE WHEN json_valid(raw) THEN json_extract(raw,'$.minimumAvailability') END,'') FROM media WHERE id=?`, id).
 		Scan(&d.Reglages.ProfileID, &d.Reglages.Type, &d.Reglages.Dispo)
+	if !slices.ContainsFunc(d.Reglages.Profiles, func(p addmedia.Profile) bool { return p.ID == d.Reglages.ProfileID }) {
+		d.Reglages.ProfileID = 0 // profil supprimé : à choisir, jamais le premier de la liste d'office
+	}
 	d.CanSearch = s.Search != nil
 	d.Live = summarize(s.liveQueue(r.Context(), id))
 	d.Overview = s.overviewFR(r.Context(), id, d.M.Kind, int(d.Tmdb.Int64), int(d.Tvdb.Int64), d.Overview)

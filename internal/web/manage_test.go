@@ -95,6 +95,23 @@ func TestManageMedia(t *testing.T) {
 		t.Error("actions attendues sur la fiche")
 	}
 
+	// profil supprimé, dossier hors des racines, disponibilité inconnue : la fenêtre « Réglages » ne choisit rien à la place de l'utilisateur
+	db.Exec(`UPDATE media SET quality_profile_id=99, raw='{"minimumAvailability":"tba"}' WHERE id=2`)
+	resp, _ = e.cli.Get(e.srv.URL + "/media/2")
+	orphelin := e.body(t, resp)
+	if !strings.Contains(orphelin, `<option value="" selected disabled>Choisir…`) || !strings.Contains(orphelin, "Garder le réglage actuel") ||
+		!strings.Contains(strings.ReplaceAll(orphelin, `\`, "/"), `<option value="/data/Films" selected>`) {
+		t.Error("réglages : une valeur absente des listes est remplacée d'office")
+	}
+	var avant, apres string
+	db.QueryRow(`SELECT path FROM media WHERE id=2`).Scan(&avant)
+	post("/media/2/reglages", url.Values{"profil": {"8"}, "racine": {"/data/Films"}, "disponibilite": {""}})
+	var dispo string
+	db.QueryRow(`SELECT path, json_extract(raw,'$.minimumAvailability') FROM media WHERE id=2`).Scan(&apres, &dispo)
+	if avant != apres || dispo != "tba" {
+		t.Errorf("réglages enregistrés sans changement : dossier %q → %q, disponibilité %q", avant, apres, dispo)
+	}
+
 	// recherche interactive : titres multiples, rejet traduit, erreur d'indexeur visible
 	resp, _ = e.cli.Get(e.srv.URL + "/media/1/recherche")
 	b := e.body(t, resp)

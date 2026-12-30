@@ -636,7 +636,8 @@ fieldset.champ { border: 0; padding: var(--e0); }
 .affiche > label.affiche-coche { position: absolute; inset: var(--e0) auto auto var(--e0); z-index: 1; display: flex; align-items: flex-start; justify-content: flex-start; padding: var(--e2); opacity: 0; pointer-events: none; transition: opacity var(--duree) var(--sortie); }
 @media (hover: hover) { .affiche:hover > label.affiche-coche, .affiche:focus-within > label.affiche-coche { opacity: 1; pointer-events: auto; } }
 #bibliotheque:has(.affiche-coche > input:checked) .affiche > label.affiche-coche { inset: var(--e0); opacity: 1; pointer-events: auto; }
-#bibliotheque .affiche { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+#bibliotheque .affiche { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#bibliotheque .affiche :is(a, img) { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .affiche-coche > input { width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
 .affiche:has(.affiche-coche > input:checked) .affiche-image { box-shadow: inset 0 0 0 var(--trait-fort) var(--texte); opacity: 0.6; }
 .entete-filtres { flex-wrap: wrap; }
