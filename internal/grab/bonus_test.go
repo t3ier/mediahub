@@ -2,18 +2,32 @@ package grab
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"mediahub/internal/observe"
 	"mediahub/internal/qbit"
+	"mediahub/internal/torrent"
 )
 
-// Le bonus d'indexeur départage les releases d'une recherche ; il n'est pas enregistré et ne relance rien.
+// bonus règle le score bonus d'un indexeur.
+func (e *env) bonus(name string, points int) {
+	if _, err := e.st.DB.Exec(`INSERT INTO arr_config(app,name,json) VALUES('sonarr','indexer',?)`,
+		fmt.Sprintf(`[{"name":%q,"fields":[{"name":"mhBonus","value":%d}]}]`, name, points)); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// Le bonus d'indexeur compte comme un format personnalisé ; le score enregistré reste sans lui.
 func TestBonusIndexeur(t *testing.T) {
 	e := newEnv(t, 1)
-	e.svc.Bonus = map[string]int{"favori": 500}
-	bonus := func(c observe.Candidate) observe.Candidate { c.Result.Bonus = e.svc.Bonus[c.Item.Indexer]; return c }
+	e.bonus("favori", 500)
+	points := observe.Bonuses(e.st.DB)
+	bonus := func(c observe.Candidate) observe.Candidate { c.Result.Bonus = points[c.Item.Indexer]; return c }
 	n, errs := e.svc.Process(context.Background(), []observe.Candidate{
 		bonus(e.cand("/a.torrent", "public", 1000, 5, 50, "")), bonus(e.cand("/b.torrent", "favori", 700, 5, 3, ""))}, e.now)
 	if n != 1 || len(errs) != 0 || e.count(`SELECT COUNT(*) FROM download WHERE indexer='favori' AND score=700`) != 1 {
@@ -26,9 +40,9 @@ func TestBonusIndexeur(t *testing.T) {
 	if why := e.svc.overlap(bonus(e.cand("/c.torrent", "public", 1300, 5, 50, ""))); why != "" {
 		t.Errorf("release nettement meilleure refusée : %s", why)
 	}
-	// un bonus seul ne lance pas un second téléchargement
+	// la même release du même indexeur a le même score : elle ne relance rien
 	if e.svc.overlap(bonus(e.cand("/b.torrent", "favori", 700, 5, 3, ""))) == "" {
-		t.Error("à score égal, le bonus ne doit rien relancer")
+		t.Error("à score égal, rien ne doit être relancé")
 	}
 }
 
@@ -45,8 +59,55 @@ func TestBonusPack(t *testing.T) {
 		t.Error("l'avance du bonus doit compter dans l'écart minimal")
 	}
 	a.Result.Score, a.Result.Bonus, b.Result.Bonus = 700, 300, 0
-	if e.svc.improves(a, b) {
-		t.Error("un bonus seul ne doit pas lancer un second téléchargement")
+	if !e.svc.improves(a, b) {
+		t.Error("700 + 300 contre 600 : l'écart de 400 suffit")
+	}
+}
+
+// Le fichier en place vaut 2550 ; la même note chez un indexeur à 300 points l'emporte, à la recherche comme à l'import,
+// puis plus rien ne le remplace : ni la même release, ni une release à 2850 tout compris.
+func TestBonusImport(t *testing.T) {
+	e := newEnv(t, 1)
+	e.bonus("favori", 300)
+	dir := filepath.Join(e.root, "Films", "Film (2024) {tmdb-1}")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "Film.mkv"), []byte("ancien"), 0o644)
+	if _, err := e.st.DB.Exec(`INSERT INTO media_file(media_id,src_id,relative_path,size,quality,custom_format_score,raw) VALUES(1,1,'Film.mkv',10,'WEBDL-1080p',2550,'{"quality":{"quality":{"id":5}}}')`); err != nil {
+		t.Fatal(err)
+	}
+	if e.svc.replacesFile(1, "Film.mkv", "movie", 10, 5, 2550, "public") || !e.svc.replacesFile(1, "Film.mkv", "movie", 10, 5, 2550, "favori") {
+		t.Fatal("à l'import, seul le bonus fait la différence")
+	}
+	c := e.cand("/a.torrent", "favori", 2550, 5, 5, "")
+	c.Result.Bonus = 300
+	if n, errs := e.svc.Process(context.Background(), []observe.Candidate{c}, e.now); n != 1 || len(errs) != 0 {
+		t.Fatal(n, errs)
+	}
+	hash, _ := torrent.InfoHash([]byte(torrentA))
+	dl := filepath.Join(e.root, "downloads", "x")
+	os.MkdirAll(dl, 0o755)
+	os.WriteFile(filepath.Join(dl, "Film.mkv"), []byte(strings.Repeat("v", 5000)), 0o644) // même nom que l'ancien fichier
+	e.q.list["mh-films"] = []qbit.Torrent{{Hash: hash, Category: "mh-films", ContentPath: dl, State: "stalledUP", Progress: 1}}
+	for i := 0; i < 2; i++ {
+		e.now = e.now.Add(time.Minute)
+		if err := e.svc.Track(context.Background(), e.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.count(`SELECT COUNT(*) FROM media_file WHERE media_id=1 AND src_id<0 AND custom_format_score=2550`) != 1 {
+		t.Fatal("la release favorisée doit avoir remplacé le fichier")
+	}
+	var id int64
+	var rel string
+	_ = e.st.DB.QueryRow(`SELECT id, relative_path FROM media_file WHERE media_id=1`).Scan(&id, &rel)
+	if observe.FileBonuses(e.st.DB, 1)[id] != 300 {
+		t.Error("le score affiché doit compter le bonus")
+	}
+	if e.svc.replacesFile(1, rel, "movie", 10, 5, 2550, "favori") || e.svc.replacesFile(1, rel, "movie", 10, 5, 2850, "public") {
+		t.Error("à score égal, bonus compris, le fichier doit rester")
+	}
+	if e.svc.eligible(c) == "" {
+		t.Error("la même release ne doit pas être reprise")
 	}
 }
 

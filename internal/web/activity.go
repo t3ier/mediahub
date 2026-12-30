@@ -182,7 +182,8 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 		}
 		d.Sorts, d.SortLabel = sortQueue(d.Queue, r.URL.Query())
 		filterQueue(&d, r)
-	case "historique":
+	case "historique": // comme Médias : la page n contient tout ce qui précède, la liste s'allonge au défilement
+		page := min(max(1, atoi(r.URL.Query().Get("page"))), 1<<20)
 		d.Event = r.URL.Query().Get("evenement")
 		where := ""
 		var args []any
@@ -191,13 +192,17 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			args = append(args, d.Event)
 		}
 		// MAX(id) : les autres colonnes viennent alors de la dernière des lignes regroupées (SQLite).
-		rows, err := db.Query(`SELECT MAX(id), COUNT(*), at, event, title, detail, kind, media_src_id FROM history`+where+groupeEchecs+` ORDER BY 1 DESC`, args...)
+		rows, err := db.Query(`SELECT MAX(id), COUNT(*), at, event, title, detail, kind, media_src_id FROM history`+where+groupeEchecs+` ORDER BY 1 DESC LIMIT ?`, append(args, page*pageSize+1)...)
 		if err != nil {
 			s.fail(w, err)
 			return
 		}
 		defer rows.Close()
 		for rows.Next() {
+			if len(d.History) == page*pageSize {
+				d.Next = fmt.Sprintf("/activite?onglet=historique&evenement=%s&page=%d", url.QueryEscape(d.Event), page+1)
+				break
+			}
 			var h histRow
 			var at string
 			var msrc int

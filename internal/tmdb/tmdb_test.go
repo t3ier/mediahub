@@ -28,6 +28,10 @@ func TestRefreshEpisodes(t *testing.T) {
 	ins(1, 111, "Alignee", "continuing")    // S1 : 2 épisodes, S2 : 1 connu ; TMDB S2 en a 3
 	ins(2, 222, "Divergente", "continuing") // S1 : 2 connus mais TMDB en annonce 5 : numérotation différente
 	ins(3, 333, "Finie", "ended")
+	ins(4, 444, "Numerotee", "ended") // numérotation TMDB : une saison passée incomplète se complète
+	db.Exec(`INSERT INTO setting(key,value) VALUES('numbering.tmdb.4','x')`)
+	ep(4, 1, 1, 1)
+	ep(4, 2, 2, 1)
 	ep(1, 1, 1, 1)
 	ep(1, 2, 1, 2)
 	ep(1, 3, 2, 1)
@@ -36,9 +40,7 @@ func TestRefreshEpisodes(t *testing.T) {
 	ep(2, 3, 2, 1)
 	ep(3, 1, 1, 1)
 
-	var calls []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls = append(calls, r.URL.Path)
 		if r.URL.Query().Get("api_key") != "k" {
 			w.WriteHeader(401)
 			return
@@ -48,6 +50,14 @@ func TestRefreshEpisodes(t *testing.T) {
 			fmt.Fprint(w, `{"seasons":[{"season_number":0,"episode_count":2},{"season_number":1,"episode_count":2},{"season_number":2,"episode_count":3}]}`)
 		case "/tv/111/season/2":
 			fmt.Fprint(w, `{"episodes":[{"id":901,"episode_number":1,"name":"Un"},{"id":902,"episode_number":2,"name":"Deux","air_date":"2026-12-20","runtime":24},{"id":903,"episode_number":3,"name":"Trois","air_date":"2026-12-27"}]}`)
+		case "/tv/333":
+			fmt.Fprint(w, `{"seasons":[{"season_number":1,"episode_count":1}]}`)
+		case "/tv/333/season/1", "/tv/444/season/2":
+			fmt.Fprint(w, `{"episodes":[{"id":905,"episode_number":1,"name":"Un"}]}`)
+		case "/tv/444":
+			fmt.Fprint(w, `{"seasons":[{"season_number":1,"episode_count":2},{"season_number":2,"episode_count":1}]}`)
+		case "/tv/444/season/1":
+			fmt.Fprint(w, `{"episodes":[{"id":906,"episode_number":1,"name":"Un"},{"id":907,"episode_number":2,"name":"Oublié","air_date":"2020-01-08"}]}`)
 		case "/tv/222":
 			fmt.Fprint(w, `{"seasons":[{"season_number":1,"episode_count":5},{"season_number":2,"episode_count":3}]}`)
 		default:
@@ -60,13 +70,16 @@ func TestRefreshEpisodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum.Series != 2 || sum.Added != 2 || len(sum.Divergent) != 1 || !strings.HasPrefix(sum.Divergent[0], "Divergente (saison 1 : 5 épisodes chez TMDB, 2") || sum.Errors != 0 {
+	if sum.Series != 4 || sum.Added != 3 || len(sum.Divergent) != 1 || !strings.HasPrefix(sum.Divergent[0], "Divergente (saison 1 : 5 épisodes chez TMDB, 2") || sum.Errors != 0 {
 		t.Fatalf("%+v", sum)
 	}
 	var n int
 	db.QueryRow(`SELECT COUNT(*) FROM episode WHERE media_id=1 AND season=2`).Scan(&n)
 	if n != 3 {
 		t.Fatalf("série alignée : %d épisodes en saison 2", n)
+	}
+	if db.QueryRow(`SELECT COUNT(*) FROM episode WHERE media_id=4 AND season=1 AND number=2 AND monitored=1`).Scan(&n); n != 1 {
+		t.Fatal("épisode diffusé d'une saison passée non ajouté")
 	}
 	var title, air string
 	var rt int
@@ -82,11 +95,6 @@ func TestRefreshEpisodes(t *testing.T) {
 	sum, _ = RefreshEpisodes(context.Background(), db, c)
 	if sum.Added != 0 {
 		t.Fatalf("rejeu : %+v", sum)
-	}
-	for _, p := range calls {
-		if strings.Contains(p, "333") {
-			t.Error("une série terminée ne doit pas être interrogée")
-		}
 	}
 	// la clé n'apparaît jamais dans les erreurs
 	bad := &Client{Base: srv.URL, Key: "mauvaise", HTTP: srv.Client()}

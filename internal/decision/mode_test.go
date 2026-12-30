@@ -32,7 +32,7 @@ func TestModeDefinition(t *testing.T) {
 		{"définition : jamais une définition inférieure", ModeDefinition, bluray, hd, []int{1}, []int{2}, false},
 		{"définition : le REPACK d'une autre source ne compte pas", ModeDefinition, bluray, repack, []int{2}, []int{1}, false},
 	} {
-		got := parse(c.mode).IsUpgradable(s, c.cur, c.curF, c.next, c.newF)
+		got := parse(c.mode).up(s, c.cur, c.curF, c.next, c.newF)
 		if (got == RejectNone) != c.ok {
 			t.Errorf("%s : %v", c.name, got)
 		}

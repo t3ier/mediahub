@@ -77,7 +77,7 @@ var rejections = []struct {
 	{regexp.MustCompile(`^Not enough seeders: (\d+)\. Minimum seeders: (\d+)$`), "Pas assez de seeders : %s (minimum %s)"},
 	{regexp.MustCompile(`^Unknown Series or Movie$`), "Série ou film inconnu de la bibliothèque"},
 	{regexp.MustCompile(`^Quality profile not found$`), "Profil de qualité introuvable"},
-	{regexp.MustCompile(`^Episode is not in mediahub's library.*$`), "Épisode absent de la bibliothèque de mediahub (liste des épisodes non actualisée)"},
+	{regexp.MustCompile(`^Episode is not in mediahub's library: (.+)$`), "La release contient un épisode que la série n'a pas dans mediahub : %s"},
 }
 
 // Rejection traduit un motif de rejet du moteur de décision. Un message inconnu est renvoyé tel quel.

@@ -30,6 +30,7 @@ func (s *Service) rank(c observe.Candidate) int {
 
 // beats : a remplace avantageusement b. Jamais de baisse de score ni de qualité ; au moins l'un des deux progresse.
 func (s *Service) beats(a, b observe.Candidate) bool {
+	a, b = withBonus(a), withBonus(b)
 	ra, rb := s.rank(a), s.rank(b)
 	if use, yes := s.prefer(a, b); use {
 		return yes
@@ -45,7 +46,7 @@ func (s *Service) prefer(a, b observe.Candidate) (use, yes bool) {
 	if s.Prefer == nil {
 		return false, false
 	}
-	return s.Prefer(a, b)
+	return s.Prefer(withBonus(a), withBonus(b))
 }
 
 func (s *Service) scoreFirst(a, b observe.Candidate) bool {
@@ -63,13 +64,8 @@ func (s *Service) quality(a, b observe.Candidate) int {
 }
 
 // improves : a surclasse b assez pour justifier un second téléchargement (écart minimal du profil).
-// L'avance d'un indexeur favorisé compte pour b, jamais pour a : un bonus seul ne lance pas de second téléchargement.
 func (s *Service) improves(a, b observe.Candidate) bool {
-	if lead := b.Result.Bonus - a.Result.Bonus; lead > 0 {
-		r := *b.Result
-		r.Score += lead
-		b.Result = &r
-	}
+	a, b = withBonus(a), withBonus(b)
 	if !s.beats(a, b) {
 		return false
 	}
@@ -440,7 +436,7 @@ func (s *Service) packUseful(c observe.Candidate) bool {
 	}
 	better := 0
 	for _, rel := range owned {
-		if s.replacesFile(mediaID, rel, "series", c.Result.MediaID, c.Result.QualityID, c.Result.Score) {
+		if s.replacesFile(mediaID, rel, "series", c.Result.MediaID, c.Result.QualityID, c.Result.Score, c.Item.Indexer) {
 			better++
 		}
 	}

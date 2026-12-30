@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"mediahub/internal/importer"
+	"mediahub/internal/observe"
 	"mediahub/internal/renumber"
 )
 
@@ -121,9 +122,9 @@ type FileMatch struct {
 // Preview dit, fichier par fichier, ce que mediahub a reconnu et ce qu'il remplacerait.
 func (s *Service) Preview(id int, names []string) ([]FileMatch, error) {
 	var media, qid, score int
-	var title string
+	var title, indexer string
 	var season sql.NullInt64
-	if err := s.DB.QueryRow(`SELECT media_src_id, title, season, quality_id, score FROM download WHERE id=? AND kind='series'`, id).Scan(&media, &title, &season, &qid, &score); err != nil {
+	if err := s.DB.QueryRow(`SELECT media_src_id, title, season, quality_id, score, indexer FROM download WHERE id=? AND kind='series'`, id).Scan(&media, &title, &season, &qid, &score, &indexer); err != nil {
 		return nil, err
 	}
 	var mediaID int64
@@ -138,6 +139,7 @@ func (s *Service) Preview(id int, names []string) ([]FileMatch, error) {
 	if season.Valid {
 		in.Wanted = []importer.EpisodeRef{{Season: int(season.Int64)}}
 	}
+	bonus := observe.FileBonuses(s.DB, mediaID)
 	out := make([]FileMatch, len(names))
 	for i, name := range names {
 		m := &out[i]
@@ -157,12 +159,13 @@ func (s *Service) Preview(id int, names []string) ([]FileMatch, error) {
 			}
 			var rel, quality string
 			var sc int
-			if e.fileSrc == 0 || s.DB.QueryRow(`SELECT relative_path, quality, custom_format_score FROM media_file WHERE media_id=? AND src_id=?`, mediaID, e.fileSrc).Scan(&rel, &quality, &sc) != nil {
+			var fid int64
+			if e.fileSrc == 0 || s.DB.QueryRow(`SELECT id, relative_path, quality, custom_format_score FROM media_file WHERE media_id=? AND src_id=?`, mediaID, e.fileSrc).Scan(&fid, &rel, &quality, &sc) != nil {
 				m.Note, m.Import = "épisode sans fichier : il sera ajouté", true
 				continue
 			}
-			m.Current = fmt.Sprintf("%s, score %d", quality, sc)
-			if s.replacesFile(mediaID, rel, "series", media, qid, score) {
+			m.Current = fmt.Sprintf("%s, score %d", quality, sc+bonus[fid])
+			if s.replacesFile(mediaID, rel, "series", media, qid, score, indexer) {
 				m.Note, m.Import = "remplacera le fichier en place", true
 			} else {
 				m.Note = "le fichier en place est au moins aussi bon"

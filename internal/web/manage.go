@@ -233,6 +233,10 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 		s.notFound(w, r, sess)
 		return
 	}
+	if t.Kind == "series" && r.FormValue("saison") == "" { // une série se cherche à la main par saison (0 : spéciaux) ou par épisode
+		http.Redirect(w, r, fmt.Sprintf("/media/%d", id), http.StatusSeeOther)
+		return
+	}
 	d := searchData{MediaID: id, Title: t.Title, Season: season, Back: fmt.Sprintf("/media/%d", id)}
 	switch {
 	case season > 0 && len(eps) == 1:

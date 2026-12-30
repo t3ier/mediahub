@@ -10,6 +10,7 @@ import (
 	"mediahub/internal/importer"
 	"mediahub/internal/langue"
 	"mediahub/internal/notify"
+	"mediahub/internal/observe"
 )
 
 // Notification d'ajout à la bibliothèque : un seul message par import, avec l'affiche, le titre, l'épisode (séries),
@@ -19,20 +20,24 @@ import (
 type prevFile struct {
 	has     bool
 	quality string
-	score   int
+	score   int // bonus de l'indexeur compris
 }
 
 // previousFile lit le fichier déjà en bibliothèque (avant son remplacement). srcIDs : fichiers des épisodes visés ;
 // vide pour un film, dont le fichier est le seul du média.
 func (s *Service) previousFile(mediaID int64, srcIDs ...int64) prevFile {
 	var p prevFile
+	var fid int64
+	bonus := observe.FileBonuses(s.DB, mediaID)
 	if len(srcIDs) == 0 {
-		p.has = s.DB.QueryRow(`SELECT quality, custom_format_score FROM media_file WHERE media_id=? ORDER BY id LIMIT 1`, mediaID).Scan(&p.quality, &p.score) == nil
+		p.has = s.DB.QueryRow(`SELECT id, quality, custom_format_score FROM media_file WHERE media_id=? ORDER BY id LIMIT 1`, mediaID).Scan(&fid, &p.quality, &p.score) == nil
+		p.score += bonus[fid]
 		return p
 	}
 	for _, id := range srcIDs {
-		if id != 0 && s.DB.QueryRow(`SELECT quality, custom_format_score FROM media_file WHERE media_id=? AND src_id=?`, mediaID, id).Scan(&p.quality, &p.score) == nil {
+		if id != 0 && s.DB.QueryRow(`SELECT id, quality, custom_format_score FROM media_file WHERE media_id=? AND src_id=?`, mediaID, id).Scan(&fid, &p.quality, &p.score) == nil {
 			p.has = true
+			p.score += bonus[fid]
 			return p
 		}
 	}

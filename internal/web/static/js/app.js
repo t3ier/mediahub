@@ -771,9 +771,9 @@
       if (!a.isConnected) return;
       if (r.classique) throw 0;
       note(r.doc);
-      var l = $(".affiches", principal), b = $("[data-suite]", r.doc);
-      $$(".affiches > li", r.doc).slice(l.children.length).forEach(function (n) { l.appendChild(n); });
-      $("#lot [name=retour]").value = $("#lot [name=retour]", r.doc).value;
+      var l = $("[data-liste]", principal), b = $("[data-suite]", r.doc), lot = $("#lot [name=retour]");
+      $$("[data-liste] > *", r.doc).slice(l.children.length).forEach(function (n) { l.appendChild(n); });
+      if (lot) lot.value = $("#lot [name=retour]", r.doc).value;
       if (b) a.replaceWith(b); else a.remove();
       veille(); lotMaj();
     }).catch(function () { a.className = "suite btn btn-secondaire echec"; a.textContent = "Chargement impossible. Réessayer"; }).then(function () { enSuite = null; });

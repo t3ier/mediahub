@@ -55,7 +55,7 @@ func TestIsUpgradable(t *testing.T) {
 		{"cutoff de score atteint", bd, []int{46}, bd, []int{46, 44}, RejectCustomFormatCutoff},
 	}
 	for _, c := range cases {
-		if got := p.IsUpgradable(s, c.cur, c.curF, c.next, c.nextF); got != c.want {
+		if got := p.up(s, c.cur, c.curF, c.next, c.nextF); got != c.want {
 			t.Errorf("%s: %v, attendu %v", c.name, got, c.want)
 		}
 	}
@@ -64,28 +64,28 @@ func TestIsUpgradable(t *testing.T) {
 	p2 := mustProfile(t, func(m map[string]any) {
 		m["formatItems"] = []any{map[string]any{"format": 44, "score": 5}, map[string]any{"format": 45, "score": 100}}
 	})
-	if got := p2.IsUpgradable(s, w720, nil, w720, []int{44}); got != RejectMinCustomFormatScore {
+	if got := p2.up(s, w720, nil, w720, []int{44}); got != RejectMinCustomFormatScore {
 		t.Errorf("gain sous le minimum: %v", got)
 	}
-	if got := p2.IsUpgradable(s, w720, nil, w720, []int{45}); got != RejectNone {
+	if got := p2.up(s, w720, nil, w720, []int{45}); got != RejectNone {
 		t.Errorf("gain suffisant: %v", got)
 	}
 
 	// upgrades interdits
 	p3 := mustProfile(t, func(m map[string]any) { m["upgradeAllowed"] = false })
-	if got := p3.IsUpgradable(s, w720, nil, w720, []int{46}); got != RejectUpgradesNotAllowed {
+	if got := p3.up(s, w720, nil, w720, []int{46}); got != RejectUpgradesNotAllowed {
 		t.Errorf("upgrades interdits: %v", got)
 	}
 
 	// proper : accepté seulement si les propers sont préférés
 	proper := QualityModel{ID: 5, Revision: Revision{Version: 2}}
-	if got := p.IsUpgradable(Settings{PreferPropers: true}, w720, nil, proper, nil); got != RejectNone {
+	if got := p.up(Settings{PreferPropers: true}, w720, nil, proper, nil); got != RejectNone {
 		t.Errorf("proper préféré: %v", got)
 	}
-	if got := p.IsUpgradable(Settings{PreferPropers: false}, w720, nil, proper, nil); got != RejectCustomFormatScore {
+	if got := p.up(Settings{PreferPropers: false}, w720, nil, proper, nil); got != RejectCustomFormatScore {
 		t.Errorf("proper ignoré: %v", got)
 	}
-	if got := p.IsUpgradable(Settings{PreferPropers: true}, proper, nil, w720, nil); got != RejectBetterRevision {
+	if got := p.up(Settings{PreferPropers: true}, proper, nil, w720, nil); got != RejectBetterRevision {
 		t.Errorf("révision inférieure: %v", got)
 	}
 }
@@ -93,7 +93,7 @@ func TestIsUpgradable(t *testing.T) {
 func TestRejectQualityCutoff(t *testing.T) {
 	// la qualité actuelle atteint le cutoff : une meilleure qualité n'est plus un upgrade
 	p := mustProfile(t, func(m map[string]any) { m["cutoff"] = 5 })
-	if got := p.IsUpgradable(Settings{}, QualityModel{ID: 5}, nil, QualityModel{ID: 7}, nil); got != RejectQualityCutoff {
+	if got := p.up(Settings{}, QualityModel{ID: 5}, nil, QualityModel{ID: 7}, nil); got != RejectQualityCutoff {
 		t.Errorf("%v, attendu RejectQualityCutoff", got)
 	}
 }
@@ -108,15 +108,15 @@ func TestCutoffNotMet(t *testing.T) {
 	if p.QualityCutoffNotMet(QualityModel{ID: 7}, nil) {
 		t.Error("1080p atteint le cutoff")
 	}
-	if !p.CutoffNotMet(QualityModel{ID: 7}, []int{44}, nil) {
+	if !p.cut(QualityModel{ID: 7}, []int{44}) {
 		t.Error("score 500 < 10000 : cutoff de formats non atteint")
 	}
-	if p.CutoffNotMet(QualityModel{ID: 7}, []int{46}, nil) {
+	if p.cut(QualityModel{ID: 7}, []int{46}) {
 		t.Error("score 10005 >= 10000 : cutoff atteint")
 	}
 	// sans upgrade autorisé, le cutoff devient la première qualité autorisée et le score minimum
 	p2 := mustProfile(t, func(m map[string]any) { m["upgradeAllowed"] = false })
-	if p2.CutoffNotMet(QualityModel{ID: 1}, nil, nil) {
+	if p2.cut(QualityModel{ID: 1}, nil) {
 		t.Error("upgrades interdits : tout est « atteint » dès la première qualité et le score minimum")
 	}
 }
@@ -194,7 +194,7 @@ func TestNoScoreDrop(t *testing.T) {
 	hi, lo, none := []int{44}, []int{45}, []int(nil) // +500, -100, 0
 
 	// fidèle à Sonarr : une meilleure qualité passe malgré la baisse de score
-	if mk(10).IsUpgradable(faithful, cur, hi, better, lo) != RejectNone {
+	if mk(10).up(faithful, cur, hi, better, lo) != RejectNone {
 		t.Fatal("mode fidèle : la baisse de score doit passer")
 	}
 	cases := []struct {
@@ -210,24 +210,30 @@ func TestNoScoreDrop(t *testing.T) {
 		{"hausse de score acceptée", 10, lo, hi, RejectNone},
 	}
 	for _, c := range cases {
-		if got := mk(c.min).IsUpgradable(strict, cur, c.curF, better, c.nextF); got != c.want {
+		if got := mk(c.min).up(strict, cur, c.curF, better, c.nextF); got != c.want {
 			t.Errorf("%s : %v, attendu %v", c.name, got, c.want)
 		}
 	}
 	// tolérance négative : 500 → 400 (baisse de 100)
 	p := mk(-200)
-	if got := p.IsUpgradable(strict, cur, hi, better, []int{44, 45}); got != RejectNone {
+	if got := p.up(strict, cur, hi, better, []int{44, 45}); got != RejectNone {
 		t.Errorf("min −200, baisse de 100 : %v", got)
 	}
 	// 500 → -100 (baisse de 600) refusée même avec −200
-	if got := p.IsUpgradable(strict, cur, hi, better, lo); got != RejectScoreDrop {
+	if got := p.up(strict, cur, hi, better, lo); got != RejectScoreDrop {
 		t.Errorf("min −200, baisse de 600 : %v", got)
 	}
 	// limite exacte de la tolérance : baisse de 600 (500 → −100)
-	if mk(-600).IsUpgradable(strict, cur, hi, better, lo) != RejectNone {
+	if mk(-600).up(strict, cur, hi, better, lo) != RejectNone {
 		t.Error("min −600 : baisse de 600 tolérée")
 	}
-	if mk(-599).IsUpgradable(strict, cur, hi, better, lo) != RejectScoreDrop {
+	if mk(-599).up(strict, cur, hi, better, lo) != RejectScoreDrop {
 		t.Error("min −599 : baisse de 600 refusée")
 	}
 }
+
+// up et cut : les mêmes décisions, à partir des formats.
+func (p *Profile) up(s Settings, cur QualityModel, curF []int, next QualityModel, nextF []int) RejectReason {
+	return p.IsUpgradable(s, cur, p.Score(curF), next, p.Score(nextF))
+}
+func (p *Profile) cut(cur QualityModel, f []int) bool { return p.CutoffNotMet(cur, p.Score(f), nil) }

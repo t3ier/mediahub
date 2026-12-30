@@ -364,6 +364,29 @@ func SaveFormat(db *sql.DB, app string, id int, u FormatUpdate) error {
 	return syncTwin(db, app, id, twin)
 }
 
+// CreateFormat ajoute un format des deux côtés (score 0 dans tous les profils), avec une première condition sur le titre, et
+// renvoie son identifiant côté séries.
+func CreateFormat(db *sql.DB, name, regex string) (int, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return 0, errors.New("le nom est obligatoire")
+	}
+	if strings.TrimSpace(regex) == "" {
+		return 0, errors.New("un format doit avoir au moins une condition")
+	}
+	if n := 0; db.QueryRow(`SELECT COUNT(*) FROM custom_format WHERE name=?`, name).Scan(&n) == nil && n > 0 {
+		return 0, errors.New("un format porte déjà ce nom")
+	}
+	o := obj{"includeCustomFormatWhenRenaming": false, "specifications": []any{titleSpec(regex)}}
+	twin := translateFormat(o, "sonarr", "radarr")
+	id, err := insertFormat(db, "sonarr", name, o)
+	if err != nil {
+		return 0, err
+	}
+	_, err = insertFormat(db, "radarr", name, twin)
+	return id, err
+}
+
 // CloneFormat duplique un format des deux côtés (score 0 dans tous les profils) et renvoie l'identifiant de la copie
 // dans l'application demandée.
 func CloneFormat(db *sql.DB, app string, id int, name string) (int, error) {

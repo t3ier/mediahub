@@ -146,11 +146,12 @@ type Summary struct {
 	Errors    int
 }
 
-// RefreshEpisodes ajoute les épisodes manquants des séries en cours. Ne supprime jamais un épisode et ne complète que
+// RefreshEpisodes ajoute les épisodes manquants des séries, terminées comprises (l'état enregistré n'est jamais relu, et une
+// série peut reprendre). Ne supprime jamais un épisode et ne complète que
 // la date (et le titre) d'un épisode annoncé sans date.
 func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...func(done, total int)) (Summary, error) {
 	var sum Summary
-	rows, err := db.Query(`SELECT id, title, tmdb_id, monitored FROM media WHERE kind='series' AND tmdb_id IS NOT NULL AND tmdb_id>0 AND status<>'ended' ORDER BY id`)
+	rows, err := db.Query(`SELECT id, title, tmdb_id, monitored, status='ended' FROM media WHERE kind='series' AND tmdb_id IS NOT NULL AND tmdb_id>0 ORDER BY id`)
 	if err != nil {
 		return sum, err
 	}
@@ -159,11 +160,12 @@ func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...fun
 		title     string
 		tmdb      int
 		monitored int
+		ended     bool
 	}
 	var list []ser
 	for rows.Next() {
 		var s ser
-		if rows.Scan(&s.id, &s.title, &s.tmdb, &s.monitored) == nil {
+		if rows.Scan(&s.id, &s.title, &s.tmdb, &s.monitored, &s.ended) == nil {
 			list = append(list, s)
 		}
 	}
@@ -180,7 +182,7 @@ func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...fun
 		switch {
 		case err != nil:
 			sum.Errors++
-		case why != "":
+		case why != "" && !s.ended: // terminée : rien n'est attendu, la différence n'est pas signalée
 			sum.Divergent = append(sum.Divergent, s.title+" ("+why+")")
 		default:
 			sum.Added += added
@@ -228,13 +230,16 @@ func refreshOne(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmdbI
 	}
 	// même découpage (la saison précédente a le même nombre d'épisodes, la dernière n'en a pas moins chez TMDB) : la
 	// suite se lit par numéro. Sinon, les dates de diffusion de la saison en cours disent où reprendre.
+	// Une série déjà numérotée comme TMDB se complète par numéro dans toutes ses saisons, même les anciennes.
+	numbered := false
+	_ = db.QueryRow(`SELECT m.src_id<0 OR EXISTS(SELECT 1 FROM setting s WHERE s.key='numbering.tmdb.'||m.id) FROM media m WHERE m.id=?`, mediaID).Scan(&numbered)
 	why = ""
-	if prev, ok := known[last-1]; ok && counts[last-1] != len(prev) {
+	if prev, ok := known[last-1]; !numbered && ok && counts[last-1] != len(prev) {
 		why = fmt.Sprintf("saison %d : %d épisodes chez TMDB, %d dans la bibliothèque", last-1, counts[last-1], len(prev))
-	} else if counts[last] < len(known[last]) {
+	} else if !numbered && counts[last] < len(known[last]) {
 		why = fmt.Sprintf("saison %d : %d épisodes chez TMDB, %d dans la bibliothèque", last, counts[last], len(known[last]))
 	}
-	if why == "" && counts[last] > 0 { // mêmes comptes mais numéros continus (1156…) : par les dates aussi
+	if why == "" && !numbered && counts[last] > 0 { // mêmes comptes mais numéros continus (1156…) : par les dates aussi
 		var sd seasonDetails
 		if err := c.get(ctx, fmt.Sprintf("/tv/%d/season/%d", tmdbID, last), &sd); err != nil {
 			return 0, "", err
@@ -263,6 +268,13 @@ func refreshOne(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmdbI
 			seasons = append(seasons, s)
 		}
 	}
+	if numbered {
+		for s := 1; s < last; s++ {
+			if counts[s] > len(known[s]) {
+				seasons = append(seasons, s)
+			}
+		}
+	}
 	sort.Ints(seasons)
 	for _, s := range seasons {
 		var sd seasonDetails
@@ -279,13 +291,16 @@ func refreshOne(ctx context.Context, db *sql.DB, c *Client, mediaID int64, tmdbI
 				}
 				continue
 			}
-			abs := 0
-			if maxAbs > 0 { // série numérotée en absolu : la suite continue la séquence
+			abs, suivi := 0, monitored
+			if maxAbs > 0 && s >= last { // série numérotée en absolu : la suite continue la séquence
 				maxAbs++
 				abs = maxAbs
 			}
+			if len(known[s]) > 0 && monitored == 1 { // une saison que l'on ne suit pas reste non suivie
+				_ = tx.QueryRowContext(ctx, `SELECT MAX(monitored) FROM episode WHERE media_id=? AND season=?`, mediaID, s).Scan(&suivi)
+			}
 			if _, err := tx.Exec(`INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored,runtime,absolute) VALUES(?,?,?,?,?,?,?,?,?)`,
-				mediaID, -e.ID, s, e.Number, e.Name, e.AirDate, monitored, e.Runtime, abs); err != nil {
+				mediaID, -e.ID, s, e.Number, e.Name, e.AirDate, suivi, e.Runtime, abs); err != nil {
 				return 0, "", err
 			}
 			added++

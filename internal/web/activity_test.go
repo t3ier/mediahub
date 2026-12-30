@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -172,5 +173,30 @@ func TestManquantsEtPastilles(t *testing.T) {
 	}
 	if b = page("/bibliotheque"); !strings.Contains(b, "2 / 5") && !strings.Contains(b, "Suite") {
 		t.Error("bibliothèque")
+	}
+}
+
+// Historique : 50 lignes, puis 50 de plus à chaque suite, filtre compris.
+func TestHistoriqueParCinquante(t *testing.T) {
+	e := setup(t)
+	for i := 0; i < 120; i++ {
+		if _, err := e.st.DB.Exec(`INSERT INTO history(at,kind,media_src_id,event,title,detail) VALUES('2026-12-13T10:00:00Z','system',0,'task_run',?,'')`, fmt.Sprintf("tache-%03d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	for _, c := range []struct {
+		page string
+		want int
+		next string
+	}{{"", 50, "page=2"}, {"&page=2", 100, "page=3"}, {"&page=3", 120, ""}, {"&page=9999", 120, ""}} {
+		resp, _ := e.cli.Get(e.srv.URL + "/activite?onglet=historique&evenement=task_run" + c.page)
+		b := e.body(t, resp)
+		if n := strings.Count(b, `title="Tache-`) + strings.Count(b, `title="tache-`); n != c.want {
+			t.Errorf("page %q : %d lignes, attendu %d", c.page, n, c.want)
+		}
+		if strings.Contains(b, "data-suite") != (c.next != "") || !strings.Contains(b, c.next) {
+			t.Errorf("page %q : lien vers la suite", c.page)
+		}
 	}
 }

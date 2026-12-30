@@ -72,8 +72,9 @@
 </form>
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>
   <thead><tr><th>Média</th><th>Événement</th><th>Release</th><th>Détail</th><th>Quand</th></tr></thead>
-  <tbody>{{range .History}}<tr><td class="cellule-media">{{if .Media}}{{mediacell .MediaID .Media .Poster ""}}{{else}}<span class="muted">mediahub</span>{{end}}</td><td><span class="badge {{.Class}}">{{icon .Icon}}{{.Event}}</span>{{if gt .Times 1}} <span class="muted">{{.Times}} fois</span>{{end}}</td><td class="cellule-nom"><span class="mono tronque" title="{{.Title}}">{{.Title}}</span></td><td class="cellule-detail muted"><span class="tronque" title="{{maj .Detail}}">{{maj .Detail}}</span></td><td class="nowrap muted" title="{{.When}}">{{.Ago}}</td></tr>{{else}}<tr><td colspan="5">Historique vide.</td></tr>{{end}}</tbody>
+  <tbody data-liste>{{range .History}}<tr><td class="cellule-media">{{if .Media}}{{mediacell .MediaID .Media .Poster ""}}{{else}}<span class="muted">mediahub</span>{{end}}</td><td><span class="badge {{.Class}}">{{icon .Icon}}{{.Event}}</span>{{if gt .Times 1}} <span class="muted">{{.Times}} fois</span>{{end}}</td><td class="cellule-nom"><span class="mono tronque" title="{{.Title}}">{{.Title}}</span></td><td class="cellule-detail muted"><span class="tronque" title="{{maj .Detail}}">{{maj .Detail}}</span></td><td class="nowrap muted" title="{{.When}}">{{.Ago}}</td></tr>{{else}}<tr><td colspan="5">Historique vide.</td></tr>{{end}}</tbody>
 </table></div>
+{{with .Next}}<a class="btn btn-secondaire suite" href="{{.}}" data-suite>Afficher la suite</a>{{end}}
 
 {{else if eq .Tab "blocklist"}}
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>

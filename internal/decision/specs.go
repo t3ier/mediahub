@@ -112,21 +112,21 @@ func RadarrSize(size int64, movieRuntime int, movieTitle string) *Rejection {
 // DiskFile est un fichier existant que la release remplacerait.
 type DiskFile struct {
 	Quality QualityModel
-	Formats []int
+	Score   int // score du profil, bonus de l'indexeur compris
 }
 
 // CheckDiskUpgrade : UpgradeDiskSpecification (identique chez Sonarr et Radarr, hors texte du cutoff).
 // qualityName/ itemName servent seulement aux messages.
-func (p *Profile) CheckDiskUpgrade(s Settings, files []DiskFile, next QualityModel, nextFormats []int, itemName func(id int) string) *Rejection {
+func (p *Profile) CheckDiskUpgrade(s Settings, files []DiskFile, next QualityModel, nextScore int, itemName func(id int) string) *Rejection {
 	for _, f := range files {
-		if !p.CutoffNotMet(f.Quality, f.Formats, &next) {
+		if !p.CutoffNotMet(f.Quality, f.Score, &next) {
 			cutoff := p.Cutoff
 			if !p.UpgradeAllowed {
 				cutoff = p.firstAllowedQualityID()
 			}
 			return reject(RejDiskCutoffMet, "Existing file meets cutoff: %s", itemName(cutoff))
 		}
-		switch p.IsUpgradable(s, f.Quality, f.Formats, next, nextFormats) {
+		switch p.IsUpgradable(s, f.Quality, f.Score, next, nextScore) {
 		case RejectNone:
 			continue
 		case RejectBetterQuality:
@@ -138,11 +138,11 @@ func (p *Profile) CheckDiskUpgrade(s Settings, files []DiskFile, next QualityMod
 		case RejectCustomFormatCutoff:
 			return reject(RejDiskScoreCutoff, "Existing file on disk meets Custom Format cutoff: %d", p.CutoffFormatScore)
 		case RejectCustomFormatScore:
-			return reject(RejDiskScore, "Existing file on disk has a equal or higher Custom Format score: %d", p.Score(f.Formats))
+			return reject(RejDiskScore, "Existing file on disk has a equal or higher Custom Format score: %d", f.Score)
 		case RejectMinCustomFormatScore:
 			return reject(RejDiskScoreIncrement, "Existing file on disk has Custom Format score within Custom Format score increment: %d", p.MinUpgradeFormatScore)
 		case RejectScoreDrop:
-			return reject(RejDiskScoreDrop, "Upgrade would lower the Custom Format score of the existing file: %d (minimum difference %d)", p.Score(f.Formats), p.MinUpgradeFormatScore)
+			return reject(RejDiskScoreDrop, "Upgrade would lower the Custom Format score of the existing file: %d (minimum difference %d)", f.Score, p.MinUpgradeFormatScore)
 		case RejectUpgradesNotAllowed:
 			return reject(RejDiskUpgradesNotAllowd, "Existing file on disk and Quality Profile '%s' does not allow upgrades", p.Name)
 		}

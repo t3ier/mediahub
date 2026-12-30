@@ -86,17 +86,17 @@ func (p *Profile) QualityCutoffNotMet(cur QualityModel, next *QualityModel) bool
 	return next != nil && isRevisionUpgrade(cur, *next)
 }
 
-func (p *Profile) customFormatCutoffNotMet(curFormats []int) bool {
+func (p *Profile) scoreCutoffNotMet(score int) bool {
 	cutoff := p.MinFormatScore
 	if p.UpgradeAllowed {
 		cutoff = p.CutoffFormatScore
 	}
-	return p.Score(curFormats) < cutoff
+	return score < cutoff
 }
 
 // CutoffNotMet : le fichier actuel peut encore être amélioré (qualité ou score de formats sous le cutoff).
-func (p *Profile) CutoffNotMet(cur QualityModel, curFormats []int, next *QualityModel) bool {
-	return p.QualityCutoffNotMet(cur, next) || p.customFormatCutoffNotMet(curFormats)
+func (p *Profile) CutoffNotMet(cur QualityModel, curScore int, next *QualityModel) bool {
+	return p.QualityCutoffNotMet(cur, next) || p.scoreCutoffNotMet(curScore)
 }
 
 // SameDefinition : aucune des deux qualités ne passe devant l'autre dans le profil.
@@ -158,10 +158,10 @@ func (p *Profile) gapUpgrade(s Settings, cur QualityModel, curScore int, next Qu
 	return RejectNone
 }
 
-// IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ».
-func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, next QualityModel, nextFormats []int) RejectReason {
+// IsUpgradable décide si `next` remplace `cur` ; RejectNone signifie « oui ». Les scores comprennent le bonus de l'indexeur.
+func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curScore int, next QualityModel, nextScore int) RejectReason {
 	if p.ScoreFirst() {
-		return p.gapUpgrade(s, cur, p.Score(curFormats), next, p.Score(nextFormats))
+		return p.gapUpgrade(s, cur, curScore, next, nextScore)
 	}
 	qualityCompare := p.compareQuality(next.ID, cur.ID)
 	revisionCompare := next.Revision.compare(cur.Revision)
@@ -172,7 +172,7 @@ func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, n
 	if s.NoScoreDrop {
 		// plancher de la variation de score : 0, ou la différence minimale du profil si elle est négative
 		floor := min(p.MinUpgradeFormatScore, 0)
-		if p.Score(nextFormats)-p.Score(curFormats) < floor && (qualityCompare > 0 || revisionCompare > 0) {
+		if nextScore-curScore < floor && (qualityCompare > 0 || revisionCompare > 0) {
 			return RejectScoreDrop
 		}
 	}
@@ -194,7 +194,6 @@ func (p *Profile) IsUpgradable(s Settings, cur QualityModel, curFormats []int, n
 	if qualityCompare > 0 {
 		return RejectQualityCutoff
 	}
-	curScore, nextScore := p.Score(curFormats), p.Score(nextFormats)
 	// à score égal, une meilleure source reste une mise à niveau si le profil n'exige aucun gain
 	if p.QualityMode != ModeExact && nextScore == curScore && p.MinUpgradeFormatScore <= 0 && p.Index(next.ID) > p.Index(cur.ID) {
 		return RejectNone

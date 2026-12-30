@@ -35,6 +35,7 @@
   --graisse-titre: 700;
   --interligne-serre: 1.22;
   --interligne: 1.4;
+  --haut-deux-lignes: 2.8em; /* deux lignes de texte, à --interligne */
   --crenage-titre: -0.022em;
   --crenage-majuscule: 0.04em;
 

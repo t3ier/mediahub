@@ -131,6 +131,13 @@ func SaveIndexer(db *sql.DB, name string, u IndexerUpdate) error {
 			return err
 		}
 	}
+	if found && newName != name { // les fichiers et les releases bloquées restent rattachés à leur indexeur, donc à son bonus
+		for _, t := range []string{"download", "blocklist"} {
+			if _, err := db.Exec(`UPDATE `+t+` SET indexer=? WHERE indexer=?`, newName, name); err != nil {
+				return err
+			}
+		}
+	}
 	if !found {
 		return errors.New("indexeur introuvable")
 	}

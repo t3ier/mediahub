@@ -12,8 +12,9 @@
   <div class="fiche-actions" role="toolbar" aria-label="Actions sur {{.M.Title}}">
     {{if .CanSearch}}
     <form id="fiche-auto" method="post" action="/media/{{.M.ID}}/recherche/auto" hidden><input type="hidden" name="csrf" value="{{$.CSRF}}"></form>
-    <details class="menu-tri"><summary class="btn btn-s">{{icon "recherche"}}<span>Rechercher</span></summary>
-      <div class="menu-tri-liste"><button type="submit" form="fiche-auto">{{icon "recherche"}}Automatique</button><a href="/media/{{.M.ID}}/recherche" data-recherche data-titre="{{.M.Title}}">{{icon "cible"}}Interactive</a></div></details>
+    {{if eq .M.Kind "series"}}<button type="submit" form="fiche-auto" class="btn-s" title="Rechercher les épisodes manquants et de meilleures versions" data-bulle-rogne>{{icon "recherche"}}<span>Rechercher</span></button>
+    {{else}}<details class="menu-tri"><summary class="btn btn-s">{{icon "recherche"}}<span>Rechercher</span></summary>
+      <div class="menu-tri-liste"><button type="submit" form="fiche-auto">{{icon "recherche"}}Automatique</button><a href="/media/{{.M.ID}}/recherche" data-recherche data-titre="{{.M.Title}}">{{icon "cible"}}Interactive</a></div></details>{{end}}
     {{end}}
     <a class="btn btn-secondaire btn-s" href="/media/{{.M.ID}}/fichiers" data-fenetre data-large data-haute data-titre="Fichiers" title="Fichiers" data-bulle-rogne>{{icon "dossier"}}<span class="libelle-tres-large">Fichiers</span><span class="libelle-court">Fichiers</span></a>
     <a class="btn btn-secondaire btn-s cache-tel" href="/media/{{.M.ID}}/importer" data-fenetre data-haute data-titre="Import manuel" title="Import manuel" data-bulle-rogne>{{icon "importe"}}<span class="libelle-tres-large">Import manuel</span><span class="libelle-court">Import</span></a>

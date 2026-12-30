@@ -56,8 +56,6 @@ type Service struct {
 	DiskFull func(size int64) string
 	// Priority : indexeur → priorité réglée (1 passe en premier ; absent : 25).
 	Priority map[string]int
-	// Bonus : indexeur → score bonus réglé.
-	Bonus map[string]int
 	// QualityIndex classe la qualité d'une décision dans son profil (plus grand = meilleur).
 	QualityIndex func(c observe.Candidate) int
 	// Source départage deux releases de même rang et de même score ; MinGain est l'écart de score exigé par le profil.
@@ -327,7 +325,7 @@ func (s *Service) prio(c observe.Candidate) int {
 	return 25
 }
 
-// withBonus : le candidat noté avec le bonus de son indexeur.
+// withBonus : le candidat noté avec le bonus de son indexeur, qui compte comme un format personnalisé.
 func withBonus(c observe.Candidate) observe.Candidate {
 	r := *c.Result
 	r.Score, r.Bonus = r.Score+r.Bonus, 0
@@ -435,7 +433,7 @@ func (s *Service) grab(ctx context.Context, c observe.Candidate, now time.Time, 
 	tag := fmt.Sprintf("mh-%d", id)
 	_, _ = s.DB.Exec(`UPDATE download SET tag=? WHERE id=?`, tag, id)
 	if s.Mode == ModeDryRun {
-		s.event(now, kind, media, "dry_run_grab", c.Item.Title, fmt.Sprintf("indexeur=%s score=%d", c.Item.Indexer, c.Result.Score))
+		s.event(now, kind, media, "dry_run_grab", c.Item.Title, fmt.Sprintf("indexeur=%s score=%d", c.Item.Indexer, c.Result.Score+c.Result.Bonus))
 		return true, nil
 	}
 	err = s.Q.Add(ctx, qbit.AddOptions{Torrent: tor, Magnet: magnet, Category: category, Tag: tag, SavePath: s.SavePath})
@@ -457,7 +455,7 @@ func (s *Service) grab(ctx context.Context, c observe.Candidate, now time.Time, 
 		s.emit("qbit_error", kind, media, c.Item.Title, fld("reason", "Raison", fr.Explain("qBittorrent", err.Error())))
 		return false, fmt.Errorf("%s: %w", c.Item.Title, err)
 	}
-	s.event(now, kind, media, "grabbed", c.Item.Title, fmt.Sprintf("indexeur=%s score=%d", c.Item.Indexer, c.Result.Score))
+	s.event(now, kind, media, "grabbed", c.Item.Title, fmt.Sprintf("indexeur=%s score=%d", c.Item.Indexer, c.Result.Score+c.Result.Bonus))
 	s.emit("grab", kind, media, c.Item.Title, fld("quality", "Qualité", c.Result.Quality),
 		fld("indexer", "Indexeur", c.Item.Indexer), fld("size", "Taille", humanSize(c.Item.Size)), fld("seed", "Seed requis", humanSeed(s.SeedMinutes[c.Item.Indexer])))
 	s.log().Info("téléchargement lancé", "titre", c.Item.Title, "indexeur", c.Item.Indexer)

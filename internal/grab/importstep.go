@@ -101,7 +101,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	}
 	in.SameName = func(old string) bool {
 		rel, err := filepath.Rel(mpath, old)
-		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
+		return err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score, indexer)
 	}
 	if mc := rename.LoadMovieConfig(s.DB); mc.Rename { // réglage « Renommer les films » (Réglages › Nommage des fichiers)
 		in.Name = func(video string) string { return s.movieName(mc, mediaID, video, title, quality, formats) }

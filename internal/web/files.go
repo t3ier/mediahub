@@ -13,6 +13,7 @@ import (
 
 	"mediahub/internal/addmedia"
 	"mediahub/internal/importer"
+	"mediahub/internal/observe"
 	"mediahub/internal/rename"
 	"mediahub/internal/store"
 )
@@ -46,12 +47,14 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request, sess *store.S
 		return
 	}
 	d.CanDelete = s.canDelete()
+	bonus := observe.FileBonuses(s.Store.DB, id)
 	rows, _ := s.Store.DB.Query(`SELECT id, relative_path, size, quality, custom_format_score FROM media_file WHERE media_id=? ORDER BY relative_path`, id)
 	for rows != nil && rows.Next() {
 		var f fileEntry
 		var sz int64
 		if rows.Scan(&f.ID, &f.Path, &sz, &f.Quality, &f.Score) == nil {
 			f.Size = humanSize(sz)
+			f.Score += bonus[int64(f.ID)]
 			_, err := os.Stat(filepath.Join(d.Dir, filepath.FromSlash(f.Path)))
 			f.Present = err == nil
 			f.Name = path.Base(f.Path)

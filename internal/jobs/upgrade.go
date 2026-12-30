@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"mediahub/internal/decide"
 	"mediahub/internal/decision"
 	"mediahub/internal/grab"
 	"mediahub/internal/observe"
@@ -48,9 +49,9 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 		return 365 * day
 	}
 	// les fichiers au plafond du profil ne coûtent aucune requête
-	open := func(profile int, id int, version int, formats []int) bool {
+	open := func(profile int, f *decide.FileRef) bool {
 		p := env.Radarr.Profiles[profile]
-		return p == nil || p.UpgradeAllowed && p.CutoffNotMet(decision.QualityModel{ID: id, Revision: decision.Revision{Version: version}}, formats, nil)
+		return p == nil || p.UpgradeAllowed && p.CutoffNotMet(decision.QualityModel{ID: f.QualityID, Revision: decision.Revision{Version: f.Version}}, p.Score(f.Formats)+f.Bonus, nil)
 	}
 	var movies []struct {
 		id, src, profile int
@@ -97,7 +98,7 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 		}
 	}
 	for _, m := range movies {
-		if f := env.MovieFile(m.src); f == nil || open(m.profile, f.QualityID, f.Version, f.Formats) {
+		if f := env.MovieFile(m.src); f == nil || open(m.profile, f) {
 			add(upgradeTarget{key: fmt.Sprintf("%d", m.id), id: int64(m.id), age: age(m.date)})
 		}
 	}
@@ -108,7 +109,7 @@ func (r *Runner) upgradeTargets(now time.Time, recent bool) ([]upgradeTarget, er
 		if len(refs) == 1 && refs[0].File != nil {
 			p := env.Sonarr.Profiles[e.profile]
 			f := refs[0].File
-			if p != nil && !(p.UpgradeAllowed && p.CutoffNotMet(decision.QualityModel{ID: f.QualityID, Revision: decision.Revision{Version: f.Version}}, f.Formats, nil)) {
+			if p != nil && !(p.UpgradeAllowed && p.CutoffNotMet(decision.QualityModel{ID: f.QualityID, Revision: decision.Revision{Version: f.Version}}, p.Score(f.Formats)+f.Bonus, nil)) {
 				continue
 			}
 		}
@@ -244,7 +245,7 @@ func (r *Runner) upgradeSeason(ctx context.Context, cands []observe.Candidate, w
 		return 0
 	}
 	svc.SeedMinutes = observe.SeedMinutes(r.Store.DB)
-	svc.Priority, svc.Bonus = observe.Priorities(r.Store.DB), observe.Bonuses(r.Store.DB)
+	svc.Priority = observe.Priorities(r.Store.DB)
 	n, errs := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range errs {
 		r.Log.Warn("téléchargement automatique", "err", e)

@@ -615,15 +615,24 @@ func TestRechercheSerieEtFenetreProfil(t *testing.T) {
 	}
 	e.body(t, e.login(t, "admin", "motdepasse-test"))
 	tok := e.csrf(t, "/media/5")
-	resp, _ := e.cli.Get(e.srv.URL + "/media/5/recherche?fragment=1")
+	resp, _ := e.cli.Get(e.srv.URL + "/media/5/recherche")
 	e.body(t, resp)
-	if fs.target.Season != 0 || !fs.target.Packs {
-		t.Errorf("recherche de la série entière : %+v", fs.target)
+	if l := resp.Header.Get("Location"); l != "/media/5" || fs.target.SrcID != 0 {
+		t.Errorf("une série entière ne se cherche pas à la main : %q %+v", l, fs.target)
+	}
+	resp, _ = e.cli.Get(e.srv.URL + "/media/5")
+	if b := e.body(t, resp); !strings.Contains(b, `form="fiche-auto" class="btn-s"`) || strings.Contains(b, `href="/media/5/recherche"`) {
+		t.Error("fiche d'une série : seule la recherche automatique est attendue")
+	}
+	resp, _ = e.cli.Get(e.srv.URL + "/media/5/recherche?saison=1&fragment=1")
+	e.body(t, resp)
+	if fs.target.Season != 1 || !fs.target.Packs {
+		t.Errorf("recherche d'une saison : %+v", fs.target)
 	}
 	resp, _ = e.cli.PostForm(e.srv.URL+"/media/5/recherche/telecharger", url.Values{"csrf": {tok}, "resultat": {"r1"}})
 	e.body(t, resp)
 	if len(fs.grabbed) != 1 {
-		t.Errorf("téléchargement depuis la série entière : %v (%s)", fs.grabbed, resp.Header.Get("Location"))
+		t.Errorf("téléchargement depuis la saison : %v (%s)", fs.grabbed, resp.Header.Get("Location"))
 	}
 	resp, _ = e.cli.PostForm(e.srv.URL+"/reglages/profils/sonarr/999", url.Values{"csrf": {tok}, "nom": {"X"}})
 	if l := resp.Header.Get("Location"); !strings.HasPrefix(l, "/reglages/profils?ouvre=%2Freglages%2Fprofils%2Fsonarr%2F999&m=") {

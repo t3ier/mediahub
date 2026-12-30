@@ -14,7 +14,7 @@
 {{if .Rows}}
 <form id="lot" class="barre-lot" method="post" action="/bibliotheque/lot" data-lot hidden aria-label="Actions sur la sélection">
   <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="{{.Self}}">
-  <button type="button" class="btn-icone btn-discret" data-lot-vide title="Annuler la sélection" aria-label="Annuler la sélection">{{icon "fermer"}}</button>
+  <button type="button" class="btn-icone btn-secondaire" data-lot-vide title="Annuler la sélection" aria-label="Annuler la sélection">{{icon "fermer"}}</button>
   <strong class="barre-lot-compte" data-lot-compte aria-live="polite">Sélection</strong>
   <label class="btn btn-icone btn-secondaire" title="Tout sélectionner"><input type="checkbox" class="sr-only" data-lot-tout="lot" aria-label="Tout sélectionner">{{icon "tout"}}</label>
   <button type="submit" name="action" value="rechercher" class="btn-icone btn-secondaire" title="Rechercher le meilleur score pour chaque film et chaque épisode" aria-label="Rechercher">{{icon "recherche"}}</button>
@@ -28,7 +28,7 @@
   </dialog>
 </form>
 {{end}}
-{{if .Rows}}<ul class="affiches">
+{{if .Rows}}<ul class="affiches" data-liste>
   {{range .Rows}}<li class="affiche">
     <a class="affiche-lien" href="/media/{{.ID}}" title="{{.Title}}">
       <span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}

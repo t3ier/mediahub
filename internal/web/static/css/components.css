@@ -655,11 +655,12 @@ label.option-active.option-active { flex-direction: row; align-items: center; ju
   transition: opacity var(--duree) var(--sortie), transform var(--duree) var(--sortie), display var(--duree) allow-discrete;
 }
 @starting-style { .barre-lot { opacity: 0; transform: translateY(var(--e4)); } }
-.barre-lot > label.btn { flex: none; transition: background-color var(--duree) var(--sortie), color var(--duree) var(--sortie); }
+.barre-lot > label.btn { flex: none; align-items: center; transition: background-color var(--duree) var(--sortie), color var(--duree) var(--sortie); }
 .barre-lot > label.btn:has(:checked) { background: var(--fond-accent); color: var(--sur-accent); }
 .barre-lot > label.attend > .icone { animation: respire var(--duree-tour) infinite alternate; }
 .barre-lot > .btn-icone { border-radius: var(--rayon-rond); }
-.barre-lot-compte:first-of-type { padding-inline-start: var(--e2); }
+.barre-lot-compte { padding-inline-end: var(--e2); }
+input + .barre-lot-compte { padding-inline-start: var(--e2); }
 @media (min-width: 640px) { .barre-lot { bottom: var(--e5); } }
 .barre-lot-compte { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--texte-s); white-space: nowrap; }
 
@@ -837,7 +838,7 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
   table.stack.releases.releases td:nth-child(6) { display: none; }
   table.stack.releases td[data-libelle]::before { content: attr(data-libelle); font-size: inherit; }
   table.stack.releases td.cellule-release { order: 1; flex: 1 0 100%; min-height: var(--haut-tactile); padding-right: calc(var(--haut-tactile) + var(--e3)); font-size: var(--texte-s); }
-  table.stack.releases .release-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  table.stack.releases .release-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: var(--interligne); max-height: var(--haut-deux-lignes); }
   /* Le score et les motifs se touchent pour ouvrir leur détail : la zone grandit, pas le dessin (cursor : sans lui, Safari n'envoie pas le toucher). */
   table.stack.releases td:has(> .score-detail) { position: relative; }
   table.stack.releases .score-detail { cursor: pointer; }
@@ -1136,7 +1137,7 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
   .contenu > .carrousel { margin-top: calc(var(--e5) * -1); /* exception : l'image touche la barre de navigation */ }
 }
 
-@media (max-width: 639px) { .cache-tel { display: none; } table.profils td:first-child { flex: 1 0 100%; } }
+@media (max-width: 639px) { .cache-tel { display: none; } }
 /* Téléphone : un bouton qui porte un libellé est rectangulaire ; le rond reste aux boutons sans texte. */
 @media (max-width: 639px) { .actions-ligne .btn-icone { border-radius: var(--rayon-m); } .episodes .actions-ligne .btn-icone { border-radius: var(--rayon-rond); } table.stack.avec-affiche td { min-width: 0; } }
 /* Téléphone : un titre long passe à la ligne au lieu d'être coupé. */
@@ -1212,8 +1213,9 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
 /* Longues listes sur téléphone : une ligne par élément, nom et pastille à gauche, actions rondes à droite. */
 @media (max-width: 639px) {
   table.stack.table-ronde tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e0) var(--e2); padding-block: var(--e1); }
+  table.stack.table-ronde tr:last-child { padding-block-end: var(--e3); }
   table.stack.table-ronde td:not(.col-actions) { width: auto; }
-  table.stack.table-ronde td:first-child > a { display: flex; align-items: center; }
+  table.stack.table-ronde td:first-child > a { display: flex; align-items: center; min-width: 0; }
   table.stack.table-ronde td.col-actions { grid-area: 1 / 2 / span 2; }
   table.stack.table-ronde .actions-ligne { gap: var(--e1); }
   table.stack.table-ronde td.col-actions .btn-icone { width: var(--haut-tactile); border-radius: var(--rayon-rond); }

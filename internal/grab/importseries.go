@@ -15,6 +15,7 @@ import (
 	"mediahub/internal/importer"
 	"mediahub/internal/mediainfo"
 	"mediahub/internal/naming"
+	"mediahub/internal/observe"
 	"mediahub/internal/parser"
 )
 
@@ -141,7 +142,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 			src := known[[2]int{w.Season, w.Number}].fileSrc
 			var rel string
 			return src != 0 && s.DB.QueryRow(`SELECT relative_path FROM media_file WHERE media_id=? AND src_id=?`, mediaID, src).Scan(&rel) == nil &&
-				!s.replacesFile(mediaID, rel, kind, media, qid, score)
+				!s.replacesFile(mediaID, rel, kind, media, qid, score, indexer)
 		})
 		if aimed > 0 && len(wanted) == 0 {
 			return s.dropKept(id, kind, media, title, now)
@@ -187,7 +188,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	}
 	in.SameName = func(old string) bool {
 		rel, err := filepath.Rel(mpath, old)
-		return manual != nil || err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score)
+		return manual != nil || err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score, indexer)
 	}
 	read := 0 // fichiers dont les pistes ont été lues
 	in.Progress = func(done, total int) { step(id, 70, 90, done, total) }
@@ -210,7 +211,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	res, err := importer.ImportEpisodes(in)
 	var q *importer.ErrQuarantine
 	switch {
-	case errors.As(err, &q) && q.SameName && len(wanted) == 1 && prev.has && prev.quality == quality && prev.score >= score:
+	case errors.As(err, &q) && q.SameName && len(wanted) == 1 && prev.has && prev.quality == quality && prev.score >= score+observe.Bonuses(s.DB)[indexer]:
 		// Doublon (release relancée après son remplacement) : rien à décider. Suivi comme un importé, le torrent finit son
 		// partage puis est retiré avec ses données ; la bibliothèque n'est pas touchée.
 		const why = "non importé : un fichier au moins aussi bon est déjà en place"

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mediahub/internal/grab"
+	"mediahub/internal/observe"
 	"mediahub/internal/search"
 	"mediahub/internal/store"
 )
@@ -97,7 +98,10 @@ func (s *Server) matchFiles(d *stuckData) {
 
 // seriesEpisodes : tous les épisodes connus de la série, dans l'ordre.
 func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
-	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(f.quality || ', score ' || f.custom_format_score, '') FROM episode e JOIN media m ON m.id=e.media_id
+	var mediaID int64
+	_ = s.Store.DB.QueryRow(`SELECT id FROM media WHERE kind='series' AND src_id=?`, media).Scan(&mediaID)
+	bonus := observe.FileBonuses(s.Store.DB, mediaID)
+	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(f.id,0), COALESCE(f.quality,''), COALESCE(f.custom_format_score,0) FROM episode e JOIN media m ON m.id=e.media_id
 		LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id
 		WHERE m.kind='series' AND m.src_id=? ORDER BY e.season=0, e.season, e.number`, media)
 	if err != nil {
@@ -105,9 +109,13 @@ func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var se, n int
+		var se, n, score int
+		var fid int64
 		var current string
-		if rows.Scan(&se, &n, &current) == nil {
+		if rows.Scan(&se, &n, &fid, &current, &score) == nil {
+			if fid != 0 {
+				current = fmt.Sprintf("%s, score %d", current, score+bonus[fid])
+			}
 			code := fmt.Sprintf("S%02dE%02d", se, n)
 			out = append(out, stuckEpisode{Code: code, Season: fmt.Sprintf("Saison %d", se), Current: current})
 		}

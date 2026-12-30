@@ -271,6 +271,12 @@ func validateFormat(b []byte) error {
 	return err
 }
 
+// titleSpec : condition « le titre de la release contient ce motif ».
+func titleSpec(regex string) obj {
+	return obj{"name": "Titre", "implementation": "ReleaseTitleSpecification", "implementationName": "Release Title", "negate": false, "required": false,
+		"fields": []any{obj{"name": "value", "type": "textbox", "label": "Regular Expression", "value": strings.TrimSpace(regex)}}}
+}
+
 // saveFormatApp enregistre le format d'une seule application (voir SaveFormat, qui tient les deux copies alignées).
 func saveFormatApp(db *sql.DB, app string, id int, u FormatUpdate) error {
 	o, err := load(db, `SELECT raw FROM custom_format WHERE app=? AND src_id=?`, app, id)
@@ -312,8 +318,7 @@ func saveFormatApp(db *sql.DB, app string, id int, u FormatUpdate) error {
 		kept = append(kept, sp)
 	}
 	if strings.TrimSpace(u.NewRegex) != "" {
-		kept = append(kept, obj{"name": "Titre", "implementation": "ReleaseTitleSpecification", "implementationName": "Release Title", "negate": false, "required": false,
-			"fields": []any{obj{"name": "value", "type": "textbox", "label": "Regular Expression", "value": strings.TrimSpace(u.NewRegex)}}})
+		kept = append(kept, titleSpec(u.NewRegex))
 	}
 	if len(kept) == 0 {
 		return errors.New("un format doit avoir au moins une condition")

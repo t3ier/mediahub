@@ -74,13 +74,13 @@ func TestCheckDiskUpgrade(t *testing.T) {
 		{"aucun fichier : accepté", nil, w720, nil, ""},
 		{"meilleure qualité sous le cutoff", []DiskFile{{Quality: sd}}, w720, nil, ""},
 		{"cutoff de qualité atteint mais pas celui du score : upgrade par score possible", []DiskFile{{Quality: bd}}, bd, []int{44}, ""},
-		{"score égal", []DiskFile{{Quality: w720, Formats: []int{44}}}, w720, []int{44}, RejDiskScore},
+		{"score égal", []DiskFile{{Quality: w720, Score: p.Score([]int{44})}}, w720, []int{44}, RejDiskScore},
 		{"qualité inférieure", []DiskFile{{Quality: w720}}, sd, nil, RejDiskHigherPreference},
-		{"cutoff de score", []DiskFile{{Quality: bd, Formats: []int{46}}}, bd, []int{46, 44}, RejDiskCutoffMet},
+		{"cutoff de score", []DiskFile{{Quality: bd, Score: p.Score([]int{46})}}, bd, []int{46, 44}, RejDiskCutoffMet},
 	}
 	for _, c := range cases {
 		got := ""
-		if r := p.CheckDiskUpgrade(s, c.files, c.next, c.nf, name); r != nil {
+		if r := p.CheckDiskUpgrade(s, c.files, c.next, p.Score(c.nf), name); r != nil {
 			got = r.Code
 		}
 		if got != c.want {
@@ -88,7 +88,7 @@ func TestCheckDiskUpgrade(t *testing.T) {
 		}
 	}
 	noUp := mustProfile(t, func(m map[string]any) { m["upgradeAllowed"] = false })
-	if r := noUp.CheckDiskUpgrade(s, []DiskFile{{Quality: sd}}, w720, nil, name); r == nil {
+	if r := noUp.CheckDiskUpgrade(s, []DiskFile{{Quality: sd}}, w720, 0, name); r == nil {
 		t.Error("sans upgrade autorisé, une qualité meilleure doit être rejetée")
 	}
 }

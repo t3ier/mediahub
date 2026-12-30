@@ -158,8 +158,14 @@ func TestSaveIndexer(t *testing.T) {
 	if SaveIndexer(db, "T", IndexerUpdate{NewName: "nyaa", Priority: 1}) == nil {
 		t.Fatal("renommage vers un nom déjà pris accepté")
 	}
+	if _, err := db.Exec(`INSERT INTO download(kind,media_src_id,title,indexer,info_hash,category,state,grabbed_at) VALUES('movie',1,'x','T','h','c','imported','x')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := SaveIndexer(db, "T", IndexerUpdate{NewName: " Torz ", Priority: 1}); err != nil {
 		t.Fatal(err)
+	}
+	if n := 0; db.QueryRow(`SELECT COUNT(*) FROM download WHERE indexer='Torz'`).Scan(&n) != nil || n != 1 {
+		t.Fatal("un fichier doit garder son indexeur, donc son bonus, quand celui-ci est renommé")
 	}
 	var j string
 	var n int
@@ -376,6 +382,18 @@ func TestCommonFormats(t *testing.T) {
 	db.QueryRow(`SELECT raw FROM custom_format WHERE app='radarr' AND name='WEB'`).Scan(&web)
 	if !strings.Contains(web, `"value":7`) || strings.Contains(web, "QualityModifierSpecification") || !strings.Contains(web, "MULTi") || !strings.Contains(web, `"includeCustomFormatWhenRenaming":true`) {
 		t.Fatalf("copie films de WEB : %s", web)
+	}
+	// créer vaut pour les deux, avec un nom libre et une condition
+	if _, err := CreateFormat(db, "Neuf", `\bNEUF\b`); err != nil || names("sonarr") != names("radarr") || !strings.Contains(names("radarr"), "Neuf") {
+		t.Fatalf("création : %v", err)
+	}
+	for _, x := range [][2]string{{"Neuf", "a"}, {" ", "a"}, {"Vide", " "}, {"Faux", "("}} {
+		if _, err := CreateFormat(db, x[0], x[1]); err == nil {
+			t.Errorf("format %q accepté", x)
+		}
+	}
+	if names("sonarr") != names("radarr") || strings.Contains(names("sonarr"), "Faux") {
+		t.Fatal("un format refusé ne doit exister nulle part")
 	}
 	// dupliquer et supprimer valent pour les deux
 	nid, err := CloneFormat(db, "sonarr", wid, "WEB 2")

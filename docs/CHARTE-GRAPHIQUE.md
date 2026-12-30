@@ -213,13 +213,14 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Résoudre** : association des fichiers aux épisodes dans l'ordre (dans les deux sens), à partir d'un épisode choisi.
 - **Scripts** : les lignes de commentaire et l'indentation ne sont pas envoyées au navigateur.
 - **Accueil** : carrousel, prochaines sorties, catégories, stockage. Ni rangées « films » et « séries », ni pastille des manquants.
-- **Activité** : pas de pagination. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
+- **Activité** : pas de pagination ; l'historique se charge 50 lignes à la fois au défilement, comme Médias. Sur téléphone, titre et saisons sur une ligne, release rognée dessous, affiche haute des deux lignes. Une release à résoudre montre « Résoudre » à la place de la pause.
 - **Confirmation** : deux boutons pleins de même taille, aucun présélectionné à l'ouverture.
 - **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier. À la fermeture, rien n'est encadré.
 - **Lancement** : logo centré sur le fond du thème, sans texte (images d'iOS et page `/` à l'ouverture sur téléphone), au même endroit du début à la fin : la page le remonte d'une demi-barre d'état (`--recentrage`). Une fois l'accueil chargé dessous et la page au calme (1,2 s d'attente au plus), le voile se dissout en 480 ms et le logo s'efface en grandissant à peine (opacité et transformation seules) ; seule animation d'ouverture de l'accueil.
-- **Indexeurs** : « Score bonus » (0 par défaut) départage les releases ; il s'affiche dans le détail du score.
+- **Indexeurs** : « Score bonus » (0 par défaut) compte comme un format personnalisé : minimum du profil, comparaison avec le fichier en place, import et score affiché, partout le même chiffre.
 - **Ajout d'un média** : profil et dossier racine sont vides (« Choisir… ») et obligatoires ; chaque type dit ce qu'il est.
-- **Profils de qualité** : une seule liste, valable pour les films et les séries.
+- **Profils de qualité** et **Formats personnalisés** : même présentation, une seule liste valable pour les films et les séries. « Ajouter » en haut ; nom rogné à une ligne, pastille dessous sur téléphone, boutons Modifier, Dupliquer et Supprimer à droite.
+- **Recherche d'une série** : sur la fiche, « Rechercher » lance la recherche automatique ; la recherche interactive se fait par saison ou par épisode. Un film garde le choix Automatique ou Interactive.
 - **Réglages** : « Thème » et « Déconnexion » sont deux boutons tout en haut. Pas de page Santé : la notification de test est dans Notifications.
 - **Messages** : une bulle seulement pour une erreur ou un résultat invisible à l'écran (recherche lancée, test, nommage). Jamais « Fait », « Enregistré » ou « Supprimé » quand la page le montre déjà.
 - **Langues** : un drapeau pour chaque langue connue (`internal/langue`, `img/drapeaux.svg`), son nom au survol ; une langue inconnue n'est pas citée.

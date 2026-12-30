@@ -6,18 +6,19 @@ import (
 	"mediahub/internal/decision"
 )
 
-// Un fichier venu d'un indexeur favorisé garde son avance ; le bonus du candidat ne sert pas à remplacer.
-func TestFichierFavorise(t *testing.T) {
-	p, err := decision.ParseProfile([]byte(`{"id":1,"minUpgradeFormatScore":300,"items":[{"quality":{"id":1,"name":"WEBDL-1080p","resolution":1080},"allowed":true}],"formatItems":[{"format":1,"score":2000}]}`))
+// Le bonus d'indexeur compte comme un format personnalisé, pour la release comme pour le fichier en place.
+func TestBonusCompte(t *testing.T) {
+	p, err := decision.ParseProfile([]byte(`{"id":1,"upgradeAllowed":true,"minFormatScore":100,"cutoffFormatScore":10000,"minUpgradeFormatScore":300,"cutoff":1,"items":[{"quality":{"id":1,"name":"WEBDL-1080p","resolution":1080},"allowed":true}],"formatItems":[{"format":1,"score":2550}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
+	q := decision.QualityModel{ID: 1, Revision: decision.Revision{Version: 1}}
 	for _, c := range []struct {
-		score, bonus, fichier int
-		refus                 bool
-	}{{2400, 0, 500, true}, {2700, 0, 500, true}, {2800, 0, 500, false}, {2400, 500, 500, false}, {2400, 0, 0, false}, {2400, 500, 0, false}} {
-		r := &Result{Score: c.score, Bonus: c.bonus, QualityID: 1}
-		if got := r.preferred(p, []*FileRef{nil, {QualityID: 1, Formats: []int{1}, Bonus: c.fichier}}) != nil; got != c.refus {
+		score, fichier int
+		refus          bool
+	}{{2850, 0, false}, {2850, 300, true}, {2550, 0, true}, {2800, 0, true}, {3150, 300, false}} {
+		files := diskFiles(p, []*FileRef{nil, {QualityID: 1, Version: 1, Formats: []int{1}, Bonus: c.fichier}})
+		if got := p.CheckDiskUpgrade(decision.Settings{NoScoreDrop: true}, files, q, c.score, func(int) string { return "" }) != nil; got != c.refus {
 			t.Errorf("%+v : refus=%v", c, got)
 		}
 	}

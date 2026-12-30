@@ -8,6 +8,7 @@ import (
 	"mediahub/internal/addmedia"
 	"mediahub/internal/fr"
 	"mediahub/internal/langue"
+	"mediahub/internal/observe"
 	"net/http"
 	"net/url"
 	"path"
@@ -388,7 +389,8 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	}
 
 	if d.M.Kind == "movie" {
-		frows, err := s.Store.DB.Query(`SELECT relative_path, size, quality, release_group, languages, custom_format_score, added_at, media_info
+		bonus := observe.FileBonuses(s.Store.DB, id)
+		frows, err := s.Store.DB.Query(`SELECT id, relative_path, size, quality, release_group, languages, custom_format_score, added_at, media_info
 			FROM media_file WHERE media_id = ? ORDER BY relative_path`, id)
 		if err != nil {
 			s.fail(w, err)
@@ -396,15 +398,16 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 		}
 		defer frows.Close()
 		for frows.Next() {
-			var sz int64
+			var fid, sz int64
 			var f fileRow
 			var info string
 			var languages string
-			if err := frows.Scan(&f.Path, &sz, &f.Quality, &f.Group, &languages, &f.Score, &f.Added, &info); err != nil {
+			if err := frows.Scan(&fid, &f.Path, &sz, &f.Quality, &f.Group, &languages, &f.Score, &f.Added, &info); err != nil {
 				s.fail(w, err)
 				return
 			}
 			f.Size, f.Name = humanSize(sz), path.Base(f.Path)
+			f.Score += bonus[fid]
 			f.describe("movie", info, languages)
 			if len(f.Added) >= 10 {
 				f.Added = fr.ISODate(f.Added[:10])
@@ -511,7 +514,8 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 		s.notFound(w, r, sess)
 		return
 	}
-	rows, err := s.Store.DB.Query(`SELECT e.number, e.title, e.air_date, e.monitored, COALESCE(f.quality,''), COALESCE(f.custom_format_score,0), f.id IS NOT NULL,
+	bonus := observe.FileBonuses(s.Store.DB, id)
+	rows, err := s.Store.DB.Query(`SELECT e.number, e.title, e.air_date, e.monitored, COALESCE(f.quality,''), COALESCE(f.custom_format_score,0), COALESCE(f.id,0),
 		COALESCE(f.relative_path,''), COALESCE(f.size,0), COALESCE(f.release_group,''), COALESCE(f.languages,''), COALESCE(f.added_at,''), COALESCE(f.media_info,'')
 		FROM episode e LEFT JOIN media_file f ON f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0
 		WHERE e.media_id = ? AND e.season = ? ORDER BY e.number`, id, n)
@@ -523,13 +527,15 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 	today := time.Now().Format("2006-01-02")
 	for rows.Next() {
 		e := epRow{Season: n}
-		var size int64
+		var size, fid int64
 		var languages, info string
 		f := &e.File
-		if err := rows.Scan(&e.Number, &e.Title, &e.AirDate, &e.Monitored, &e.Quality, &e.Score, &e.HasFile, &f.Path, &size, &f.Group, &languages, &f.Added, &info); err != nil {
+		if err := rows.Scan(&e.Number, &e.Title, &e.AirDate, &e.Monitored, &e.Quality, &e.Score, &fid, &f.Path, &size, &f.Group, &languages, &f.Added, &info); err != nil {
 			s.fail(w, err)
 			return
 		}
+		e.HasFile = fid != 0
+		e.Score += bonus[fid]
 		if e.HasFile {
 			f.Size, f.Name = humanSize(size), path.Base(f.Path)
 			f.describe("series", info, languages)

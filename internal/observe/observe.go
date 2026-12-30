@@ -152,7 +152,7 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 
 	// Une requête par release (et non une par épisode : un pack de saison en compte des dizaines).
 	env.Episodes = func(seriesID, season int, numbers []int) []decide.EpisodeRef {
-		rows, err := db.Query(`SELECT e.number, e.title, e.runtime, COALESCE(f.raw,''), COALESCE((SELECT d.indexer FROM download d WHERE d.id=-f.src_id/1000),'') FROM episode e JOIN media m ON m.id=e.media_id
+		rows, err := db.Query(`SELECT e.number, e.title, e.runtime, COALESCE(f.raw,''), `+FileIndexer+` FROM episode e JOIN media m ON m.id=e.media_id
 			LEFT JOIN media_file f ON f.media_id=m.id AND f.src_id=e.file_src_id AND e.file_src_id<>0
 			WHERE m.kind='series' AND m.src_id=? AND e.season=?`, seriesID, season)
 		if err != nil {
@@ -260,7 +260,7 @@ func LoadEnv(db *sql.DB) (*decide.Env, error) {
 	}
 	env.MovieFile = func(movieID int) *decide.FileRef {
 		var raw, indexer string
-		if db.QueryRow(`SELECT f.raw, COALESCE((SELECT d.indexer FROM download d WHERE d.id=-f.src_id),'') FROM media_file f JOIN media m ON m.id=f.media_id WHERE m.kind='movie' AND m.src_id=? LIMIT 1`, movieID).Scan(&raw, &indexer) != nil {
+		if db.QueryRow(`SELECT f.raw, `+FileIndexer+` FROM media_file f JOIN media m ON m.id=f.media_id WHERE m.kind='movie' AND m.src_id=? LIMIT 1`, movieID).Scan(&raw, &indexer) != nil {
 			return nil
 		}
 		f := fileRef(raw)
@@ -490,6 +490,27 @@ func SeedMinutes(db *sql.DB) map[string]int {
 	}
 	for _, i := range indexerList(idx) {
 		out[i.Name] = i.SeedTime
+	}
+	return out
+}
+
+// FileIndexer (SQL) : l'indexeur d'où vient le fichier f du média m ; vide pour un fichier que mediahub n'a pas téléchargé.
+const FileIndexer = `COALESCE((SELECT d.indexer FROM download d WHERE d.id=CASE WHEN m.kind='series' THEN -f.src_id/1000 ELSE -f.src_id END),'')`
+
+// FileBonuses renvoie, par fichier du média (media_file.id), le bonus de son indexeur : à ajouter au score affiché.
+func FileBonuses(db *sql.DB, mediaID int64) map[int64]int {
+	bonus, out := Bonuses(db), map[int64]int{}
+	rows, err := db.Query(`SELECT f.id, `+FileIndexer+` FROM media_file f JOIN media m ON m.id=f.media_id WHERE m.id=?`, mediaID)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var indexer string
+		if rows.Scan(&id, &indexer) == nil && bonus[indexer] != 0 {
+			out[id] = bonus[indexer]
+		}
 	}
 	return out
 }

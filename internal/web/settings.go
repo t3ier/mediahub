@@ -268,9 +268,13 @@ func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store
 	redirectMsg(w, r, "/reglages/profils", "")
 }
 
+// profileClone copie un profil : bouton « Dupliquer » de sa ligne, ou « Ajouter » avec le profil de départ dans modele (« radarr/4 »).
 func (s *Server) profileClone(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	app := r.PathValue("app")
-	id, _ := strconv.Atoi(r.PathValue("id"))
+	app, num := r.PathValue("app"), r.PathValue("id")
+	if app == "" {
+		app, num, _ = strings.Cut(r.PostFormValue("modele"), "/")
+	}
+	id, _ := strconv.Atoi(num)
 	if !validApp(app) {
 		s.notFound(w, r, sess)
 		return
@@ -396,6 +400,27 @@ func (s *Server) formatSave(w http.ResponseWriter, r *http.Request, sess *store.
 	}
 	s.rescore()
 	redirectMsg(w, r, "/reglages/formats", "")
+}
+
+// formatAdd crée un format : nouveau (nom et première condition) ou copie d'un format existant. Il s'ouvre ensuite pour être complété.
+func (s *Server) formatAdd(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	name, app := r.PostFormValue("nom"), "sonarr"
+	what, create := "format « "+name+" » ajouté", func() (int, error) { return cfgedit.CreateFormat(s.Store.DB, name, r.PostFormValue("condition")) }
+	if num := r.PathValue("id"); num != "" {
+		if app = r.PathValue("app"); !validApp(app) {
+			s.notFound(w, r, sess)
+			return
+		}
+		id, _ := strconv.Atoi(num)
+		what, create = "format "+app+" "+num+" dupliqué", func() (int, error) { return cfgedit.CloneFormat(s.Store.DB, app, id, name) }
+	}
+	var nid int
+	if err := s.mutate(what, func() (e error) { nid, e = create(); return }); err != nil {
+		redirectMsg(w, r, "/reglages/formats", "Non ajouté : "+err.Error())
+		return
+	}
+	s.rescore()
+	redirectMsg(w, r, reopen("/reglages/formats", app, nid), "")
 }
 
 func (s *Server) formatDelete(w http.ResponseWriter, r *http.Request, sess *store.Session) {
