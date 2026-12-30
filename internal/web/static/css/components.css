@@ -263,7 +263,7 @@ progress::-moz-progress-bar { background: var(--marque); border-radius: var(--ra
 /* Dialogue de confirmation */
 dialog { border: var(--trait) solid var(--bordure); border-radius: var(--rayon-l); background: var(--surface); color: var(--texte); padding: var(--e5); width: min(var(--larg-dialogue), calc(var(--pleine-largeur) - var(--e5))); box-shadow: var(--ombre-2); z-index: var(--z-dialogue); }
 html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
-dialog { overscroll-behavior: contain; }
+dialog { position: fixed; inset: 0; overscroll-behavior: contain; } /* la place reste la même pendant la fermeture, là où le navigateur la sort aussitôt du premier plan (Safari) */
 dialog:focus-visible { outline-color: transparent; } /* la fenêtre reçoit le focus à l'ouverture pour que rien n'y soit présélectionné ; ses boutons et champs gardent leur contour */
 dialog { opacity: 0; transform: translateY(var(--e3)); transition: opacity var(--duree) var(--sortie), transform var(--duree) var(--sortie), overlay var(--duree) allow-discrete, display var(--duree) allow-discrete; }
 dialog[open] { opacity: 1; transform: none; }
@@ -334,19 +334,19 @@ dialog.fenetre.fenetre-tres-large { width: min(var(--larg-dialogue-xxl), calc(va
 @keyframes avance { from { opacity: 0; transform: translateX(var(--e7)); } to { opacity: 1; transform: none; } }
 @keyframes recule { from { opacity: 0; transform: translateX(calc(var(--e7) * -1)); } to { opacity: 1; transform: none; } }
 /* À l’accueil, rien ne s’anime à l’ouverture : la première affiche est là d’emblée, le carrousel ne s’anime qu’au premier changement. */
-.contenu:not(.directe, :has(> .carrousel)) > *:not(.barre-haut) { animation: fondu var(--duree) var(--sortie); }
+.contenu:not(.directe, :has(> .carrousel)) > *:not(.barre-haut, .barre-lot, dialog) { animation: fondu var(--duree) var(--sortie); }
 .contenu.directe > .squelette-page { animation: fondu var(--duree-rapide) var(--sortie); }
 /* Une sous-page entre par la droite, le retour ramène la page par la gauche, accueil compris. Les enfants bougent, jamais
-   .contenu (un transform y décollerait la barre du haut). La fiche d'un titre à ajouter reste sans animation. */
+   .contenu (un transform y décollerait la barre du haut), ni ses fenêtres : elles viennent du bas. La fiche d'un titre à ajouter reste sans animation. */
 body { overflow-x: clip; }
-.contenu.avance:not(:has(> [data-ouvre="fiche-ajout"])) > *:not(.barre-haut) { animation: avance var(--duree-lente) var(--sortie); }
-.contenu.contenu.recule > *:not(.barre-haut) { animation: recule var(--duree-lente) var(--sortie); }
+.contenu.avance:not(:has(> [data-ouvre="fiche-ajout"])) > *:not(.barre-haut, .barre-lot, dialog) { animation: avance var(--duree-lente) var(--sortie); }
+.contenu.contenu.recule > *:not(.barre-haut, .barre-lot, dialog) { animation: recule var(--duree-lente) var(--sortie); }
 /* Onglets : la page quittée s'efface sur place, la nouvelle glisse du côté de son onglet (va, dans app.js). Le léger retard
    laisse le navigateur peindre la page avant de la déplacer ; pendant ce temps, aucune affiche n'apparaît en fondu. */
 .contenu.droite { --pas: var(--glisse); }
 .contenu.gauche { --pas: calc(var(--glisse) * -1); }
-.contenu.part > *:not(.barre-haut) { animation: part var(--duree-rapide) ease-in forwards; }
-.contenu.vient > *:not(.barre-haut) { animation: vient var(--duree-onglet) var(--ressort) var(--duree-pose) backwards; will-change: transform, opacity; }
+.contenu.part > *:not(.barre-haut, .barre-lot, dialog) { animation: part var(--duree-rapide) ease-in forwards; }
+.contenu.vient > *:not(.barre-haut, .barre-lot, dialog) { animation: vient var(--duree-onglet) var(--ressort) var(--duree-pose) backwards; will-change: transform, opacity; }
 .js .contenu.vient :is(.affiche-image, .agenda-image) > img { transition: none; }
 @keyframes part { to { opacity: 0; transform: translate3d(calc(var(--pas) / -2), 0, 0); } }
 @keyframes vient { from { opacity: 0; transform: translate3d(var(--pas), 0, 0); } }
@@ -838,7 +838,7 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
   table.stack.releases.releases td:nth-child(6) { display: none; }
   table.stack.releases td[data-libelle]::before { content: attr(data-libelle); font-size: inherit; }
   table.stack.releases td.cellule-release { order: 1; flex: 1 0 100%; min-height: var(--haut-tactile); padding-right: calc(var(--haut-tactile) + var(--e3)); font-size: var(--texte-s); }
-  table.stack.releases .release-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: var(--interligne); max-height: var(--haut-deux-lignes); }
+  table.stack.releases .release-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: var(--interligne); min-height: 0; /* un lien de tableau a sinon la hauteur d'un doigt, plus de deux lignes */ max-height: var(--haut-deux-lignes); }
   /* Le score et les motifs se touchent pour ouvrir leur détail : la zone grandit, pas le dessin (cursor : sans lui, Safari n'envoie pas le toucher). */
   table.stack.releases td:has(> .score-detail) { position: relative; }
   table.stack.releases .score-detail { cursor: pointer; }

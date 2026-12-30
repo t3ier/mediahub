@@ -502,3 +502,18 @@ func TestCharteAccoladesEquilibrees(t *testing.T) {
 		}
 	}
 }
+
+// Une fenêtre vient du bas : le glissement latéral d'une page ne doit jamais s'appliquer aux fenêtres qu'elle contient.
+func TestCharteFenetresViennentDuBas(t *testing.T) {
+	n := 0
+	for i, l := range strings.Split(read(t, "static/css/components.css"), "\n") {
+		if strings.HasPrefix(l, ".contenu") && strings.Contains(l, " > *") && strings.Contains(l, "animation:") {
+			if n++; !strings.Contains(l, "dialog)") {
+				t.Errorf("ligne %d : exclure dialog de l'animation de page", i+1)
+			}
+		}
+	}
+	if n < 5 {
+		t.Errorf("%d animations de page trouvées, 5 attendues", n)
+	}
+}
