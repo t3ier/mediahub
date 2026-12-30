@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -51,6 +52,13 @@ func (c *usageCache) get(parent string, roots []string) (usageRes, bool) {
 	return r, ok
 }
 
+// forget oublie les tailles mesurées : des fichiers viennent d'être supprimés, la prochaine page les recalcule.
+func (c *usageCache) forget() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.res)
+}
+
 // measure parcourt le parent une seule fois et attribue chaque fichier au dossier racine qui le contient.
 func measure(parent string, roots []string) usageRes {
 	out := usageRes{at: time.Now(), roots: map[string]int64{}}
@@ -77,18 +85,14 @@ func measure(parent string, roots []string) usageRes {
 	return out
 }
 
-// Court : le chemin coupé à 22 caractères, pour que la pastille de droite ne le recouvre pas (chemin entier au survol).
-func (f folderRow) Court() string {
-	if r := []rune(f.Path); len(r) > 22 {
-		return string(r[:22]) + "..."
-	}
-	return f.Path
-}
-
 type folderRow struct {
-	Path, Used   string
-	Count, Share int
-	Missing      bool
+	Path, Used string
+	Count      int
+	Missing    bool
+	Octets     int64
+	// camembert : couleur (0 : gris), part du total et tracé de la tranche (vide : dossier vide)
+	Couleur         int
+	Pourcent, Trace string
 }
 
 // storageGroup : un dossier parent (ex. /data), son volume, et les dossiers racines qu'il contient.
@@ -100,6 +104,11 @@ type storageGroup struct {
 	Pending, HasVolume bool
 	Problem            string // disque non monté, hors ligne ou en lecture seule : aucun chiffre n'est affiché
 	Folders            []folderRow
+}
+
+// Trace : au moins un dossier a une taille connue, il y a un camembert à dessiner.
+func (g storageGroup) Trace() bool {
+	return slices.ContainsFunc(g.Folders, func(f folderRow) bool { return f.Trace != "" })
 }
 
 // niveauDisque : couleur de la barre selon la part libre du disque (%). Rouge sous 10 %, la réserve par défaut.
@@ -189,13 +198,11 @@ func (s *Server) storageGroups() []storageGroup {
 				// pas de chiffre pour un disque absent
 			} else if ready {
 				u := res.roots[p]
-				f.Used = humanSize(u)
-				if res.parent > 0 {
-					f.Share = int(100 * u / res.parent)
-				}
+				f.Used, f.Octets = humanSize(u), u
 			}
 			g.Folders = append(g.Folders, f)
 		}
+		camembert(g.Folders)
 		out = append(out, g)
 	}
 	return out

@@ -597,10 +597,32 @@ label.option-active.option-active { flex-direction: row; align-items: center; ju
 .stockage-groupe { display: flex; flex-direction: column; gap: var(--e2); }
 .stockage-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
 .stockage-tete strong { font-family: var(--police-mono); font-size: var(--texte-s); overflow-wrap: anywhere; }
-.stockage-dossiers { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e0) var(--e0) var(--e0) var(--e3); list-style: none; border-left: var(--trait-fort) solid var(--bordure); }
-.stockage-dossier { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
-.stockage-ligne { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
-.stockage-ligne .mono { overflow-wrap: anywhere; }
+/* Camembert des dossiers : le dessin, puis un dossier par ligne avec sa couleur ; les deux mènent aux médias du dossier. */
+.camembert { display: grid; gap: var(--e4); justify-items: center; align-items: center; }
+.camembert > * { width: 100%; min-width: 0; }
+.camembert > .camembert-dessin { display: block; width: var(--taille-camembert); max-width: 100%; overflow: visible; }
+.camembert-dessin path { stroke: var(--surface); stroke-width: 1; stroke-linejoin: round; transition: opacity var(--duree-rapide) var(--sortie); }
+@media (hover: hover) { .camembert-dessin:hover a:not(:hover) path { opacity: 0.45; } .stockage-dossiers a:hover { background: var(--surface-survol); text-decoration: none; } }
+@media (min-width: 640px) { .camembert:has(> svg) { grid-template-columns: max-content minmax(0, 1fr); gap: var(--e6); } }
+.part-0 { --part: var(--texte-discret); } .part-1 { --part: var(--serie-1); } .part-2 { --part: var(--serie-2); } .part-3 { --part: var(--serie-3); } .part-4 { --part: var(--serie-4); } .part-5 { --part: var(--serie-5); } .part-6 { --part: var(--serie-6); } .part-7 { --part: var(--serie-7); } .part-8 { --part: var(--serie-8); }
+path[class^="part-"] { fill: var(--part); }
+.part-puce { flex: none; width: var(--taille-point); height: var(--taille-point); border-radius: var(--rayon-rond); background: var(--part); }
+.stockage-dossiers { display: flex; flex-direction: column; padding: var(--e0); list-style: none; }
+.stockage-ligne { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e2); border-radius: var(--rayon-m); color: var(--texte); }
+.stockage-ligne > .tronque { flex: 1; min-width: 0; }
+.stockage-ligne > :is(strong, .muted) { flex: none; font-variant-numeric: tabular-nums; }
+.stockage-ligne > .muted { min-width: var(--e7); text-align: right; font-size: var(--texte-s); }
+.stockage-ligne > .icone { flex: none; color: var(--texte-discret); }
+/* Médias d'un dossier, du plus gros au plus petit : nom, taille, suppression ; les saisons dessous. */
+.poids { display: flex; flex-direction: column; gap: var(--e4); list-style: none; }
+.poids-media { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: var(--e1) var(--e4); min-height: var(--haut-tactile); }
+.poids-nom { color: var(--texte); font-weight: var(--graisse-moyenne); }
+.poids-taille, .poids-saisons { font-variant-numeric: tabular-nums; }
+.poids-taille { text-align: right; }
+.poids-saisons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--larg-champ)), 1fr)); gap: var(--e1) var(--e5); padding: var(--e0); list-style: none; font-size: var(--texte-s); }
+.poids-saisons li { display: flex; justify-content: space-between; gap: var(--e2); }
+@media (max-width: 359px) { .stockage-ligne > .muted { display: none; } } /* la place va au nom du dossier ; le camembert donne la part */
+@media (max-width: 639px) { .poids-saisons { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--larg-menu)), 1fr)); } .poids-media { grid-template-columns: minmax(0, 1fr) max-content; } .poids-media > .poids-taille { grid-row: 2; grid-column: 1; text-align: left; } .poids-media > form { grid-row: 1 / 3; grid-column: 2; } .poids-media button { min-height: var(--haut-tactile); } }
 /* Pastilles d'état du stockage : toutes calées sur le bord droit, y compris quand elles passent à la ligne (téléphone). */
 .stockage-tete > .badge, .stockage-ligne > .badge { margin-inline-start: auto; /* exception : cale la pastille à droite même seule sur sa ligne */ }
 

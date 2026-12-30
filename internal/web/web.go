@@ -98,7 +98,7 @@ func New(d Deps) (*Server, error) {
 	if s.assets, err = newAssets(); err != nil {
 		return nil, err
 	}
-	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "nommage", "introuvable", "comptes"} {
+	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "nommage", "introuvable", "comptes", "stockage"} {
 		t, err := template.New("base.html").Funcs(s.funcs()).ParseFS(assets, "templates/base.html", "templates/"+p+".html")
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
@@ -164,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /lancement/{image}", s.launchImage)
 	mux.HandleFunc("GET /", s.authed(s.notFound))
 	mux.HandleFunc("GET /bibliotheque", s.authed(s.library))
+	mux.HandleFunc("GET /stockage", s.authed(s.stockage))
 	mux.HandleFunc("POST /bibliotheque/lot", s.authed(s.libraryBulk))
 	mux.HandleFunc("GET /media/{id}", s.authed(s.mediaPage))
 	mux.HandleFunc("GET /activite", s.authed(s.activity))

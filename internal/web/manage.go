@@ -533,13 +533,21 @@ func (s *Server) mediaDelete(w http.ResponseWriter, r *http.Request, sess *store
 		s.notFound(w, r, sess)
 		return
 	}
-	back := fmt.Sprintf("/media/%d", id)
+	back, done := fmt.Sprintf("/media/%d", id), "/bibliotheque?type="+kind
+	if v := r.PostFormValue("retour"); strings.HasPrefix(v, "/stockage?") { // supprimé depuis l'assistant de stockage : on y reste
+		back, done = v, v
+		// disque débranché depuis l'affichage de la page : ne pas oublier un média dont les fichiers sont toujours là
+		if u, err := url.Parse(v); err != nil || !dirExists(u.Query().Get("dossier")) {
+			redirectMsg(w, r, back, "Dossier introuvable, rien n'a été supprimé : le disque n'est peut-être pas branché.")
+			return
+		}
+	}
 	msg, ok := s.deleteMedia(id, r.PostFormValue("fichiers") == "1")
 	if !ok {
 		redirectMsg(w, r, back, msg)
 		return
 	}
-	redirectMsg(w, r, "/bibliotheque?type="+kind, "")
+	redirectMsg(w, r, done, "")
 }
 
 // deleteMedia retire un média de mediahub (et, si demandé, supprime définitivement son dossier). ok=false : le média reste,
@@ -567,6 +575,7 @@ func (s *Server) deleteMedia(id int64, files bool) (msg string, ok bool) {
 			if err := os.RemoveAll(dir); err != nil {
 				return "Suppression du dossier incomplète, le média reste dans mediahub : " + err.Error(), false
 			}
+			s.usage.forget()
 			msg = "Retiré de mediahub ; le dossier est supprimé définitivement."
 		} else {
 			msg = "Retiré de mediahub (le dossier n'existait pas sur le disque)."

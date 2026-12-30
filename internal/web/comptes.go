@@ -13,7 +13,7 @@ import (
 // routes ajoutées plus tard : parcourir et consulter, ajouter un film ou une série, lancer la recherche automatique.
 var memberRoutes = map[string]bool{
 	"GET /{$}": true, "GET /": true, "GET /bibliotheque": true, "GET /media/{id}": true, "GET /media/{id}/saison/{n}": true,
-	"GET /activite": true, "GET /activite/metriques": true, "GET /calendrier": true, "GET /ajouter": true,
+	"GET /activite": true, "GET /activite/metriques": true, "GET /calendrier": true, "GET /stockage": true, "GET /ajouter": true,
 	"GET /img": true, "GET /recherche/suggestions": true, "GET /reglages": true,
 	"POST /ajouter": true, "POST /media/{id}/recherche/auto": true, "POST /logout": true,
 }

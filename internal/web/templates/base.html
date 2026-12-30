@@ -25,7 +25,7 @@
 <div class="app">
 <nav class="nav" aria-label="Navigation principale">
   <div class="nav-marque">{{logo}}<span translate="no">mediahub</span></div>
-  <a href="/" title="Accueil" aria-label="Accueil" data-bulle-rogne{{if eq .Page "dashboard"}} aria-current="page"{{end}}>{{icon "accueil"}}<span>Accueil</span></a>
+  <a href="/" title="Accueil" aria-label="Accueil" data-bulle-rogne{{if or (eq .Page "dashboard") (eq .Page "stockage")}} aria-current="page"{{end}}>{{icon "accueil"}}<span>Accueil</span></a>
   <a href="/bibliotheque" title="Médias" aria-label="Médias" data-bulle-rogne{{if or (eq .Page "library") (eq .Page "media") (eq .Page "ajouter")}} aria-current="page"{{end}}>{{icon "bibliotheque"}}<span>Médias</span></a>
   <a href="/calendrier" title="Agenda" aria-label="Agenda" data-bulle-rogne{{if eq .Page "calendrier"}} aria-current="page"{{end}}>{{icon "calendrier"}}<span>Agenda</span></a>
   <a href="/activite" title="Activité" aria-label="Activité" data-bulle-rogne{{if eq .Page "activite"}} aria-current="page"{{end}}>{{icon "activite"}}<span>Activité</span></a>
@@ -56,13 +56,13 @@
 {{define "fragment"}}{{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}{{template "content" .}}{{end}}
 
 {{define "stockage"}}{{$calcul := false}}{{range .}}{{if .Pending}}{{$calcul = true}}{{end}}{{end}}<div class="stockage" id="stockage"{{if $calcul}} data-actualise="4"{{end}}>
-{{range .}}{{$p := .Parent}}{{$pb := .Problem}}<div class="stockage-groupe">
+{{range .}}{{$pb := .Problem}}<div class="stockage-groupe">
   <div class="stockage-tete"><strong>{{.Parent}}</strong>{{if .Problem}}<span class="badge err">{{icon "erreur"}}{{maj .Problem}}</span>{{else}}<span class="muted">{{if .Pending}}calcul de l'espace occupé en cours…{{else}}{{.ParentUsed}} réellement utilisés{{end}}</span>{{end}}</div>
   {{if .HasVolume}}<div class="usage"><progress value="{{.Pct}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}"></progress><span class="muted">Volume : {{.Pct}} %, {{.Free}} sur {{.Total}}</span></div>{{end}}
-  <ul class="stockage-dossiers">{{range .Folders}}<li class="stockage-dossier">
-    <div class="stockage-ligne"><span class="titre-ligne"><span class="mono" title="{{.Path}}">{{.Court}}</span></span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<strong>{{.Used}}</strong>{{else if $pb}}{{else}}<strong>…</strong>{{end}}</div>
-    {{if .Used}}<div class="usage"><progress value="{{.Share}}" max="100" aria-label="Part de {{.Path}} dans {{$p}}"></progress></div>{{end}}
-  </li>{{end}}</ul>
+  <div class="camembert">
+  {{if .Trace}}<svg class="camembert-dessin" viewBox="0 0 100 100" role="group" aria-label="Part de chaque dossier">{{range .Folders}}{{if .Trace}}<a href="{{.Lien}}" aria-label="{{.Nom}} : {{.Used}}, {{.Pourcent}}"><path class="part-{{.Couleur}}" d="{{.Trace}}"><title>{{.Nom}} : {{.Used}}, {{.Pourcent}}</title></path></a>{{end}}{{end}}</svg>{{end}}
+  <ul class="stockage-dossiers">{{range .Folders}}<li><a class="stockage-ligne" href="{{.Lien}}" title="{{.Path}}"><span class="part-puce part-{{.Couleur}}" aria-hidden="true"></span><span class="tronque">{{.Nom}}</span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<strong>{{.Used}}</strong>{{if .Pourcent}}<span class="muted">{{.Pourcent}}</span>{{end}}{{else if not $pb}}<strong>…</strong>{{end}}{{icon "deplier"}}</a></li>{{end}}</ul>
+  </div>
 </div>
 {{else}}<p class="muted">Aucun dossier racine configuré.</p>{{end}}
 </div>{{end}}

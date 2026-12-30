@@ -135,6 +135,7 @@
   --larg-vignette-large: clamp(6.5rem, 30vw, 14rem);
   --haut-trace: 4rem;
   --epaisseur-trace: 2px;
+  --taille-camembert: 13rem;
   --taille-point: 0.75rem; /* point posé sur la courbe survolée */
   --larg-metrique-tel: 16rem; /* largeur d'un graphique de charge sur téléphone (ligne qui défile) */
   --haut-code: 28rem;
@@ -205,7 +206,7 @@
   /* Palette brute (ne pas utiliser directement hors de ce fichier).
      Neutres purs façon salle de cinéma : blanc en clair, noir charbon en sombre. Une seule couleur de marque : le rouge. */
   --p-blanc: #ffffff;
-  --p-serie-bleu: #257de0; --p-serie-bleu-nuit: #338ced; --p-serie-orange: #f47230; --p-serie-orange-nuit: #e76624; --p-serie-eau: #00b894; --p-serie-eau-nuit: #00a888; /* séries d'un graphique, validées pour le daltonisme */
+  --p-serie-bleu: #257de0; --p-serie-bleu-nuit: #338ced; --p-serie-orange: #f47230; --p-serie-orange-nuit: #e76624; --p-serie-eau: #00b894; --p-serie-eau-nuit: #00a888; --p-serie-jaune: #f2a600; --p-serie-jaune-nuit: #d28e05; --p-serie-rose: #ee7fac; --p-serie-rose-nuit: #e24d8b; --p-serie-vert: #008a17; --p-serie-vert-nuit: #0aac23; --p-serie-violet: #6a4ce2; --p-serie-violet-nuit: #9887ef; --p-serie-rouge: #ec4647; --p-serie-rouge-nuit: #eb6263; /* séries d'un graphique, validées pour le daltonisme */
   --p-noir: #000000;
   --p-jour-fond: #ffffff;
   --p-jour-2: #e8e8e8;
@@ -305,6 +306,11 @@
   --serie-1: light-dark(var(--p-serie-bleu), var(--p-serie-bleu-nuit));
   --serie-2: light-dark(var(--p-serie-orange), var(--p-serie-orange-nuit));
   --serie-3: light-dark(var(--p-serie-eau), var(--p-serie-eau-nuit));
+  --serie-4: light-dark(var(--p-serie-jaune), var(--p-serie-jaune-nuit));
+  --serie-5: light-dark(var(--p-serie-rose), var(--p-serie-rose-nuit));
+  --serie-6: light-dark(var(--p-serie-vert), var(--p-serie-vert-nuit));
+  --serie-7: light-dark(var(--p-serie-violet), var(--p-serie-violet-nuit));
+  --serie-8: light-dark(var(--p-serie-rouge), var(--p-serie-rouge-nuit));
   --sur-danger: light-dark(var(--p-blanc), var(--p-blanc));
   --fond-import: light-dark(var(--p-orange-import), var(--p-orange-import));
   --sur-import: light-dark(var(--p-blanc), var(--p-blanc));

@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data}}
+<div id="stockage-medias" class="pile" data-partiel>
+<div class="stockage-tete"><h1 class="titre-carte">{{$.Title}}</h1><span class="muted">{{len .Medias}} média{{if gt (len .Medias) 1}}s{{end}}, {{.Taille}}</span></div>
+{{if .Absent}}<p class="flash err" role="status">Dossier introuvable : le disque n'est peut-être pas branché. La suppression est désactivée.</p>{{end}}
+<ul class="card poids">{{range .Medias}}
+  <li class="poids-media">
+    <a class="poids-nom tronque" href="/media/{{.ID}}" title="{{.Titre}}">{{.Titre}}</a>
+    <strong class="poids-taille">{{.Taille}}</strong>
+    {{if and $.Data.CanDelete (not $.Data.Absent) (not $.Lecture)}}<form method="post" action="/media/{{.ID}}/supprimer" data-confirme="Supprimer « {{.Titre}} » de mediahub et effacer définitivement ses fichiers ({{.Taille}}) ?{{if .Partage}} Son torrent est encore dans qBittorrent : la place ne sera libérée qu'une fois le torrent retiré.{{end}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="fichiers" value="1"><input type="hidden" name="retour" value="{{$.Data.Retour}}"><button type="submit" class="btn-secondaire btn-s texte-danger" title="Supprimer {{.Titre}}">{{icon "corbeille"}}Supprimer</button></form>{{end}}
+    {{if .Saisons}}<ul class="poids-saisons">{{range .Saisons}}<li><span class="muted">{{.Nom}}</span><span>{{.Taille}}</span></li>{{end}}</ul>{{end}}
+  </li>{{else}}<li class="muted">Aucun fichier dans ce dossier.</li>{{end}}
+</ul>
+</div>
+{{end}}{{end}}
