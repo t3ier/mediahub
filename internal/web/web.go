@@ -15,17 +15,13 @@ import (
 	"mediahub/internal/tmdb"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"mediahub/internal/auth"
-	"mediahub/internal/backup"
 	"mediahub/internal/config"
 	"mediahub/internal/grab"
 	"mediahub/internal/imgcache"
@@ -83,8 +79,6 @@ type view struct {
 	Lecture                                               bool // compte non administrateur
 	Fragment                                              bool // contenu seul, sans l'habillage : chargé dans une fenêtre (popup)
 	Crumbs                                                []crumb
-	Checks                                                []check
-	CanNotify                                             bool
 	Voile                                                 bool // arrivée depuis l'écran de lancement : le logo reste par-dessus
 	Data                                                  any
 }
@@ -97,16 +91,6 @@ func (v view) Parent() *crumb {
 	return nil
 }
 
-// Courant : le nom de la page affichée, dernier maillon du fil d'Ariane.
-func (v view) Courant() string {
-	if n := len(v.Crumbs); n > 0 {
-		return v.Crumbs[n-1].Label
-	}
-	return ""
-}
-
-type check struct{ Name, Status, Class, Detail string }
-
 func New(d Deps) (*Server, error) {
 	s := &Server{Deps: d, start: time.Now(), tpl: map[string]*template.Template{}, limiter: auth.NewLimiter(5, 15*time.Minute), verifs: make(chan struct{}, 2)}
 	s.Imgs = imgcache.New(filepath.Join(d.Cfg.DataDir, "imgcache"))
@@ -114,7 +98,7 @@ func New(d Deps) (*Server, error) {
 	if s.assets, err = newAssets(); err != nil {
 		return nil, err
 	}
-	for _, p := range []string{"login", "dashboard", "health", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "tailles", "nommage", "introuvable", "comptes"} {
+	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "tailles", "nommage", "introuvable", "comptes"} {
 		t, err := template.New("base.html").Funcs(s.funcs()).ParseFS(assets, "templates/base.html", "templates/"+p+".html")
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
@@ -240,7 +224,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /media/{id}/fichiers", s.authed(s.filesPage))
 	mux.HandleFunc("GET /media/{id}/saison/{n}", s.authed(s.mediaSeason))
 	mux.HandleFunc("POST /media/{id}/fichier/supprimer", s.authed(s.fileDelete))
-	mux.HandleFunc("POST /media/{id}/deplacer", s.authed(s.mediaMove))
 	mux.HandleFunc("GET /reglages/indexeurs", s.authed(s.indexersPage))
 	mux.HandleFunc("POST /reglages/indexeurs", s.authed(s.indexerSave))
 	mux.HandleFunc("POST /reglages/indexeurs/ajouter", s.authed(s.indexerAdd))
@@ -254,10 +237,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /media/{id}/recherche/telecharger", s.authed(s.grabResult))
 	mux.HandleFunc("POST /media/{id}/recherche/auto", s.authed(s.autoSearch))
 	mux.HandleFunc("POST /media/{id}/suivi", s.authed(s.mediaMonitor))
-	mux.HandleFunc("POST /media/{id}/profil", s.authed(s.mediaProfile))
+	mux.HandleFunc("POST /media/{id}/reglages", s.authed(s.mediaSettings))
 	mux.HandleFunc("POST /media/{id}/supprimer", s.authed(s.mediaDelete))
-	mux.HandleFunc("GET /sante", s.authed(s.health))
-	mux.HandleFunc("POST /sante/notification-test", s.authed(s.notifyTest))
+	mux.HandleFunc("POST /notifications/test", s.authed(s.notifyTest))
 	mux.HandleFunc("GET /notifications", s.authed(s.notifications))
 	mux.HandleFunc("POST /notifications/evenement", s.authed(s.notificationsEvent))
 	mux.HandleFunc("POST /notifications/general", s.authed(s.notificationsGeneral))
@@ -480,78 +462,16 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, sess *store.Sess
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-func rssMB() float64 {
-	if b, err := os.ReadFile("/proc/self/status"); err == nil {
-		for _, l := range strings.Split(string(b), "\n") {
-			if strings.HasPrefix(l, "VmRSS:") {
-				f := strings.Fields(l)
-				if len(f) >= 2 {
-					if kb, err := strconv.ParseFloat(f[1], 64); err == nil {
-						return kb / 1024
-					}
-				}
-			}
-		}
-	}
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	return float64(m.Sys) / (1 << 20)
-}
-
-func (s *Server) health(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	v := view{Title: "Santé", User: sess.UserName, CSRF: sess.CSRF}
-	add := func(name, status, class, detail string) {
-		v.Checks = append(v.Checks, check{name, status, class, detail})
-	}
-
-	if err := s.Store.DB.Ping(); err != nil {
-		add("Base de données", "Erreur", "err", err.Error())
-	} else {
-		ver, _ := s.Store.SchemaVersion()
-		size := ""
-		if fi, err := os.Stat(s.Store.Path); err == nil {
-			size = fmt.Sprintf(", %.1f Mo", float64(fi.Size())/(1<<20))
-		}
-		add("Base de données", "OK", "ok", fmt.Sprintf("schéma v%d%s", ver, size))
-	}
-	add("Mémoire", "OK", "ok", fmt.Sprintf("%.0f Mo (objectif < 100 Mo)", rssMB()))
-	add("Version / démarrage", "OK", "ok", fmt.Sprintf("%s, actif depuis %s", s.Version, duree(time.Since(s.start))))
-
-	if path, at := backup.Latest(s.Cfg.Backup.Dir); path == "" {
-		add("Sauvegarde", "Aucune", "warn", "aucune sauvegarde dans "+s.Cfg.Backup.Dir)
-	} else if age := time.Since(at); age > 36*time.Hour {
-		add("Sauvegarde", "Ancienne", "warn", fmt.Sprintf("dernière il y a %s", duree(age)))
-	} else {
-		add("Sauvegarde", "OK", "ok", fmt.Sprintf("dernière il y a %s", duree(age)))
-	}
-
-	if s.Notify.Enabled() {
-		add("Notifications Discord", "Configurées", "ok", "webhook défini")
-		v.CanNotify = true
-	} else {
-		add("Notifications Discord", "Non configurées", "warn", "ajouter l'adresse du webhook dans la configuration du serveur")
-	}
-
-	s.extraChecks(r.Context(), add)
-
-	switch r.URL.Query().Get("n") {
-	case "ok":
-		v.Flash = "Notification de test envoyée."
-	case "ko":
-		v.Flash = "Échec de l'envoi de la notification de test (voir les journaux)."
-	}
-	s.render(w, "health", http.StatusOK, v)
-}
-
+// notifyTest envoie un message d'essai sur Discord.
 func (s *Server) notifyTest(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	res := "ok"
+	msg := "Notification de test envoyée."
 	if err := s.Notify.Send(ctx, "mediahub : notification de test ("+s.Version+")"); err != nil {
 		s.Log.Warn("notification de test", "err", err)
-		res = "ko"
+		msg = "Échec de l'envoi de la notification de test."
 	}
-	http.Redirect(w, r, "/sante?n="+res, http.StatusSeeOther)
+	redirectMsg(w, r, "/notifications", msg)
 }
 
 // notFound : adresse inconnue, avec l'habillage et un retour.

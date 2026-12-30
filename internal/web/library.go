@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +31,7 @@ type mediaRow struct {
 	Profile     string
 	Root        string // dossier racine seul (sans le dossier du média)
 	Have, Total int
+	Manque      int // suivis, diffusés et sans fichier
 	Size        string
 	Poster      string
 	Added       string
@@ -56,6 +59,17 @@ func sortValue(m mediaRow, tri string) string {
 	return ""
 }
 
+// triTitre : le titre sans ses accents, pour que « À la recherche… » se range avec les A et non après les Z.
+var triTitre = func() string {
+	q := "m.sort_title"
+	for from, to := range map[string]string{"àâäáÀÂÄÁ": "a", "çÇ": "c", "éèêëÉÈÊË": "e", "îïíÎÏ": "i", "ôöóÔÖ": "o", "ùûüúÙÛÜ": "u", "œŒ": "oe"} {
+		for _, r := range from {
+			q = "replace(" + q + ",'" + string(r) + "','" + to + "')"
+		}
+	}
+	return q
+}()
+
 // colHead : en-tête de colonne triable (clic = tri, second clic = sens inverse).
 type colHead struct {
 	Label, URL, Dir string // Dir : "asc", "desc" ou "" si la colonne n'est pas le tri courant
@@ -69,11 +83,9 @@ type libraryData struct {
 	Rows                   []mediaRow
 	Count                  int
 	NSeries, NMovies, NAll int // compteurs des onglets, filtres en cours appliqués
-	Page, Pages            int
-	Prev, Next             string
+	Pages                  int
+	Next                   string // la même liste, avec 50 éléments de plus
 	Self                   string // adresse de la page courante (retour après une action sur la sélection)
-	Per                    string // éléments par page : 50 (défaut), 100, 200, 500 ou « tout »
-	PerChoices             []string
 	Filters                []filterChoice
 }
 
@@ -104,6 +116,7 @@ type epRow struct {
 	Quality   string
 	Score     int
 	Queued    bool // un téléchargement est en file
+	Upcoming  bool // pas encore diffusé
 	File      fileRow
 }
 
@@ -111,7 +124,12 @@ type seasonRow struct {
 	Number      int
 	Have, Total int
 	Mon         int // épisodes suivis
+	Sans        int // épisodes diffusés sans fichier, suivis ou non
+	Manque      int // parmi eux, ceux qui sont suivis
 }
+
+// Complet : tout ce qui est suivi et déjà diffusé est là. Un épisode annoncé, ou qu'on ne suit pas, ne manque pas.
+func (x seasonRow) Complet() bool { return x.Manque == 0 && x.Have > 0 }
 
 type fileRow struct {
 	Name, Path, Quality, Group, Size, Added string
@@ -131,8 +149,7 @@ type mediaData struct {
 	Imdb        string
 	Seasons     []seasonRow
 	Files       []fileRow
-	Profiles    []addmedia.Profile
-	ProfileID   int
+	Reglages    addData // fenêtre « Réglages » : les mêmes champs que l'ajout
 	CanSearch   bool
 	CanDelete   bool // la suppression peut aussi effacer le dossier du disque
 	FirstSeason int
@@ -239,12 +256,12 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 	}
 	// tri par clic sur l'en-tête d'une colonne : liste blanche de colonnes, sens validé
 	sortCols := []struct{ Key, Label, SQL, First string }{
-		{"titre", "Titre", "m.sort_title", "asc"}, {"annee", "Année", "m.year", "desc"}, {"profil", "Profil", "COALESCE(p.name,'')", "asc"},
+		{"titre", "Titre", triTitre, "asc"}, {"annee", "Année", "m.year", "desc"}, {"profil", "Profil", "COALESCE(p.name,'')", "asc"},
 		{"dossier", "Dossier", "COALESCE(NULLIF(m.root_folder,''), m.path)", "asc"},
 		{"fichiers", "Fichiers", "CASE WHEN m.kind='movie' THEN (SELECT COUNT(*) FROM media_file f WHERE f.media_id=m.id) ELSE (SELECT COUNT(*) FROM media_file f WHERE f.media_id=m.id)*1.0/MAX(1,(SELECT COUNT(*) FROM episode e WHERE e.media_id=m.id AND e.season>0)) END", "desc"},
 		{"taille", "Taille", "m.size_on_disk", "desc"}, {"ajout", "Ajouté", "m.added_at", "desc"},
 	}
-	order := "m.sort_title ASC"
+	order := triTitre + " ASC"
 	if d.Sort == "" {
 		d.Sort = "titre"
 	}
@@ -256,7 +273,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		if d.Dir != "asc" && d.Dir != "desc" {
 			d.Dir = c.First
 		}
-		order = c.SQL + " " + strings.ToUpper(d.Dir) + ", m.sort_title ASC"
+		order = c.SQL + " " + strings.ToUpper(d.Dir) + ", " + triTitre + " ASC"
 	}
 	if d.Dir == "" {
 		d.Sort, d.Dir = "titre", "asc"
@@ -268,7 +285,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 			h.Dir = d.Dir
 			next = map[string]string{"asc": "desc", "desc": "asc"}[d.Dir]
 		}
-		h.URL = fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s", kind, url.QueryEscape(q), d.Monitor, c.Key, next, parParam(qs.Get("par")))
+		h.URL = fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s", kind, url.QueryEscape(q), d.Monitor, c.Key, next)
 		d.Cols = append(d.Cols, h)
 	}
 	if q != "" {
@@ -287,28 +304,18 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		where += " AND m.kind = ?"
 		args = append(args, kind)
 	}
-	// éléments par page : liste blanche ; « tout » affiche toute la bibliothèque sur une page
-	d.PerChoices = []string{"50", "100", "200", "500", "tout"}
-	per := pageSize
-	d.Per = strconv.Itoa(pageSize)
-	switch v := qs.Get("par"); v {
-	case "100", "200", "500":
-		per, _ = strconv.Atoi(v)
-		d.Per = v
-	case "tout":
-		per, d.Per = max(1, d.Count), v
-	}
-	d.Pages = max(1, (d.Count+per-1)/per)
+	// La page n contient tout ce qui précède : la liste s'allonge au défilement, et son adresse la redonne en entier.
+	d.Pages = max(1, (d.Count+pageSize-1)/pageSize)
 	page = min(page, d.Pages)
-	d.Page = page
 	rows, err := s.Store.DB.Query(`SELECT m.id, m.title, m.year, m.monitored, m.status, m.size_on_disk,
 		COALESCE(p.name,''),
 		CASE m.kind WHEN 'series' THEN (SELECT COUNT(*) FROM episode e WHERE e.media_id = m.id AND e.season > 0 AND e.monitored = 1 AND COALESCE(e.file_src_id,0) <> 0)
 			ELSE (SELECT COUNT(*) FROM media_file f WHERE f.media_id = m.id) END,
 		(SELECT COUNT(*) FROM episode e WHERE e.media_id = m.id AND e.season > 0 AND e.monitored = 1),
+		(SELECT COUNT(*) FROM episode e WHERE e.media_id = m.id AND e.season > 0 AND e.monitored = 1 AND COALESCE(e.file_src_id,0) = 0 AND e.air_date <> '' AND e.air_date <= ?),
 		COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),''), m.kind, m.added_at, COALESCE(m.root_folder,''), COALESCE(m.path,'')
 		FROM media m LEFT JOIN quality_profile p ON p.src_id = m.quality_profile_id AND p.app = CASE m.kind WHEN 'series' THEN 'sonarr' ELSE 'radarr' END
-		WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, append(args, per, (page-1)*per)...)
+		WHERE `+where+` ORDER BY `+order+` LIMIT ?`, append(append([]any{time.Now().Format("2006-01-02")}, args...), page*pageSize)...)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -318,7 +325,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		var m mediaRow
 		var size int64
 		var rootFolder, mpath string
-		if err := rows.Scan(&m.ID, &m.Title, &m.Year, &m.Monitored, &m.Status, &size, &m.Profile, &m.Have, &m.Total, &m.Poster, &m.Kind, &m.Added, &rootFolder, &mpath); err != nil {
+		if err := rows.Scan(&m.ID, &m.Title, &m.Year, &m.Monitored, &m.Status, &size, &m.Profile, &m.Have, &m.Total, &m.Manque, &m.Poster, &m.Kind, &m.Added, &rootFolder, &mpath); err != nil {
 			s.fail(w, err)
 			return
 		}
@@ -334,6 +341,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		}
 		if m.Kind == "movie" {
 			m.Total = 1
+			m.Manque = max(0, 1-m.Have)
 		}
 		m.Sub = sortValue(m, d.Sort)
 		d.Rows = append(d.Rows, m)
@@ -344,18 +352,15 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		d.Rows[i].Queued = queued[d.Rows[i].ID]
 	}
 	link := func(p int) string {
-		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s&page=%d", kind, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir, parParam(d.Per), p)
+		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&page=%d", kind, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir, p)
 	}
 	d.Self = link(page)
 	filtre := func(k string) string {
-		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s&par=%s", k, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir, parParam(d.Per))
+		return fmt.Sprintf("/bibliotheque?type=%s&q=%s&suivi=%s&tri=%s&sens=%s", k, url.QueryEscape(q), d.Monitor, d.Sort, d.Dir)
 	}
 	for _, c := range []filterChoice{{Label: "Tout", Value: "all", Count: d.NAll}, {Label: "Films", Value: "movie", Count: d.NMovies}, {Label: "Séries", Value: "series", Count: d.NSeries}} {
 		c.On, c.URL = kind == c.Value, filtre(c.Value)
 		d.Filters = append(d.Filters, c)
-	}
-	if page > 1 {
-		d.Prev = link(page - 1)
 	}
 	if page < d.Pages {
 		d.Next = link(page + 1)
@@ -363,14 +368,8 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 	s.render(w, "library", http.StatusOK, view{Title: "Médias", Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Data: d})
 }
 
-// parParam : valeur validée du paramètre « par » pour les liens (vide : 50 par page, la valeur par défaut).
-func parParam(v string) string {
-	switch v {
-	case "100", "200", "500", "tout":
-		return v
-	}
-	return ""
-}
+// sansFichier : l'épisode e est diffusé et n'a pas de fichier. Un paramètre : la date du jour.
+const sansFichier = `(e.air_date <> '' AND e.air_date <= ? AND NOT EXISTS(SELECT 1 FROM media_file f WHERE f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0))`
 
 func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -426,9 +425,11 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	} else {
 		// seuls les totaux de chaque saison sont calculés ici ; les épisodes d'une saison ne sont lus (et envoyés)
 		// que lorsqu'elle est dépliée : voir mediaSeason.
+		today := time.Now().Format("2006-01-02")
 		srows, err := s.Store.DB.Query(`SELECT e.season, COUNT(*), COALESCE(SUM(e.monitored = 1), 0),
-			COALESCE(SUM(EXISTS(SELECT 1 FROM media_file f WHERE f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0)), 0)
-			FROM episode e WHERE e.media_id = ? GROUP BY e.season ORDER BY e.season DESC`, id)
+			COALESCE(SUM(EXISTS(SELECT 1 FROM media_file f WHERE f.media_id = e.media_id AND f.src_id = e.file_src_id AND e.file_src_id <> 0)), 0),
+			COALESCE(SUM(`+sansFichier+`), 0), COALESCE(SUM(e.monitored = 1 AND `+sansFichier+`), 0)
+			FROM episode e WHERE e.media_id = ? GROUP BY e.season ORDER BY e.season DESC`, today, today, id)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -436,7 +437,7 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 		defer srows.Close()
 		for srows.Next() {
 			var sr seasonRow
-			if err := srows.Scan(&sr.Number, &sr.Total, &sr.Mon, &sr.Have); err != nil {
+			if err := srows.Scan(&sr.Number, &sr.Total, &sr.Mon, &sr.Have, &sr.Sans, &sr.Manque); err != nil {
 				s.fail(w, err)
 				return
 			}
@@ -446,8 +447,15 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	if len(d.Seasons) > 0 {
 		d.FirstSeason = d.Seasons[0].Number
 	}
-	d.Profiles = addmedia.Profiles(s.Store.DB, d.M.Kind)
-	_ = s.Store.DB.QueryRow(`SELECT COALESCE(quality_profile_id,0) FROM media WHERE id=?`, id).Scan(&d.ProfileID)
+	d.Reglages = addData{Kind: d.M.Kind, Edit: true, Profiles: addmedia.Profiles(s.Store.DB, d.M.Kind), Root: filepath.Dir(filepath.Clean(d.Path))}
+	for _, p := range addmedia.RootsFor(s.Store.DB, d.M.Kind) {
+		d.Reglages.Roots = append(d.Reglages.Roots, filepath.Clean(p))
+	}
+	if !slices.Contains(d.Reglages.Roots, d.Reglages.Root) { // rangé hors des dossiers racines actuels : il y reste tant qu'on n'en choisit pas un autre
+		d.Reglages.Roots = append([]string{d.Reglages.Root}, d.Reglages.Roots...)
+	}
+	_ = s.Store.DB.QueryRow(`SELECT COALESCE(quality_profile_id,0), series_type, COALESCE(CASE WHEN json_valid(raw) THEN json_extract(raw,'$.minimumAvailability') END,'') FROM media WHERE id=?`, id).
+		Scan(&d.Reglages.ProfileID, &d.Reglages.Type, &d.Reglages.Dispo)
 	d.CanSearch = s.Search != nil
 	d.Live = summarize(s.liveQueue(r.Context(), id))
 	d.Overview = s.overviewFR(r.Context(), id, d.M.Kind, int(d.Tmdb.Int64), int(d.Tvdb.Int64), d.Overview)
@@ -520,6 +528,7 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 		return
 	}
 	defer rows.Close()
+	today := time.Now().Format("2006-01-02")
 	for rows.Next() {
 		e := epRow{Season: n}
 		var size int64
@@ -536,6 +545,7 @@ func (s *Server) mediaSeason(w http.ResponseWriter, r *http.Request, sess *store
 				f.Added = fr.ISODate(f.Added[:10])
 			}
 		}
+		e.Upcoming = e.AirDate == "" || e.AirDate > today
 		e.AirDate = fr.ISODate(e.AirDate)
 		d.Episodes = append(d.Episodes, e)
 	}

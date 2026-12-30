@@ -14,8 +14,9 @@
     <form method="post" action="/media/{{.M.ID}}/recherche/auto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn-s" title="Recherche automatique" data-bulle-rogne>{{icon "recherche"}}<span class="libelle-large">Recherche automatique</span><span class="libelle-court">Rechercher</span></button></form>
     {{if eq .M.Kind "movie"}}<a class="btn btn-secondaire btn-s" href="/media/{{.M.ID}}/recherche" data-recherche data-titre="{{.M.Title}}" title="Recherche interactive" data-bulle-rogne>{{icon "cible"}}<span class="libelle-large">Recherche interactive</span><span class="libelle-court">Interactive</span></a>{{end}}
     {{end}}
-    <a class="btn btn-secondaire btn-s" href="/media/{{.M.ID}}/fichiers" data-fenetre data-large data-haute data-titre="Fichiers et dossier" title="Fichiers et dossier" data-bulle-rogne>{{icon "dossier"}}<span class="libelle-tres-large">Fichiers et dossier</span><span class="libelle-court">Fichiers</span></a>
+    <a class="btn btn-secondaire btn-s" href="/media/{{.M.ID}}/fichiers" data-fenetre data-large data-haute data-titre="Fichiers" title="Fichiers" data-bulle-rogne>{{icon "dossier"}}<span class="libelle-tres-large">Fichiers</span><span class="libelle-court">Fichiers</span></a>
     <a class="btn btn-secondaire btn-s cache-tel" href="/media/{{.M.ID}}/importer" data-fenetre data-haute data-titre="Import manuel" title="Import manuel" data-bulle-rogne>{{icon "importe"}}<span class="libelle-tres-large">Import manuel</span><span class="libelle-court">Import</span></a>
+    <button type="button" class="btn-secondaire btn-s" data-ouvre="fiche-reglages" title="Réglages" data-bulle-rogne>{{icon "reglages"}}<span class="libelle-tres-large">Réglages</span><span class="libelle-court">Réglages</span></button>
     <button type="button" class="btn-secondaire btn-s texte-danger" data-ouvre="fiche-suppr" title="Supprimer" data-bulle-rogne>{{icon "corbeille"}}<span class="libelle-tres-large">Supprimer</span><span class="libelle-court">Supprimer</span></button>
   </div>
 {{if .Extrait}}<div class="synopsis replie"><p class="replie-debut">{{.Extrait}}</p><p class="replie-suite">{{.Overview}}</p><label class="bascule"><input type="checkbox" class="sr-only" autocomplete="off"><span class="ouvrir">Afficher la suite</span><span class="masquer">Masquer</span></label></div>
@@ -25,18 +26,6 @@
   {{if .Voices}}<dt>Voix</dt><dd class="pastilles">{{range .Voices}}{{if .Drapeau}}<span class="drapeau" title="{{.Nom}}">{{drapeau .Drapeau .Nom}}</span>{{else}}<span class="badge">{{.Nom}}</span>{{end}}{{end}}</dd>{{end}}
   {{if .Subs}}<dt>Sous-titres</dt><dd class="pastilles">{{range .Subs}}{{if .Drapeau}}<span class="drapeau" title="{{.Nom}}">{{drapeau .Drapeau .Nom}}</span>{{else}}<span class="badge">{{.Nom}}</span>{{end}}{{end}}</dd>{{end}}{{else}}<dt>Fichier</dt><dd>Aucun fichier</dd>{{end}}{{end}}
 </dl>
-<details class="details-fiche"><summary class="btn btn-discret btn-s">Détails</summary>
-  <dl class="meta">
-    {{if or .Tmdb.Valid .Tvdb.Valid .Imdb}}<dt>Identifiants</dt><dd class="pastilles">{{if .Tmdb.Valid}}<span class="badge">TMDB {{.Tmdb.Int64}}</span>{{end}}{{if .Tvdb.Valid}}<span class="badge">TVDB {{.Tvdb.Int64}}</span>{{end}}{{if .Imdb}}<span class="badge">IMDb {{.Imdb}}</span>{{end}}</dd>{{end}}
-    {{if eq .M.Kind "movie"}}{{range .Files}}<dt>Fichier</dt><dd class="pastilles"><span class="badge">{{.Name}}</span></dd>
-    <dt>Score</dt><dd class="pastilles"><span class="badge">{{.Score}}</span></dd>
-    <dt>Taille</dt><dd class="pastilles"><span class="badge">{{.Size}}</span></dd>
-    <dt>Ajouté le</dt><dd class="pastilles"><span class="badge">{{.Added}}</span></dd>
-    {{if .Group}}<dt>Groupe</dt><dd class="pastilles"><span class="badge">{{.Group}}</span></dd>{{end}}{{end}}{{end}}
-    <dt>Profil</dt><dd><form method="post" action="/media/{{.M.ID}}/profil" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><select class="select-s" name="profil" data-auto-envoi aria-label="Profil de qualité" autocomplete="off">{{range .Profiles}}<option value="{{.ID}}"{{if eq .ID $.Data.ProfileID}} selected{{end}}>{{.Name}}</option>{{end}}</select><noscript><button type="submit" class="btn-secondaire btn-s">{{icon "valide"}}Changer</button></noscript></form></dd>
-    <dt>Dossier</dt><dd>{{.Path}}</dd>
-  </dl>
-</details>
 </div></div>
 {{with .Live}}<a class="card tuile en-file" href="/activite?q={{$.Data.M.Title}}">
   <span class="tuile-tete">{{iconc "telecharger" "neutre"}}<strong>{{.Count}} téléchargement{{if gt .Count 1}}s{{end}} en file</strong></span>
@@ -47,7 +36,7 @@
 <div class="saisons">
 {{range .Seasons}}
 <details class="card">
-  <summary><span>{{if eq .Number 0}}Spéciaux{{else}}Saison {{.Number}}{{end}}</span><span class="badge {{if and .Total (eq .Have .Total)}}ok{{else if .Have}}warn{{else}}err{{end}}" title="Épisodes présents sur épisodes connus">{{.Have}} / {{.Total}}</span><span class="muted" data-suivi-compte data-total="{{.Total}}" data-mon="{{.Mon}}">{{.Mon}} suivi{{if gt .Mon 1}}s{{end}} sur {{.Total}}</span>
+  <summary><span>{{if eq .Number 0}}Spéciaux{{else}}Saison {{.Number}}{{end}}</span><span class="badge {{if .Complet}}ok{{else if .Have}}warn{{else if .Manque}}err{{end}}" title="Épisodes présents sur épisodes connus" data-suivi-compte data-total="{{.Total}}" data-mon="{{.Mon}}" data-have="{{.Have}}" data-sans="{{.Sans}}" data-manque="{{.Manque}}">{{.Have}} / {{.Total}}</span>
   <span class="bloc-actions">
   {{if $.Data.CanSearch}}<form method="post" action="/media/{{$.Data.M.ID}}/recherche/auto" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="saison" value="{{.Number}}"><button type="submit" class="btn-icone btn-secondaire" title="Rechercher la saison : packs puis épisodes, au meilleur score" aria-label="Rechercher la saison">{{icon "recherche"}}</button></form>
   <a class="btn btn-icone btn-secondaire" href="/media/{{$.Data.M.ID}}/recherche?saison={{.Number}}" data-recherche data-titre="{{$.Data.M.Title}}, saison {{.Number}}" title="Recherche interactive de la saison" aria-label="Recherche interactive de la saison">{{icon "cible"}}</a>{{end}}
@@ -59,6 +48,15 @@
 </div>
 {{end}}
 
+<dialog id="fiche-reglages" class="fenetre fenetre-petite" aria-labelledby="fiche-reglages-t">
+<form method="post" action="/media/{{.M.ID}}/reglages"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <div class="fenetre-tete"><span class="puce accent">{{icon "reglages"}}</span><div><h2 id="fiche-reglages-t">Réglages de « {{.M.Title}} »</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
+  <div class="fenetre-corps">
+    {{template "champs-ajout" .Reglages}}
+  </div>
+  <div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+</dialog>
 <dialog id="fiche-suppr" class="fenetre fenetre-petite" aria-labelledby="fiche-suppr-t">
 <form method="post" action="/media/{{.M.ID}}/supprimer"><input type="hidden" name="csrf" value="{{$.CSRF}}">
   <div class="fenetre-tete"><span class="puce err">{{icon "corbeille"}}</span><div><h2 id="fiche-suppr-t">Supprimer « {{.M.Title}} »</h2><p class="muted">Êtes-vous sûr ?</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>

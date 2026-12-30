@@ -1,10 +1,14 @@
 package web
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"mediahub/internal/grab"
+	"mediahub/internal/qbit"
 )
 
 func (e *env) csrf(t *testing.T, path string) string {
@@ -82,5 +86,91 @@ func TestActivityPages(t *testing.T) {
 	resp, _ = e.cli.PostForm(e.srv.URL+"/activite/retirer", url.Values{"id": {"1"}})
 	if resp.StatusCode != 403 {
 		t.Fatalf("CSRF absent : %d", resp.StatusCode)
+	}
+}
+
+// clientTorrent retient les torrents supprimés.
+type clientTorrent struct{ supprimes []string }
+
+func (c *clientTorrent) Add(context.Context, qbit.AddOptions) error { return nil }
+func (c *clientTorrent) List(context.Context, string) ([]qbit.Torrent, error) {
+	return nil, nil
+}
+func (c *clientTorrent) SetSeedLimit(context.Context, string, int) error { return nil }
+func (c *clientTorrent) Delete(_ context.Context, h string, files bool) error {
+	if files {
+		h += "+fichiers"
+	}
+	c.supprimes = append(c.supprimes, h)
+	return nil
+}
+
+// Retirer un téléchargement ne touche à qBittorrent que si la case est cochée.
+func TestRetirerGardeLeTorrent(t *testing.T) {
+	q := &clientTorrent{}
+	e := setup(t, func(d *Deps) { d.Auto = func() *grab.Service { return &grab.Service{Q: q} } })
+	for i, h := range []string{"aa", "bb", "cc", "dd"} {
+		if _, err := e.st.DB.Exec(`INSERT INTO download(id,kind,media_src_id,title,indexer,info_hash,category,state,grabbed_at) VALUES(?,'movie',1,?,'Idx',?,'mh','downloading','x')`, i+1, h, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	tok := e.csrf(t, "/activite")
+	e.body(t, mustPost(e, "/activite/retirer", url.Values{"csrf": {tok}, "id": {"1"}, "fichiers": {""}}))
+	e.body(t, mustPost(e, "/activite/retirer-lot", url.Values{"csrf": {tok}, "id": {"2"}}))
+	if len(q.supprimes) != 0 {
+		t.Fatalf("case décochée : %v supprimés de qBittorrent", q.supprimes)
+	}
+	var n int
+	e.st.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE state='removed' AND detail=?`, grab.KeptInClient).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d téléchargements retirés sur 2", n)
+	}
+	e.body(t, mustPost(e, "/activite/retirer", url.Values{"csrf": {tok}, "id": {"3"}, "fichiers": {"1"}}))
+	e.body(t, mustPost(e, "/activite/blocklister", url.Values{"csrf": {tok}, "id": {"4"}}))
+	if strings.Join(q.supprimes, " ") != "cc+fichiers dd+fichiers" {
+		t.Fatalf("suppressions : %v", q.supprimes)
+	}
+}
+
+// Manquants : filtre « en file / manquant » et tri par titre ou par état. Fiche : la pastille d'une saison est verte quand
+// tout ce qui est suivi et diffusé est là.
+func TestManquantsEtPastilles(t *testing.T) {
+	e := setup(t)
+	if _, err := e.st.DB.Exec(`
+		INSERT INTO media(id,kind,src_id,title,sort_title,path,monitored,raw) VALUES (1,'movie',1,'Zèbre','z','/z',1,'{}'),(2,'movie',2,'Abeille','a','/a',1,'{}'),(3,'series',3,'Suite','s','/s',1,'{}');
+		INSERT INTO download(kind,media_src_id,title,indexer,info_hash,category,state,grabbed_at) VALUES('movie',1,'Z','Idx','aa','mh','downloading','x');
+		INSERT INTO media_file(media_id,src_id,relative_path,raw) VALUES (3,10,'a.mkv','{}');
+		INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored,file_src_id) VALUES
+		 (3,1,1,1,'là','2020-01-01',1,10),(3,2,1,2,'annoncé','2999-01-01',1,0),(3,3,1,3,'sans date','',1,0),(3,4,1,4,'pas suivi','2020-01-01',0,0),
+		 (3,5,2,1,'là','2020-01-01',1,10),(3,6,2,2,'manque','2020-01-01',1,0),
+		 (3,7,3,1,'manque','2020-01-01',1,0),(3,8,4,1,'annoncé','2999-01-01',1,0)`); err != nil {
+		t.Fatal(err)
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	page := func(p string) string { resp, _ := e.cli.Get(e.srv.URL + p); return e.body(t, resp) }
+	b := page("/activite?onglet=manquants&tri=titre")
+	if i, j := strings.Index(b, "Abeille"), strings.Index(b, "Zèbre"); i < 0 || j < i {
+		t.Error("tri par titre")
+	}
+	b = page("/activite?onglet=manquants&tri=etat")
+	if i, j := strings.Index(b, "Zèbre"), strings.Index(b, "Abeille"); i < 0 || j < i {
+		t.Error("tri par état : en file d'abord")
+	}
+	if b = page("/activite?onglet=manquants&etat=file"); strings.Contains(b, "Abeille") || !strings.Contains(b, "Zèbre") {
+		t.Error("filtre « en file »")
+	}
+	if b = page("/activite?onglet=manquants&etat=manquant"); !strings.Contains(b, "Abeille") || strings.Contains(b, "Zèbre") {
+		t.Error("filtre « manquant »")
+	}
+	b = page("/media/3")
+	for saison, veut := range map[string]string{"1": `badge ok" title="Épisodes présents sur épisodes connus" data-suivi-compte data-total="4"`, "2": `badge warn"`, "3": `badge err"`, "4": `badge "`} {
+		i := strings.Index(b, "Saison "+saison+"<")
+		if i < 0 || !strings.Contains(b[i:i+250], veut) {
+			t.Errorf("saison %s : %q attendu", saison, veut)
+		}
+	}
+	if b = page("/bibliotheque"); !strings.Contains(b, "2 / 5") && !strings.Contains(b, "Suite") {
+		t.Error("bibliothèque")
 	}
 }

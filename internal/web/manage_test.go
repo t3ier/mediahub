@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"mediahub/internal/config"
 	"mediahub/internal/grab"
 	"mediahub/internal/jobs"
@@ -16,10 +18,13 @@ import (
 	"testing"
 	"time"
 
+	"mediahub/internal/addmedia"
 	"mediahub/internal/decide"
 	"mediahub/internal/decision"
 	"mediahub/internal/feed"
+	"mediahub/internal/notify"
 	"mediahub/internal/search"
+	"mediahub/internal/store"
 )
 
 type fakeSearcher struct {
@@ -133,14 +138,14 @@ func TestManageMedia(t *testing.T) {
 	if mon != 1 {
 		t.Fatal("un média doit rester surveillé")
 	}
-	post("/media/1/profil", url.Values{"profil": {"9"}})
+	post("/media/1/reglages", url.Values{"profil": {"9"}, "disponibilite": {"announced"}})
 	var prof int
 	var raw string
 	db.QueryRow(`SELECT quality_profile_id, raw FROM media WHERE id=1`).Scan(&prof, &raw)
-	if prof != 9 || !strings.Contains(raw, `"qualityProfileId":9`) {
+	if prof != 9 || !strings.Contains(raw, `"qualityProfileId":9`) || !strings.Contains(raw, `"minimumAvailability":"announced"`) || !strings.Contains(raw, "My Film") {
 		t.Fatalf("profil: %d %s", prof, raw)
 	}
-	if loc := post("/media/1/profil", url.Values{"profil": {"77"}}); !strings.Contains(loc, "inconnu") {
+	if loc := post("/media/1/reglages", url.Values{"profil": {"77"}}); !strings.Contains(loc, "inconnu") {
 		t.Fatal("profil inconnu doit être refusé")
 	}
 
@@ -396,16 +401,35 @@ func TestFileDeleteAndMove(t *testing.T) {
 		t.Fatal("dossier de saison vide à supprimer")
 	}
 	// déplacement
-	if l := post("/media/1/deplacer", url.Values{"racine": {"/etc"}, "dossier": {"x"}}); !strings.Contains(l, "refusé") {
+	e.st.DB.Exec(`INSERT INTO quality_profile(app,src_id,name,raw) VALUES('sonarr',3,'VF','{}')`)
+	e.st.DB.Exec(`UPDATE episode SET air_date='2020-01-01'; INSERT INTO episode(media_id,src_id,season,number,title,air_date,monitored) VALUES(1,2,1,2,'Futur','2999-01-01',0),(1,3,0,1,'Spécial','2020-01-01',0)`)
+	if l := post("/media/1/reglages", url.Values{"profil": {"3"}, "racine": {"/etc"}}); !strings.Contains(l, "refusé") {
 		t.Fatal(l)
 	}
-	if l := post("/media/1/deplacer", url.Values{"racine": {filepath.Join(lib, "Series")}, "dossier": {"../evil"}}); !strings.Contains(l, "refusé") {
-		t.Fatal(l)
+	suivis := func() (out string) {
+		e.st.DB.QueryRow(`SELECT group_concat(season||'x'||number,' ') FROM (SELECT * FROM episode WHERE monitored=1 ORDER BY season, number)`).Scan(&out)
+		return
 	}
-	post("/media/1/deplacer", url.Values{"racine": {filepath.Join(lib, "Series")}, "dossier": {"Ma Serie (2021)"}})
+	avant := suivis()
+	post("/media/1/reglages", url.Values{"profil": {"3"}, "racine": {filepath.Join(lib, "Series")}, "serie_type": {"anime"}, "episodes": {""}})
+	if suivis() != avant {
+		t.Fatalf("la sélection d'épisodes doit rester : %q devenu %q", avant, suivis())
+	}
+	for choix, veut := range map[string]string{"future": "1x2", "all": "1x1 1x2", "none": ""} {
+		if post("/media/1/reglages", url.Values{"profil": {"3"}, "episodes": {choix}}); suivis() != veut {
+			t.Errorf("épisodes %q : %q suivis, attendu %q", choix, suivis(), veut)
+		}
+	}
+	var stype, sraw string
+	e.st.DB.QueryRow(`SELECT series_type, raw FROM media WHERE id=1`).Scan(&stype, &sraw)
+	if stype != "anime" || !strings.Contains(sraw, `"seriesType":"anime"`) {
+		t.Fatalf("type non enregistré : %q %s", stype, sraw)
+	}
+	e.st.DB.Exec(`UPDATE arr_config SET json=? WHERE app='sonarr'`, `[{"path":"`+filepath.ToSlash(filepath.Join(lib, "Series"))+`"},{"path":"`+filepath.ToSlash(filepath.Join(lib, "Animes"))+`"}]`)
+	post("/media/1/reglages", url.Values{"profil": {"3"}, "racine": {filepath.Join(lib, "Animes")}})
 	var p string
 	e.st.DB.QueryRow(`SELECT path FROM media WHERE id=1`).Scan(&p)
-	if !strings.HasSuffix(filepath.ToSlash(p), "Series/Ma Serie (2021)") {
+	if !strings.HasSuffix(filepath.ToSlash(p), "Animes/Ma Serie (2020)") {
 		t.Fatal(p)
 	}
 	if _, err := os.Stat(p); err != nil {
@@ -529,3 +553,38 @@ func TestMediaDeleteWithFiles(t *testing.T) {
 }
 
 func (f *fakeSearcher) CheckUpdate(context.Context) error { return nil }
+
+// Fenêtre d'ajout : ni profil ni dossier choisis d'avance. Fenêtre « Réglages » d'un média suivi : ses valeurs.
+func TestChampsAjout(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	cfg, _ := config.Load("")
+	web, err := New(Deps{Cfg: cfg, Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Notify: notify.NewDiscord(""), Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := addData{Kind: "series", Profiles: []addmedia.Profile{{ID: 7, Name: "VF"}}, Roots: []string{"/data/Series"}}
+	rendu := func() string {
+		var b strings.Builder
+		if err := web.tpl["ajouter"].ExecuteTemplate(&b, "champs-ajout", d); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	if b := rendu(); strings.Count(b, `<option value="" selected disabled>Choisir…`) != 2 || strings.Count(b, "selected") != 2 || strings.Count(b, " required") != 2 {
+		t.Errorf("ajout : profil et dossier doivent être vides et obligatoires : %s", b)
+	}
+	d.Edit, d.ProfileID, d.Root, d.Type = true, 7, "/data/Series", "anime"
+	b := rendu()
+	for _, w := range []string{`value="7" selected`, `value="/data/Series" selected`, `value="anime" selected`, "Garder la sélection actuelle"} {
+		if !strings.Contains(b, w) {
+			t.Errorf("réglages sans %q : %s", w, b)
+		}
+	}
+	if strings.Contains(b, "Choisir…") || strings.Contains(b, "Lancer une recherche") {
+		t.Errorf("réglages : champs réservés à l'ajout : %s", b)
+	}
+}

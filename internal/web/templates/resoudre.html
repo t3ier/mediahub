@@ -29,6 +29,6 @@
   <button type="submit" name="action" value="autre"{{if or .CanSkip .Match .Pick}} class="btn-secondaire"{{end}}>{{icon "recherche"}}Chercher une autre version</button>
   <button type="submit" name="action" value="reessayer" class="btn-secondaire">{{icon "restaurer"}}Réessayer celle-ci</button>
 </form>
-<form method="post" action="/activite/retirer" class="choix" data-confirme="Retirer ce téléchargement ? Le torrent et ses données sont supprimés."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-secondaire texte-danger">{{icon "corbeille"}}Retirer</button></form>
+<form method="post" action="/activite/retirer" class="choix" data-confirme="Retirer ce téléchargement de mediahub ?" data-option="Supprimer aussi le torrent (le partage s'arrête) et les fichiers téléchargés"><input type="hidden" name="fichiers"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-secondaire texte-danger">{{icon "corbeille"}}Retirer</button></form>
 {{end}}
 {{end}}

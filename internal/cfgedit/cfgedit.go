@@ -156,7 +156,8 @@ func Ungroup(o obj) {
 	}
 }
 
-func SaveProfile(db *sql.DB, app string, id int, u ProfileUpdate) error {
+// saveProfileApp enregistre le profil d'une seule application (voir SaveProfile, qui tient les deux copies alignées).
+func saveProfileApp(db *sql.DB, app string, id int, u ProfileUpdate) error {
 	o, err := load(db, `SELECT raw FROM quality_profile WHERE app=? AND src_id=?`, app, id)
 	if err != nil {
 		return fmt.Errorf("profil introuvable")
@@ -237,40 +238,17 @@ func nextID(db *sql.DB, table, app string) int {
 	return int(m.Int64) + 1
 }
 
-// CloneProfile duplique un profil sous un nouveau nom et renvoie son identifiant.
-func CloneProfile(db *sql.DB, app string, id int, name string) (int, error) {
-	o, err := load(db, `SELECT raw FROM quality_profile WHERE app=? AND src_id=?`, app, id)
-	if err != nil {
-		return 0, errors.New("profil introuvable")
-	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return 0, errors.New("le nom est obligatoire")
-	}
-	if n := 0; db.QueryRow(`SELECT COUNT(*) FROM quality_profile WHERE app=? AND name=?`, app, name).Scan(&n) == nil && n > 0 {
-		return 0, errors.New("un profil porte déjà ce nom")
-	}
+// insertProfile ajoute un profil à une application et renvoie son identifiant.
+func insertProfile(db *sql.DB, app, name string, o obj) (int, error) {
 	nid := nextID(db, "quality_profile", app)
 	o["id"], o["name"] = nid, name
 	b, _ := json.Marshal(o)
 	if _, err := decision.ParseProfile(b); err != nil {
 		return 0, err
 	}
-	_, err = db.Exec(`INSERT INTO quality_profile(app,src_id,name,cutoff,cutoff_format_score,min_format_score,min_upgrade_format_score,upgrade_allowed,raw) VALUES(?,?,?,?,?,?,?,?,?)`,
-		app, nid, name, int(num(o["cutoff"])), int(num(o["cutoffFormatScore"])), int(num(o["minFormatScore"])), int(num(o["minUpgradeFormatScore"])), o["upgradeAllowed"], string(b))
+	_, err := db.Exec(`INSERT INTO quality_profile(app,src_id,name,cutoff,cutoff_format_score,min_format_score,min_upgrade_format_score,upgrade_allowed,raw) VALUES(?,?,?,?,?,?,?,?,?)`,
+		app, nid, name, int(num(o["cutoff"])), int(num(o["cutoffFormatScore"])), int(num(o["minFormatScore"])), int(num(o["minUpgradeFormatScore"])), o["upgradeAllowed"] == true, string(b))
 	return nid, err
-}
-
-// DeleteProfile refuse si un média utilise encore le profil.
-func DeleteProfile(db *sql.DB, app string, id int) error {
-	kind := map[string]string{"sonarr": "series", "radarr": "movie"}[app]
-	var n int
-	_ = db.QueryRow(`SELECT COUNT(*) FROM media WHERE kind=? AND quality_profile_id=?`, kind, id).Scan(&n)
-	if n > 0 {
-		return fmt.Errorf("%d média(s) utilisent ce profil : changez-leur d'abord de profil", n)
-	}
-	_, err := db.Exec(`DELETE FROM quality_profile WHERE app=? AND src_id=?`, app, id)
-	return err
 }
 
 // ---------- formats personnalisés ----------

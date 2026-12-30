@@ -391,3 +391,18 @@ func TestAddConflictAdoptsExistingTorrent(t *testing.T) {
 		t.Fatalf("n=%d errs=%v : le torrent déjà présent doit être repris", n, errs)
 	}
 }
+
+// Un téléchargement retiré de mediahub en gardant son torrent n'est pas repris par la recherche automatique.
+func TestTorrentGardeNonRepris(t *testing.T) {
+	e := newEnv(t, 1)
+	c := e.cand("/a.torrent", "prive", 100, 5, 3, "")
+	if n, errs := e.svc.Process(context.Background(), []observe.Candidate{c}, e.now); n != 1 {
+		t.Fatal(n, errs)
+	}
+	if _, err := e.st.DB.Exec(`UPDATE download SET state='removed', detail=?`, KeptInClient); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := e.svc.Process(context.Background(), []observe.Candidate{c}, e.now); n != 0 {
+		t.Fatal("torrent gardé dans qBittorrent : la même release ne doit pas revenir dans la file")
+	}
+}

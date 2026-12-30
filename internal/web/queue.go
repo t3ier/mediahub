@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 )
 
@@ -108,6 +109,74 @@ func scopeText(season int, eps []int) string {
 		i = j + 1
 	}
 	return strings.Join(out, " ")
+}
+
+// sortMissing applique ?etat= (en file, manquant) et ?tri= (titre, état) à l'onglet « Manquants ». Sans tri demandé, les
+// plus récents restent en tête.
+func sortMissing(d *activityData, r *http.Request) {
+	qs := r.URL.Query()
+	etat, tri, desc := qs.Get("etat"), qs.Get("tri"), qs.Get("sens") == "desc"
+	link := func(etat, tri, sens string) string {
+		v := url.Values{"onglet": {"manquants"}}
+		for k, x := range map[string]string{"etat": etat, "tri": tri, "sens": sens} {
+			if x != "" {
+				v.Set(k, x)
+			}
+		}
+		return "/activite?" + v.Encode()
+	}
+	var shown []wantRow
+	n := map[string]int{"": len(d.Missing)}
+	for _, x := range d.Missing {
+		g := "manquant"
+		if x.Queued {
+			g = "file"
+		}
+		n[g]++
+		if etat == "" || etat == g {
+			shown = append(shown, x)
+		}
+	}
+	for _, g := range []struct{ Key, Label string }{{"", "Tout"}, {"file", "En file"}, {"manquant", "Manquant"}} {
+		d.Chips = append(d.Chips, chip{g.Label, link(g.Key, tri, qs.Get("sens")), n[g.Key], etat == g.Key})
+	}
+	less := map[string]func(a, b wantRow) bool{
+		"titre": func(a, b wantRow) bool { return strings.ToLower(a.Title) < strings.ToLower(b.Title) },
+		"etat":  func(a, b wantRow) bool { return a.Queued && !b.Queued },
+	}
+	for _, c := range []struct{ Key, Label string }{{"titre", "Titre"}, {"etat", "État"}} {
+		h, sens := colHead{Label: c.Label}, "asc"
+		if c.Key == tri {
+			if h.Dir = "asc"; desc {
+				h.Dir = "desc"
+			} else {
+				sens = "desc"
+			}
+			d.SortLabel = c.Label
+		}
+		h.URL = link(etat, c.Key, sens)
+		d.Sorts = append(d.Sorts, h)
+	}
+	if f := less[tri]; f != nil {
+		sort.SliceStable(shown, func(i, j int) bool {
+			if desc {
+				i, j = j, i
+			}
+			return f(shown[i], shown[j])
+		})
+	}
+	d.Filter, d.Missing = etat, shown
+}
+
+// backToMissing revient aux manquants tels qu'on les regardait (tri, filtre), avec un message.
+func backToMissing(w http.ResponseWriter, r *http.Request, msg string) {
+	v := url.Values{}
+	if u, err := url.Parse(r.Referer()); err == nil && u.Path == "/activite" {
+		v = u.Query()
+	}
+	v.Set("onglet", "manquants")
+	v.Set("m", msg)
+	http.Redirect(w, r, "/activite?"+v.Encode(), http.StatusSeeOther)
 }
 
 // backToQueue revient à la file telle qu'on la regardait (tri, filtre, page), avec un message.

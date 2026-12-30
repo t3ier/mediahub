@@ -449,11 +449,6 @@ func TestCharteTableauxAlignes(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range []string{"templates/health.html"} {
-		if strings.Contains(read(t, p), `class="nowrap"`) {
-			t.Errorf("%s : pas de nowrap sur une colonne de détail (le texte long passe à la ligne)", p)
-		}
-	}
 	css := read(t, "static/css/components.css") + read(t, "static/css/layout.css")
 	for _, want := range []string{".table-compacte th, .table-compacte td {", ".grille-points {", ".coupe { overflow-wrap: anywhere;", ".grille-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }"} {
 		if !strings.Contains(css, want) {
@@ -487,5 +482,23 @@ func TestCharteAidePleineLargeurEtCartesTelephone(t *testing.T) {
 	}
 	if i, j := strings.Index(css, "dialog.fenetre { padding"), strings.Index(css, "dialog, dialog.fenetre { max-height"); i < 0 || j < i {
 		t.Error("la hauteur des fenêtres sur téléphone doit être déclarée après la hauteur générale, sinon elle est ignorée")
+	}
+}
+
+// Une accolade perdue dans une feuille de style enferme toute la suite dans un @media : le téléphone reste beau, l'ordinateur non.
+func TestCharteAccoladesEquilibrees(t *testing.T) {
+	com := regexp.MustCompile(`(?s)/\*.*?\*/`)
+	for _, p := range files(t, "static/css", ".css") {
+		n := 0
+		for i, l := range strings.Split(com.ReplaceAllStringFunc(read(t, p), func(c string) string { return strings.Repeat("\n", strings.Count(c, "\n")) }), "\n") {
+			if n > 0 && path.Base(p) != "tokens.css" && strings.HasPrefix(l, "@media") {
+				t.Errorf("%s:%d : @media ouvert dans un bloc resté ouvert", p, i+1)
+				break
+			}
+			n += strings.Count(l, "{") - strings.Count(l, "}")
+		}
+		if n != 0 {
+			t.Errorf("%s : %d accolade(s) non refermée(s)", p, n)
+		}
 	}
 }

@@ -204,13 +204,6 @@ dl.meta dd { overflow-wrap: anywhere; }
 }
 @media (hover: hover) { .tabs a:hover { color: var(--texte); text-decoration: none; } }
 .tabs a[aria-current="page"] { background: var(--surface); color: var(--texte); box-shadow: var(--ombre-1); }
-/* Pagination : deux vrais boutons, toujours présents (inactifs en bout de liste), et la page centrée entre eux. */
-.pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--e3); font-size: var(--texte-s); }
-.pager > :first-child { justify-self: start; }
-.pager > :last-child { justify-self: end; }
-.pager .btn[aria-disabled="true"] { pointer-events: none; background: var(--surface-2); color: var(--texte-discret); border-color: var(--bordure); }
-@media (pointer: coarse), (max-width: 639px) { .pager .btn { min-height: var(--haut-tactile); } }
-
 /* Badges d'état */
 .badge { display: inline-flex; align-items: center; gap: var(--e1); padding: var(--marge-code) var(--e2); white-space: nowrap; border-radius: var(--rayon-rond); font-size: var(--texte-xs); font-weight: var(--graisse-moyenne); background: var(--surface-2); color: var(--texte-discret); }
 .badge.ok { background: var(--succes-doux); color: var(--succes); }
@@ -380,8 +373,6 @@ body { overflow-x: clip; }
 .replie .replie-suite, .replie .masquer, .replie:has(:checked) .replie-debut, .replie:has(:checked) .ouvrir { display: none; }
 .replie:has(:checked) .replie-suite { display: block; }
 .replie:has(:checked) .masquer { display: inline; }
-.details-fiche { display: flex; flex-direction: column; gap: var(--e3); align-items: flex-start; }
-.details-fiche[open] > dl { padding-block: var(--e3); }
 .saisons { display: flex; flex-direction: column; gap: var(--e2); }
 .saisons > details.card { padding: var(--e3) var(--e4); }
 .saisons .table-wrap { margin: var(--e3) calc(var(--e4) * -1) calc(var(--e3) * -1); /* exception : le tableau va jusqu'aux bords de la carte dépliable */ border-top: var(--trait) solid var(--bordure); }
@@ -636,27 +627,32 @@ fieldset.champ { border: 0; padding: var(--e0); }
 .affiche-image > .badge { position: absolute; inset: auto var(--e1) var(--e1) auto; background: var(--fond); }
 .pastille-plus { display: inline-flex; padding: var(--e1); border-radius: var(--rayon-rond); background: var(--fond); color: var(--texte); }
 .affiche-image > .pastille-plus { position: absolute; inset: auto auto var(--e1) var(--e1); }
-.contenu:has(> .fiche [data-ouvre="fiche-ajout"], > .fiche > .fiche-corps) > .titre-tel { display: none; }
 .heros-ajout { display: flex; align-items: center; gap: var(--e2); }
 .affiche-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-s); font-weight: var(--graisse-moyenne); }
 .affiche-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-xs); color: var(--texte-discret); }
 @media (hover: hover) { .affiche-lien:hover { text-decoration: none; } .affiche-lien:hover > .affiche-image { transform: scale(1.04); } }
-/* Sélection multiple : les cases ne se montrent qu'après « Sélectionner » ou dès qu'une affiche est cochée. */
-.affiche-coche { position: absolute; inset: var(--e0); z-index: 1; display: flex; align-items: flex-start; padding: var(--e2); opacity: 0; pointer-events: none; }
-#bibliotheque:has([data-choisir]:checked, .affiche-coche > input:checked) .affiche-coche { opacity: 1; pointer-events: auto; }
-.affiche > label.affiche-coche { align-items: flex-start; justify-content: flex-start; }
+/* Sélection multiple : la case se montre au survol, dans son coin ; dès qu'une affiche est cochée, toutes se montrent et toute
+   l'affiche coche. Sur écran tactile, un appui long coche la première. */
+.affiche > label.affiche-coche { position: absolute; inset: var(--e0) auto auto var(--e0); z-index: 1; display: flex; align-items: flex-start; justify-content: flex-start; padding: var(--e2); opacity: 0; pointer-events: none; transition: opacity var(--duree) var(--sortie); }
+@media (hover: hover) { .affiche:hover > label.affiche-coche, .affiche:focus-within > label.affiche-coche { opacity: 1; pointer-events: auto; } }
+#bibliotheque:has(.affiche-coche > input:checked) .affiche > label.affiche-coche { inset: var(--e0); opacity: 1; pointer-events: auto; }
+#bibliotheque .affiche { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 .affiche-coche > input { width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
 .affiche:has(.affiche-coche > input:checked) .affiche-image { box-shadow: inset 0 0 0 var(--trait-fort) var(--texte); opacity: 0.6; }
-.btn.choisir { flex-direction: row; flex: none; white-space: nowrap; }
 .entete-filtres { flex-wrap: wrap; }
-.pager { flex-wrap: wrap; justify-content: center; }
-.choisir:has(:checked) { background: var(--fond-accent); color: var(--sur-accent); }
+/* Barre de sélection : une capsule posée au-dessus de la navigation, à portée du pouce. */
 .barre-lot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2) var(--e4);
-  padding: var(--e2) var(--e3); background: var(--accent-doux); border-radius: var(--rayon-l);
+  position: fixed; inset: auto 0 calc(var(--haut-onglet) + var(--e5) + env(safe-area-inset-bottom)); z-index: var(--z-nav); display: flex; align-items: center; gap: var(--e2);
+  width: max-content; max-width: calc(100% - var(--e5)); margin-inline: auto; /* exception : centre la capsule */
+  padding: var(--e2); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-rond); box-shadow: var(--ombre-2);
+  transition: opacity var(--duree) var(--sortie), transform var(--duree) var(--sortie);
 }
-.barre-lot-compte { font-size: var(--texte-s); white-space: nowrap; }
-.barre-lot > .ligne-serree { justify-content: center; }
+@starting-style { .barre-lot { opacity: 0; transform: translateY(var(--e4)); } }
+.barre-lot > label.btn { flex-direction: row; align-items: center; gap: var(--e2); font-weight: var(--graisse-moyenne); }
+.barre-lot > .btn-icone { border-radius: var(--rayon-rond); }
+.barre-lot-compte:first-of-type { padding-inline-start: var(--e2); }
+@media (min-width: 640px) { .barre-lot { bottom: var(--e5); } }
+.barre-lot-compte { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--texte-s); white-space: nowrap; }
 
 /* Infobulle : décrit un symbole ou un texte rogné. Le gabarit écrit title="…" ; le script l'affiche ici, au survol,
    au focus et au toucher, par-dessus tout (popover). Le script la place au-dessus de l'élément (en dessous s'il manque de la place) :
@@ -744,6 +740,7 @@ select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte);
   .libelle-court { display: inline; }
   .fiche-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; }
   .fiche-actions > form { display: grid; }
+  .fiche-actions:has(> [data-recherche]) { gap: var(--e1); }
   .fiche-actions .btn-s { flex-direction: column; justify-content: center; gap: var(--e1); width: 100%; min-width: 0; height: auto; padding: var(--e2) var(--e0); border-radius: var(--rayon-m); font-size: var(--texte-xs); }
   .fiche-actions > .btn-s[data-ouvre="fiche-ajout"] { flex-direction: row; gap: var(--e2); padding-block: var(--e3); font-size: var(--texte-corps); }
   .fiche-actions > a.btn-s.cache-tel { display: none; } /* l'import manuel reste disponible sur grand écran */
@@ -753,6 +750,10 @@ select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte);
 .agenda-date { display: flex; flex-direction: column; align-items: center; color: var(--texte-discret); font-size: var(--texte-s); }
 .agenda-date > strong { color: var(--texte); font-size: var(--texte-xxl); line-height: var(--interligne-serre); }
 .agenda-liste { display: flex; flex-direction: column; gap: var(--e3); list-style: none; padding: var(--e0); margin: var(--e0); min-width: 0; }
+/* Chaque sortie est éclairée par sa propre image, plus légèrement que l'accueil. */
+.agenda-liste > li { position: relative; isolation: isolate; }
+.agenda-liste .ambiance { inset: var(--e0); height: auto; overflow: hidden; border-radius: var(--rayon-l); mask-image: var(--fondu-droite); }
+.agenda-liste .ambiance > img.actif { opacity: var(--force-ambiance-legere); }
 .agenda-liste a { display: flex; align-items: center; gap: var(--e3); color: var(--texte); text-decoration: none; }
 .agenda-image { flex: none; display: block; width: var(--larg-vignette-large); aspect-ratio: 16 / 9; border-radius: var(--rayon-m); overflow: hidden; background: var(--surface-2); }
 .agenda-image > img { width: 100%; height: 100%; object-fit: cover; }
@@ -889,7 +890,7 @@ dialog .barre-fixe.barre-fixe { background: var(--surface); bottom: calc(var(--e
 .avance-tache { max-width: var(--larg-nom-court); }
 /* compte membre : les commandes réservées disparaissent (le serveur les refuse de toute façon) */
 body.lecture form[method="post"]:not([action="/ajouter"]):not([action$="/recherche/auto"]):not([action="/logout"]),
-body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-file, [data-lot], a[href$="/recherche"], a[href*="/recherche?"], a[href*="/importer"], a[href*="/fichiers"], a[href*="/resoudre"], a[href^="/dossiers"], a[href^="/sante"]) { display: none; }
+body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], [data-ouvre="fiche-reglages"], .coche-file, .affiche-coche, [data-lot], a[href$="/recherche"], a[href*="/recherche?"], a[href*="/importer"], a[href*="/fichiers"], a[href*="/resoudre"], a[href^="/dossiers"]) { display: none; }
 .score-detail { cursor: help; text-decoration: underline dotted; text-underline-offset: var(--e1); }
 .etiquettes { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e1); }
 .bulle:has(.etiquettes) { background: var(--surface); color: var(--texte); }
@@ -930,7 +931,7 @@ body.lecture :is([data-ouvre="lot-suppr"], [data-ouvre="fiche-suppr"], .coche-fi
 .menu-tri { position: relative; }
 .menu-tri > summary { list-style: none; }
 .menu-tri > summary::-webkit-details-marker { display: none; }
-.menu-tri-liste { position: absolute; inset: calc(100% + var(--e1)) auto auto 0; z-index: var(--z-dialogue); min-width: max-content; display: flex; flex-direction: column; gap: var(--e1); padding: var(--e1); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); }
+.menu-tri-liste { position: absolute; inset: calc(100% + var(--e1)) auto auto 0; z-index: var(--z-dialogue); width: max-content; min-width: var(--larg-menu-tri); display: flex; flex-direction: column; gap: var(--e1); padding: var(--e1); background: var(--surface); border: var(--trait) solid var(--bordure); border-radius: var(--rayon-m); box-shadow: var(--ombre-2); }
 .menu-tri-liste > a, .menu-tri-liste > button { border: 0; background: transparent; font-weight: var(--graisse-normale); display: flex; align-items: center; justify-content: space-between; gap: var(--e3); min-height: var(--haut-controle); padding: var(--e2) var(--e3); border-radius: var(--rayon-s); color: var(--texte); font-size: var(--texte-s); }
 .menu-tri-liste > a:hover, .menu-tri-liste > button:hover { background: var(--surface-survol); text-decoration: none; }
 .menu-tri-liste > a.actif, .menu-tri-liste > button.actif { color: var(--accent); font-weight: var(--graisse-moyenne); }
@@ -986,13 +987,15 @@ label:has(> input[type=checkbox]) > input:not(:checked) { width: var(--une-ligne
 .tirer.pret { background: var(--fond-accent); color: var(--sur-accent); }
 
 /* File d'attente : recherche, filtre et tri sur une seule ligne, sur téléphone aussi. */
-@media (max-width: 639px) { .file-media > .vignette-carree { width: var(--haut-controle); height: var(--haut-controle); } .file-titre a.nom, .file-titre span.nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.file-media > .vignette-carree { width: var(--haut-tactile); height: var(--haut-tactile); }
+@media (max-width: 639px) { .file-titre a.nom, .file-titre span.nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .barre-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
 .barre-file form[role=search] { flex: 1 1 0; min-width: 0; max-width: var(--larg-champ); }
 .barre-file .menu-tri-liste { inset-inline: auto 0; }
 /* Ligne de la file : titre et épisode, puis le nom de la release sur une ligne. */
 .file-media { display: flex; align-items: center; gap: var(--e3); min-width: 0; }
-.file-texte { display: flex; flex-direction: column; gap: var(--e0); min-width: 0; flex: 1; }
+/* Le titre s'aligne sur le haut de l'affiche, la release sur son bas. */
+.file-texte { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; gap: var(--e0); min-width: 0; flex: 1; line-height: var(--interligne-serre); }
 .file-titre { display: flex; align-items: baseline; gap: var(--e2); min-width: 0; white-space: nowrap; }
 .file-titre .nom { min-width: 0; min-height: 0; font-weight: var(--graisse-moyenne); color: var(--texte); }
 .file-titre .muted { flex: none; font-size: var(--texte-xs); }
@@ -1040,8 +1043,6 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
   table.stack td:first-child, table .titre-ligne .nom { font-size: var(--texte-corps); }
   table.stack td .detail, table .titre-ligne .detail { font-size: var(--texte-s); }
 }
-/* Sélection : les actions restent épinglées sous la recherche pendant le défilement. */
-.barre-lot { position: sticky; top: var(--haut-epingle); z-index: var(--z-collant); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: 0 calc(var(--e4) * -1) 0 var(--fond); } /* rien ne transparaît entre la recherche et la barre */
 @media (max-width: 639px) {
   table.liste .titre-ligne .nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; } /* deux lignes plutôt qu'un titre coupé */
 }
@@ -1112,8 +1113,6 @@ button.btn-secondaire.texte-danger, .btn-secondaire.texte-danger { color: var(--
 .carrousel-piste > .heros::after, .fiche.avec-fond .heros::after { background: linear-gradient(to bottom, var(--bord-image) 0%, var(--voile-image) 18%, transparent 48%); }
 .drapeau { display: inline-flex; }
 .drapeau > svg { width: var(--e6); height: var(--e4); border-radius: var(--rayon-s); box-shadow: 0 0 0 var(--trait) var(--bordure); }
-/* « Sélectionner » : un bouton comme ses voisins (la règle des cases à cocher ne s'y applique pas). */
-label.btn.choisir { flex-direction: row; align-items: center; justify-content: center; gap: var(--e2); font-weight: var(--graisse-moyenne); }
 .pastilles { display: flex; flex-wrap: wrap; gap: var(--e1); min-width: 0; }
 .pastilles > .badge { max-width: 100%; border-radius: var(--rayon-m); white-space: normal; overflow-wrap: anywhere; }
 .rangee .affiche { flex: none; width: var(--larg-poster); scroll-snap-align: start; }
@@ -1151,7 +1150,6 @@ table.releases[data-masque] tbody tr[data-masquee] { display: none; }
 table.stack.releases tr[hidden] { display: none; }
 .menu-tri-liste button .sens { display: none; }
 .menu-tri-liste button.actif[data-sens="1"] .sens-haut, .menu-tri-liste button.actif[data-sens="-1"] .sens-bas { display: inline-flex; }
-@media (pointer: coarse) { label.btn.choisir { min-height: var(--haut-tactile); } }
 /* Fiche : l'affiche en portrait à côté du reste sur grand écran ; l'image de fond reste celle du téléphone. */
 .fiche, .fiche-corps { display: flex; flex-direction: column; gap: var(--e4); min-width: 0; }
 .fiche > .fiche-affiche { align-self: center; }
@@ -1205,11 +1203,9 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   table.stack.table-ronde .actions-ligne { gap: var(--e1); }
   table.stack.table-ronde td.col-actions .btn-icone { width: var(--haut-tactile); border-radius: var(--rayon-rond); }
   table.stack.table-ronde td.col-actions .btn-icone[title]::after { content: none; }
-  /* En-tête de saison : une seule ligne ; le nombre d'épisodes suivis ne s'affiche que s'il en manque. */
+  /* En-tête de saison : une seule ligne. */
   .saisons > details.card > summary { column-gap: var(--e2); }
   .saisons > details.card > summary > .bloc-actions { gap: var(--e1); }
-  .saisons > details.card > summary > [data-suivi-compte] { order: 1; flex: 1 0 100%; }
-  .saisons > details.card > summary:has([data-saison-bascule].actif) > [data-suivi-compte] { display: none; }
 }
 /* Une rangée d'outils : champ de recherche, listes et boutons ont la même hauteur. */
 .barre-file input[type=search], .barre-file .btn, .barre-file button, .ligne-serree input[type=search], .ligne-serree select, .ligne-serree .btn, .ligne-serree > button { height: var(--haut-controle); min-height: var(--haut-controle); }
@@ -1222,7 +1218,6 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   .fiche.avec-fond > .fiche-corps > .heros::after { content: none; }
 }
 /* La liste « par page » a la hauteur des boutons voisins. */
-@media (pointer: fine) { .entete-filtres select { height: var(--haut-controle-s); min-height: var(--haut-controle-s); } }
 /* Grand écran : le carrousel va d'un bord à l'autre de la fenêtre, au-delà de la largeur du contenu, sans dépasser en hauteur. */
 @media (min-width: 640px) {
   body:has(.carrousel) { overflow-x: clip; }
@@ -1231,17 +1226,12 @@ table.colonnes-figees td, table.colonnes-figees th { overflow: hidden; text-over
   .carrousel-piste .heros-texte { padding-inline: max(var(--e5), calc((100% - var(--larg-max)) / 2 + var(--e5))); } /* le titre reste aligné sur la page */
 }
 /* « Sélectionner » : un bouton sur grand écran ; sur téléphone une simple case, sur la même ligne que les listes. */
-.choisir > input { position: absolute; opacity: 0; }
-.choisir:has(> input:focus-visible) { outline: var(--trait-fort) solid var(--contour); }
 @media (max-width: 639px) {
   .entete.entete-filtres { flex-wrap: nowrap; gap: var(--e2); }
   .entete-filtres > details, .entete-filtres > form { min-width: 0; }
   /* un bouton carré de la hauteur des listes voisines ; la case garde la même taille cochée ou non */
-  label.btn.choisir { flex: none; justify-content: center; width: var(--haut-tactile); height: var(--haut-tactile); padding: var(--e0); }
-  label.btn.choisir > input[type=checkbox], label.btn.choisir > input[type=checkbox]:not(:checked) { position: static; opacity: 1; width: var(--taille-case-tactile); height: var(--taille-case-tactile); }
   .entete-filtres summary.btn, .entete-filtres select { padding-inline-start: var(--e3); white-space: nowrap; }
   .entete-filtres summary.btn { padding-inline-end: var(--e3); }
-  .choisir > span { position: absolute; width: var(--trait); height: var(--trait); overflow: hidden; clip-path: inset(50%); }
 }
 /* Grand écran : le nom de la release se lit en entier, sur plusieurs lignes au besoin. */
 @media (min-width: 640px) { .file-texte > .mono.release { max-width: none; white-space: normal; overflow-wrap: anywhere; } }
@@ -1279,3 +1269,16 @@ details.card .ep-detail:not([open]) > summary::before { rotate: -45deg; }
 .part .voile > svg { animation: eloigne var(--duree-lancement) var(--douce) both; }
 @keyframes dissout { to { opacity: 0; } }
 @keyframes eloigne { 70%, to { opacity: 0; } to { transform: scale(1.3); } }
+/* Réglages : thème et session, tout en haut. */
+.barre-file .btn-icone { width: var(--haut-controle); }
+@media (min-width: 640px) { .session.session { grid-template-columns: repeat(2, max-content); } }
+.session { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e3); }
+.session > form { display: grid; min-width: 0; }
+.session button { min-width: 0; }
+.suite { align-self: center; }
+@media (max-width: 359px) { .fiche-actions:has(> [data-recherche]) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .barre-lot.barre-lot { gap: var(--e0); padding-inline: var(--e1); }
+  .barre-lot > label.btn { padding-inline: var(--e1); }
+  .barre-lot-compte.barre-lot-compte { padding-inline: var(--e0); }
+  .session.session { grid-template-columns: auto 1fr; }
+}

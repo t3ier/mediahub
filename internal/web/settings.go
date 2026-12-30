@@ -115,26 +115,25 @@ func (s *Server) autoSearchSave(w http.ResponseWriter, r *http.Request, sess *st
 // ---------- profils ----------
 
 type profRow struct {
+	App      string // application dont la copie est ouverte
 	ID, Used int
 	Name     string
 }
-type profList struct {
-	App, Label string
-	Rows       []profRow
-}
 
+// profilesList : une seule liste, les profils servent aux films et aux séries (cfgedit.MergeProfiles les aligne au démarrage).
+// La copie des films, qui connaît toutes les qualités, est celle qu'on modifie.
 func (s *Server) profilesList(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	var out []profList
-	for _, app := range []string{"sonarr", "radarr"} {
-		l := profList{App: app, Label: appNames[app]}
-		kind := map[string]string{"sonarr": "series", "radarr": "movie"}[app]
+	var out []profRow
+	for _, app := range []string{"radarr", "sonarr"} {
 		for _, p := range cfgedit.SortedProfiles(s.Store.DB, app) {
-			row := profRow{ID: p[0].(int), Name: p[1].(string)}
-			_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM media WHERE kind=? AND quality_profile_id=?`, kind, row.ID).Scan(&row.Used)
-			l.Rows = append(l.Rows, row)
+			id := p[0].(int)
+			if app == "sonarr" && cfgedit.ProfileTwin(s.Store.DB, app, id) != 0 {
+				continue // déjà dans la liste
+			}
+			out = append(out, profRow{app, id, cfgedit.ProfileUsers(s.Store.DB, app, id), p[1].(string)})
 		}
-		out = append(out, l)
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	s.render(w, "profils", http.StatusOK, view{Title: "Profils de qualité", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: out})
 }
 
@@ -175,7 +174,7 @@ type profScore struct {
 }
 type profEdit struct {
 	DownGap, UpGap, Floor, PackShare  int
-	App, Label                        string
+	App                               string
 	ID                                int
 	Name                              string
 	UpgradeAllowed                    bool
@@ -197,7 +196,7 @@ func (s *Server) profileForm(w http.ResponseWriter, r *http.Request, sess *store
 	var o map[string]any
 	_ = json.Unmarshal([]byte(raw), &o)
 	n := func(k string) int { f, _ := o[k].(float64); return int(f) }
-	d := profEdit{App: app, Label: appNames[app], ID: id, Name: fmt.Sprint(o["name"]), Cutoff: n("cutoff"), CutoffScore: n("cutoffFormatScore"), MinScore: n("minFormatScore"), MinUpgrade: n("minUpgradeFormatScore")}
+	d := profEdit{App: app, ID: id, Name: fmt.Sprint(o["name"]), Cutoff: n("cutoff"), CutoffScore: n("cutoffFormatScore"), MinScore: n("minFormatScore"), MinUpgrade: n("minUpgradeFormatScore")}
 	d.UpgradeAllowed, _ = o["upgradeAllowed"].(bool)
 	d.DownGap, d.UpGap, d.Floor, d.PackShare = n("mhDownGap"), n("mhUpGap"), n("mhFloor"), n("mhPackShare")
 	if d.PackShare == 0 {

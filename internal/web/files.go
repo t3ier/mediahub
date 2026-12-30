@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,6 +21,7 @@ type fileEntry struct {
 	Name, Folder        string // nom du fichier et son dossier (« Season 01 »)
 	ID                  int64
 	Path, Size, Quality string
+	Score               int
 	Present             bool
 }
 type filesData struct {
@@ -28,9 +30,6 @@ type filesData struct {
 	Title     string
 	Dir       string
 	Files     []fileEntry
-	Roots     []string
-	Root      string
-	Folder    string
 	CanDelete bool
 	Groups    []renameGroup // aperçu du renommage d'après le modèle de nommage
 	Ready     int           // fichiers prêts à être renommés
@@ -42,20 +41,16 @@ func (s *Server) canDelete() bool { return s.Auto != nil && s.Auto() != nil }
 func (s *Server) filesPage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	d := filesData{MediaID: id}
-	var root string
-	if s.Store.DB.QueryRow(`SELECT kind, title, path, root_folder FROM media WHERE id=?`, id).Scan(&d.Kind, &d.Title, &d.Dir, &root) != nil {
+	if s.Store.DB.QueryRow(`SELECT kind, title, path FROM media WHERE id=?`, id).Scan(&d.Kind, &d.Title, &d.Dir) != nil {
 		s.notFound(w, r, sess)
 		return
 	}
-	d.Folder = filepath.Base(d.Dir)
-	d.Root = filepath.Dir(d.Dir)
-	d.Roots = addmedia.RootsFor(s.Store.DB, d.Kind)
 	d.CanDelete = s.canDelete()
-	rows, _ := s.Store.DB.Query(`SELECT id, relative_path, size, quality FROM media_file WHERE media_id=? ORDER BY relative_path`, id)
+	rows, _ := s.Store.DB.Query(`SELECT id, relative_path, size, quality, custom_format_score FROM media_file WHERE media_id=? ORDER BY relative_path`, id)
 	for rows != nil && rows.Next() {
 		var f fileEntry
 		var sz int64
-		if rows.Scan(&f.ID, &f.Path, &sz, &f.Quality) == nil {
+		if rows.Scan(&f.ID, &f.Path, &sz, &f.Quality, &f.Score) == nil {
 			f.Size = humanSize(sz)
 			_, err := os.Stat(filepath.Join(d.Dir, filepath.FromSlash(f.Path)))
 			f.Present = err == nil
@@ -142,75 +137,52 @@ func (s *Server) dropFileRows(kind string, mediaID, fileSrc int64, rel string) {
 	_, _ = db.Exec(`UPDATE media SET size_on_disk=COALESCE((SELECT SUM(size) FROM media_file WHERE media_id=?),0) WHERE id=?`, mediaID, mediaID)
 }
 
-// mediaMove change le dossier d'un média : déplacement si l'ancien dossier est joignable, copie si autre disque ou lecture
-// seule, rien du tout s'il est injoignable (les prochains téléchargements iront dans le nouveau).
-func (s *Server) mediaMove(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	back := fmt.Sprintf("/media/%d?ouvre=%s", id, url.QueryEscape(fmt.Sprintf("/media/%d/fichiers", id)))
+// moveMedia change le dossier racine d'un média et dit ce qui s'est passé : déplacement si l'ancien dossier est joignable,
+// copie si autre disque ou lecture seule, rien du tout s'il est injoignable (les prochains téléchargements iront dans le nouveau).
+func (s *Server) moveMedia(id int64, root string) string {
 	var kind, title, dir string
 	var msrc int
 	if s.Store.DB.QueryRow(`SELECT kind, title, path, src_id FROM media WHERE id=?`, id).Scan(&kind, &title, &dir, &msrc) != nil {
-		s.notFound(w, r, sess)
-		return
+		return "Média introuvable."
 	}
-	root := filepath.Clean(r.PostFormValue("racine"))
-	folder := strings.TrimSpace(r.PostFormValue("dossier"))
-	okRoot := false
-	for _, p := range addmedia.Roots(s.Store.DB) {
-		if filepath.Clean(p) == root {
-			okRoot = true
-		}
-	}
-	if !okRoot || folder == "" || strings.ContainsAny(folder, `/\`) || folder == "." || folder == ".." {
-		redirectMsg(w, r, back, "Dossier de destination refusé.")
-		return
+	folder := filepath.Base(filepath.Clean(dir))
+	if !slices.ContainsFunc(addmedia.Roots(s.Store.DB), func(p string) bool { return filepath.Clean(p) == root }) || strings.Trim(folder, `./\`) == "" {
+		return "Dossier racine refusé."
 	}
 	dest := filepath.Join(root, folder)
-	if dest == dir {
-		redirectMsg(w, r, back, "Rien à changer.")
-		return
-	}
 	var active int
 	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND state IN ('grabbed','downloading','completed','quarantine')`, kind, msrc).Scan(&active)
 	if active > 0 {
-		redirectMsg(w, r, back, "Un téléchargement est en cours pour ce média : attends sa fin.")
-		return
+		return "Dossier inchangé : un téléchargement est en cours pour ce média, attends sa fin."
 	}
 	if _, err := os.Lstat(dest); err == nil {
-		redirectMsg(w, r, back, "La destination existe déjà : rien n'a été déplacé.")
-		return
+		return "Dossier inchangé : la destination existe déjà."
 	}
 	if _, busy := moving.Load(id); busy {
-		redirectMsg(w, r, back, "Une copie est déjà en cours pour ce média.")
-		return
+		return "Une copie est déjà en cours pour ce média."
 	}
 	if _, err := os.Stat(dir); err != nil { // ancien dossier injoignable : rien à déplacer, les prochains fichiers iront dans le nouveau
 		if err := s.setPath(id, root, dest); err != nil {
-			redirectMsg(w, r, back, "Base non mise à jour : "+err.Error())
-			return
+			return "Dossier inchangé : " + err.Error()
 		}
 		s.logHistory(kind, msrc, "media_moved", title, dir+" → "+dest+" (ancien dossier injoignable, aucun fichier déplacé)")
-		toolBack(w, r, id, "", "Ancien dossier injoignable : aucun fichier déplacé. Les prochains téléchargements iront dans "+dest+".")
-		return
+		return "Ancien dossier injoignable : aucun fichier déplacé. Les prochains téléchargements iront dans " + dest + "."
 	}
 	if err := os.MkdirAll(root, 0o775); err != nil {
-		redirectMsg(w, r, back, "Dossier racine inaccessible : "+err.Error())
-		return
+		return "Dossier racine inaccessible : " + err.Error()
 	}
 	if err := renameFn(dir, dest); err == nil { // même disque, ancien dossier modifiable : déplacement instantané
 		if err := s.setPath(id, root, dest); err != nil {
 			_ = os.Rename(dest, dir) // retour arrière
-			redirectMsg(w, r, back, "Base non mise à jour, déplacement annulé : "+err.Error())
-			return
+			return "Déplacement annulé : " + err.Error()
 		}
 		s.logHistory(kind, msrc, "media_moved", title, dir+" → "+dest)
-		toolBack(w, r, id, "", "Déplacé vers "+dest+".")
-		return
+		return "Déplacé vers " + dest + "."
 	}
 	// autre disque ou ancien dossier en lecture seule : copie en arrière-plan (peut durer longtemps)
 	moving.Store(id, struct{}{})
 	go s.copyMedia(id, kind, title, msrc, dir, root, dest)
-	toolBack(w, r, id, "", "Copie vers "+dest+" lancée : elle peut durer longtemps, le résultat apparaît dans l'historique du média. Le dossier ne change qu'à la fin.")
+	return "Copie vers " + dest + " lancée : elle peut durer longtemps, le résultat apparaît dans l'historique d'Activité."
 }
 
 // copyMedia copie le dossier d'un média sur un autre disque, bascule le média, puis supprime l'original si son disque

@@ -1,15 +1,12 @@
 {{define "content"}}
 <h1 class="sr-only">Profils de qualité</h1>
-{{range .Data}}<section class="bloc">
-<div class="bloc-tete"><span class="puce accent">{{icon "jauge"}}</span><div><h2>{{.Label}}</h2></div></div>
 <div class="card table-wrap"><table class="stack table-alignee table-compacte"><thead><tr><th>Profil</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-{{$app := .App}}{{range .Rows}}<tr><td><a href="/reglages/profils/{{$app}}/{{.ID}}"><strong>{{.Name}}</strong></a></td><td class="nowrap">{{if .Used}}<span class="badge info">{{.Used}} média{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted">aucun média</span>{{end}}</td><td class="col-actions">
+{{range .Data}}<tr><td><a href="/reglages/profils/{{.App}}/{{.ID}}"><strong>{{.Name}}</strong></a></td><td class="nowrap">{{if .Used}}<span class="badge info">{{.Used}} média{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted">aucun média</span>{{end}}</td><td class="col-actions">
  <div class="actions-ligne">
- <a class="btn btn-icone btn-discret" href="/reglages/profils/{{$app}}/{{.ID}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</a>
- <button type="button" class="btn-icone btn-discret" data-ouvre="dup-{{$app}}-{{.ID}}" title="Dupliquer" aria-label="Dupliquer {{.Name}}">{{icon "copier"}}</button>
- {{if not .Used}}<form method="post" action="/reglages/profils/{{$app}}/{{.ID}}/supprimer" class="inline" data-confirme="Supprimer ce profil ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer {{.Name}}">{{icon "corbeille"}}</button></form>{{end}}
+ <a class="btn btn-icone btn-discret" href="/reglages/profils/{{.App}}/{{.ID}}" title="Modifier" aria-label="Modifier {{.Name}}">{{icon "crayon"}}</a>
+ <button type="button" class="btn-icone btn-discret" data-ouvre="dup-{{.App}}-{{.ID}}" title="Dupliquer" aria-label="Dupliquer {{.Name}}">{{icon "copier"}}</button>
+ {{if not .Used}}<form method="post" action="/reglages/profils/{{.App}}/{{.ID}}/supprimer" class="inline" data-confirme="Supprimer ce profil ?"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn-icone btn-discret danger" title="Supprimer" aria-label="Supprimer {{.Name}}">{{icon "corbeille"}}</button></form>{{end}}
  </div>
 </td></tr>{{end}}</tbody></table></div>
-{{range .Rows}}<dialog id="dup-{{$app}}-{{.ID}}" class="fenetre fenetre-petite"><form method="post" action="/reglages/profils/{{$app}}/{{.ID}}/dupliquer"><input type="hidden" name="csrf" value="{{$.CSRF}}"><div class="fenetre-tete"><div><h2>Dupliquer « {{.Name}} »</h2><p class="muted">La copie est créée puis ouverte pour être adaptée.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div><div class="fenetre-corps"><label>Nom de la copie <input name="nom" required autocomplete="off"></label></div><div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "copier"}}Dupliquer</button></div></form></dialog>{{end}}
-</section>{{end}}
+{{range .Data}}<dialog id="dup-{{.App}}-{{.ID}}" class="fenetre fenetre-petite"><form method="post" action="/reglages/profils/{{.App}}/{{.ID}}/dupliquer"><input type="hidden" name="csrf" value="{{$.CSRF}}"><div class="fenetre-tete"><div><h2>Dupliquer « {{.Name}} »</h2><p class="muted">La copie est créée puis ouverte pour être adaptée.</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div><div class="fenetre-corps"><label>Nom de la copie <input name="nom" required autocomplete="off"></label></div><div class="fenetre-pied"><button type="button" class="btn-discret" data-ferme>Annuler</button><button type="submit">{{icon "copier"}}Dupliquer</button></div></form></dialog>{{end}}
 {{end}}

@@ -46,8 +46,9 @@ func TestMediaMoveCopyAndUnreachable(t *testing.T) {
 		old, filepath.Join(lib, "Disparu", "Absent (2021)"))
 	e.body(t, e.login(t, "admin", "motdepasse-test"))
 	tok := e.csrf(t, "/reglages/taches")
-	move := func(id, dossier string) {
-		e.body(t, mustPost(e, "/media/"+id+"/deplacer", url.Values{"csrf": {tok}, "racine": {root}, "dossier": {dossier}}))
+	e.st.DB.Exec(`INSERT INTO quality_profile(app,src_id,name,raw) VALUES('radarr',3,'VF','{}')`)
+	move := func(id string) {
+		e.body(t, mustPost(e, "/media/"+id+"/reglages", url.Values{"csrf": {tok}, "profil": {"3"}, "racine": {root}}))
 	}
 	pathOf := func(id int) (p string) {
 		e.st.DB.QueryRow(`SELECT path FROM media WHERE id=?`, id).Scan(&p)
@@ -55,7 +56,7 @@ func TestMediaMoveCopyAndUnreachable(t *testing.T) {
 	}
 
 	// ancien dossier injoignable : base mise à jour, rien créé, rien déplacé
-	move("2", "Absent (2021)")
+	move("2")
 	if p := pathOf(2); !strings.HasSuffix(filepath.ToSlash(p), "Films/Absent (2021)") {
 		t.Fatalf("chemin non mis à jour : %s", p)
 	}
@@ -66,7 +67,7 @@ func TestMediaMoveCopyAndUnreachable(t *testing.T) {
 	// renommage impossible : copie en arrière-plan, puis suppression de l'original (ici modifiable)
 	renameFn = func(string, string) error { return errors.New("cross-device") }
 	defer func() { renameFn = os.Rename }()
-	move("1", "Film (2020)")
+	move("1")
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) && !strings.HasSuffix(filepath.ToSlash(pathOf(1)), "Films/Film (2020)") {
 		time.Sleep(20 * time.Millisecond)

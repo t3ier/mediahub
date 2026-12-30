@@ -298,6 +298,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			}
 			d.Missing = append(d.Missing, x)
 		}
+		sortMissing(&d, r)
 	}
 	s.render(w, "activite", http.StatusOK, view{Title: "Activité", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
 }
@@ -365,7 +366,7 @@ func (s *Server) changeDownload(w http.ResponseWriter, r *http.Request, block bo
 	id, _ := strconv.Atoi(r.PostFormValue("id"))
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	if !s.endDownload(ctx, id, block) {
+	if !s.endDownload(ctx, id, block, block || r.PostFormValue("fichiers") == "1") {
 		backToQueue(w, r, "Téléchargement introuvable ou déjà terminé")
 		return
 	}
@@ -379,22 +380,27 @@ func (s *Server) activityRemoveMany(w http.ResponseWriter, r *http.Request, sess
 	defer cancel()
 	n := 0
 	for _, v := range r.PostForm["id"] {
-		if id, err := strconv.Atoi(v); err == nil && s.endDownload(ctx, id, false) {
+		if id, err := strconv.Atoi(v); err == nil && s.endDownload(ctx, id, false, r.PostFormValue("fichiers") == "1") {
 			n++
 		}
 	}
 	backToQueue(w, r, fmt.Sprintf("Téléchargements retirés : %d", n))
 }
 
-// endDownload retire le torrent et clôt le suivi (en le mettant en liste de blocage si block).
-func (s *Server) endDownload(ctx context.Context, id int, block bool) bool {
+// endDownload clôt le suivi d'un téléchargement, en le mettant en liste de blocage si block. files : le torrent et ses
+// fichiers quittent aussi qBittorrent ; sinon il y continue, sans que mediahub s'en occupe encore.
+func (s *Server) endDownload(ctx context.Context, id int, block, files bool) bool {
 	var kind, title, indexer, hash, state string
 	var media int
 	err := s.Store.DB.QueryRow(`SELECT kind, media_src_id, title, indexer, info_hash, state FROM download WHERE id=?`, id).Scan(&kind, &media, &title, &indexer, &hash, &state)
 	if err != nil || state == "imported" || state == "removed" || state == "dry_run" {
 		return false
 	}
-	s.dropTorrent(ctx, hash)
+	why := grab.KeptInClient
+	if files {
+		s.dropTorrent(ctx, hash)
+		why = "retiré manuellement"
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	if block {
 		_, _ = s.Store.DB.Exec(`INSERT INTO blocklist(kind,media_src_id,indexer,title,info_hash,reason,created_at) VALUES(?,?,?,?,?,?,?)`,
@@ -402,8 +408,8 @@ func (s *Server) endDownload(ctx context.Context, id int, block bool) bool {
 		_, _ = s.Store.DB.Exec(`UPDATE download SET state='failed', detail='bloqué manuellement' WHERE id=?`, id)
 		s.logHistory(kind, media, "blocklisted", title, "bloqué manuellement")
 	} else {
-		_, _ = s.Store.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail='retiré manuellement' WHERE id=?`, now, id)
-		s.logHistory(kind, media, "removed", title, "retiré manuellement")
+		_, _ = s.Store.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail=? WHERE id=?`, now, why, id)
+		s.logHistory(kind, media, "removed", title, why)
 	}
 	return true
 }

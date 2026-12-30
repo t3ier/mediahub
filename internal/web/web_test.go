@@ -91,7 +91,7 @@ func TestHealthzIsPublic(t *testing.T) {
 
 func TestProtectedPagesRedirectToLogin(t *testing.T) {
 	e := setup(t)
-	for _, p := range []string{"/", "/sante"} {
+	for _, p := range []string{"/", "/reglages"} {
 		resp, _ := e.cli.Get(e.srv.URL + p)
 		if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login" {
 			t.Fatalf("%s: %d %s", p, resp.StatusCode, resp.Header.Get("Location"))
@@ -139,7 +139,7 @@ func TestLoginFlow(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("bonne connexion: %d", resp.StatusCode)
 	}
-	for _, p := range []string{"/", "/sante"} {
+	for _, p := range []string{"/", "/reglages"} {
 		resp, _ = e.cli.Get(e.srv.URL + p)
 		b := e.body(t, resp)
 		if resp.StatusCode != 200 || !strings.Contains(b, "mediahub") {
@@ -216,7 +216,7 @@ func TestLogoutNeedsCSRFAndEndsSession(t *testing.T) {
 func TestNoInlineStylesOrScripts(t *testing.T) {
 	e := setup(t)
 	e.body(t, e.login(t, "admin", "motdepasse-test"))
-	for _, p := range []string{"/", "/sante", "/login"} {
+	for _, p := range []string{"/", "/reglages", "/login"} {
 		resp, _ := e.cli.Get(e.srv.URL + p)
 		b := e.body(t, resp)
 		inline := false

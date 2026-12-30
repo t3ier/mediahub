@@ -422,3 +422,163 @@ func TestRenameEpisodes(t *testing.T) {
 		}
 	}
 }
+
+const qualitesSeries = `[{"quality":{"id":3,"name":"WEBDL-1080p","source":"web","resolution":1080}},{"quality":{"id":7,"name":"Bluray-1080p","source":"bluray","resolution":1080}},{"quality":{"id":13,"name":"Bluray-480p","source":"bluray","resolution":480}},{"quality":{"id":20,"name":"Bluray-1080p Remux","source":"blurayRaw","resolution":1080}}]`
+const qualitesFilms = `[{"quality":{"id":25,"name":"CAM","source":"cam","resolution":0}},{"quality":{"id":20,"name":"Bluray-480p","source":"bluray","resolution":480}},{"quality":{"id":3,"name":"WEBDL-1080p","source":"webdl","resolution":1080}},{"quality":{"id":7,"name":"Bluray-1080p","source":"bluray","resolution":1080}},{"quality":{"id":30,"name":"Remux-1080p","source":"bluray","resolution":1080}}]`
+
+// qualites : « nom » ou « nom+ » (acceptée), dans l'ordre, puis le seuil et les points non nuls.
+func resume(t *testing.T, db *sql.DB, app, name string) string {
+	t.Helper()
+	var raw string
+	var o obj
+	if err := db.QueryRow(`SELECT raw FROM quality_profile WHERE app=? AND name=?`, app, name).Scan(&raw); err != nil {
+		t.Fatalf("%s/%s : %v", app, name, err)
+	}
+	json.Unmarshal([]byte(raw), &o)
+	var out []string
+	for _, x := range o["items"].([]any) {
+		it := x.(obj)
+		n := "groupe"
+		if q, ok := it["quality"].(obj); ok {
+			n = commonQuality(fmt.Sprint(q["name"]))
+		}
+		if it["allowed"] == true {
+			out = append(out, n)
+		}
+		if ItemID(it) == int(num(o["cutoff"])) {
+			out = append(out, "<seuil "+n+">")
+		}
+	}
+	for _, x := range o["formatItems"].([]any) {
+		if m := x.(obj); num(m["score"]) != 0 {
+			out = append(out, fmt.Sprint(m["name"], "=", m["score"]))
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func TestCommonProfiles(t *testing.T) {
+	db := env(t)
+	const series = `{"id":1,"name":"VF","cutoff":20,"upgradeAllowed":true,"mhFloor":5,"formatItems":[{"format":5,"name":"MULTi","score":100}],"items":[{"allowed":false,"items":[],"quality":{"id":13,"name":"Bluray-480p"}},{"allowed":true,"items":[],"quality":{"id":3,"name":"WEBDL-1080p"}},{"allowed":true,"items":[],"quality":{"id":20,"name":"Bluray-1080p Remux"}}]}`
+	db.Exec(`UPDATE quality_profile SET cutoff=20, raw=?`, series)
+	if c, r, err := MergeProfiles(db); err != nil || len(c)+len(r) != 0 {
+		t.Fatalf("qualités des films inconnues : rien à faire, obtenu %v %v %v", c, r, err)
+	}
+	db.Exec(`UPDATE arr_config SET json=? WHERE app='sonarr' AND name='qualitydefinition'`, qualitesSeries)
+	db.Exec(`INSERT INTO arr_config(app,name,json) VALUES('radarr','qualitydefinition',?)`, qualitesFilms)
+	db.Exec(`INSERT INTO quality_profile(app,src_id,name,cutoff,raw) VALUES('radarr',8,'Films',25,'{"id":8,"name":"Films","cutoff":25,"upgradeAllowed":true,"items":[{"allowed":true,"items":[],"quality":{"id":7,"name":"Bluray-1080p"}},{"allowed":true,"items":[],"quality":{"id":25,"name":"CAM"}}],"formatItems":[]}')`)
+	if _, err := MergeFormats(db); err != nil {
+		t.Fatal(err)
+	}
+	avant := resume(t, db, "sonarr", "VF")
+	copied, renamed, err := MergeProfiles(db)
+	if err != nil || len(copied) != 2 || len(renamed) != 0 {
+		t.Fatalf("%v %v %v", copied, renamed, err)
+	}
+	if got := resume(t, db, "sonarr", "VF"); got != avant {
+		t.Fatalf("le profil d'origine a changé :\n%s\n%s", avant, got)
+	}
+	if got := resume(t, db, "radarr", "VF"); got != "webdl-1080p remux-1080p <seuil remux-1080p> MULTi=100" {
+		t.Fatalf("copie films : %s", got)
+	}
+	if got := resume(t, db, "sonarr", "Films"); got != "bluray-1080p <seuil bluray-1080p>" {
+		t.Fatalf("copie séries, seuil sans équivalent : %s", got)
+	}
+	if c, r, err := MergeProfiles(db); err != nil || len(c)+len(r) != 0 {
+		t.Fatalf("relance : %v %v %v", c, r, err)
+	}
+
+	// modifier la copie films change aussi celle des séries
+	id := ProfileTwin(db, "sonarr", 1)
+	u := ProfileUpdate{Name: "VF bis", UpgradeAllowed: true, Cutoff: 30, Allowed: map[int]bool{25: true, 20: true, 3: false, 7: false, 30: true}, Scores: map[int]int{}}
+	var fid int
+	db.QueryRow(`SELECT src_id FROM custom_format WHERE app='radarr' AND name='MULTi'`).Scan(&fid)
+	u.Scores[fid] = 40
+	if err := SaveProfile(db, "radarr", id, u); err != nil {
+		t.Fatal(err)
+	}
+	if got := resume(t, db, "sonarr", "VF bis"); got != "bluray-480p remux-1080p <seuil remux-1080p> MULTi=40" {
+		t.Fatalf("report côté séries : %s", got)
+	}
+	u.Name = "Films"
+	if SaveProfile(db, "radarr", id, u) == nil {
+		t.Fatal("nom déjà pris accepté")
+	}
+	// dupliquer et supprimer valent des deux côtés ; un profil utilisé par l'autre type ne se supprime pas
+	nid, err := CloneProfile(db, "radarr", id, "Copie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	twin := ProfileTwin(db, "radarr", nid)
+	if twin == 0 {
+		t.Fatal("copie absente côté séries")
+	}
+	db.Exec(`INSERT INTO media(kind,src_id,title,sort_title,path,raw,quality_profile_id) VALUES('series',1,'a','a','/x','{}',?)`, twin)
+	if n := ProfileUsers(db, "radarr", nid); n != 1 || DeleteProfile(db, "radarr", nid) == nil {
+		t.Fatalf("profil utilisé par une série supprimé (%d)", n)
+	}
+	db.Exec(`DELETE FROM media`)
+	if err := DeleteProfile(db, "radarr", nid); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	db.QueryRow(`SELECT COUNT(*) FROM quality_profile WHERE name='Copie'`).Scan(&n)
+	if n != 0 {
+		t.Fatal("copie restante")
+	}
+	// même nom, sans lien : les deux sont gardés
+	db.Exec(`INSERT INTO quality_profile(app,src_id,name,raw) VALUES('sonarr',50,'X',?),('radarr',51,'X',?)`, strings.Replace(series, `"VF"`, `"X"`, 1), strings.Replace(series, `"VF"`, `"X"`, 1))
+	if _, r, err := MergeProfiles(db); err != nil || len(r) != 1 {
+		t.Fatalf("homonymes : %v %v", r, err)
+	}
+	for _, app := range apps {
+		resume(t, db, app, "X (séries)")
+		resume(t, db, app, "X (films)")
+	}
+}
+
+// Sur une copie de la vraie base (MH_BASE) : les profils en place ne changent pas, chaque copie accepte les mêmes qualités.
+func TestMergeProfilesOnRealCopy(t *testing.T) {
+	src := os.Getenv("MH_BASE")
+	if src == "" {
+		t.Skip()
+	}
+	b, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "c.db")
+	os.WriteFile(p, b, 0o600)
+	st, err := store.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := MergeFormats(st.DB); err != nil {
+		t.Fatal(err)
+	}
+	avant := map[string]string{}
+	for _, app := range apps {
+		l, _ := loadProfiles(st.DB, app)
+		for n := range l {
+			avant[app+"/"+n] = resume(t, st.DB, app, n)
+		}
+	}
+	copied, renamed, err := MergeProfiles(st.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("copiés %v, dédoublés %v", copied, renamed)
+	for k, v := range avant {
+		app, n, _ := strings.Cut(k, "/")
+		if got := resume(t, st.DB, app, n); got != v {
+			t.Errorf("%s a changé", k)
+		}
+		if got := resume(t, st.DB, otherApp(app), n); got != v {
+			t.Logf("%s, copie différente :\n%s\n%s", k, v, got)
+		}
+	}
+	if c, r, err := MergeProfiles(st.DB); err != nil || len(c)+len(r) != 0 {
+		t.Fatalf("relance : %v %v %v", c, r, err)
+	}
+}

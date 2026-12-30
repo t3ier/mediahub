@@ -39,10 +39,10 @@
 {{if .FailedN}}<form method="post" action="/activite/relancer-tout" class="inline" data-confirme="Relancer les {{.FailedN}} téléchargements en échec ? Ils sont retirés de la liste de blocage puis recherchés de nouveau, un par un."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s" title="Retirer de la liste de blocage et relancer la recherche">{{icon "restaurer"}}Relancer les échecs ({{.FailedN}})</button></form>{{end}}
 {{if .FailedN}}<form method="post" action="/activite/supprimer-echecs" class="inline" data-confirme="Supprimer les échecs ? Ils quittent la file et l'historique ; la liste de blocage est gardée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-secondaire btn-s texte-danger">{{icon "corbeille"}}Supprimer les échecs</button></form>{{end}}
 </div>
-<form id="file-lot" class="barre-lot barre-lot-file" method="post" action="/activite/retirer-lot" data-lot hidden aria-label="Actions sur la sélection" data-confirme="Retirer les téléchargements cochés ? Le suivi et les torrents sont retirés ; les fichiers téléchargés sont supprimés du disque, la bibliothèque n'est pas touchée.">
-  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+<form id="file-lot" class="barre-lot barre-lot-file" method="post" action="/activite/retirer-lot" data-lot hidden aria-label="Actions sur la sélection" data-confirme="Retirer les téléchargements cochés de mediahub ?" data-option="Supprimer aussi les torrents (le partage s'arrête) et les fichiers téléchargés">
+  <input type="hidden" name="fichiers"><input type="hidden" name="csrf" value="{{$.CSRF}}">
   <strong class="barre-lot-compte" data-lot-compte aria-live="polite">Sélection</strong>
-  <button type="submit" class="btn-danger btn-s">{{icon "corbeille"}}Supprimer</button>
+  <button type="submit" class="btn-danger btn-s">{{icon "corbeille"}}Retirer</button>
 </form>
 <div class="card table-wrap"><table class="stack file-attente" data-seule>
   <thead><tr><th width="34%"><input type="checkbox" class="coche-file" data-lot-tout="file-lot" aria-label="Tout sélectionner">Média</th><th width="13%">Source</th><th width="11%">Qualité</th><th width="12%">État</th><th width="13%">Progression</th><th class="cache-etroit">Taille</th><th class="cache-etroit">Depuis</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
@@ -60,7 +60,7 @@
     <td class="col-actions">{{if .Actionable}}<div class="actions-ligne">
       {{if and .HasPct (ne .State "quarantine") (ne .State "failed")}}<form method="post" action="/activite/pause" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">{{if .Paused}}<button type="submit" name="action" value="reprendre" class="btn-icone btn-discret" title="Reprendre" aria-label="Reprendre le téléchargement">{{icon "play"}}</button>{{else}}<button type="submit" name="action" value="pause" class="btn-icone btn-discret" title="Pause" aria-label="Mettre en pause le téléchargement">{{icon "pause"}}</button>{{end}}</form>{{end}}
       {{if or (eq .State "failed") (eq .State "quarantine")}}<a class="btn btn-icone btn-secondaire" href="/activite/resoudre?id={{.ID}}" data-fenetre data-titre="Résoudre" title="Résoudre" aria-label="Résoudre le blocage">{{icon "reglages"}}</a>{{end}}
-      <form method="post" action="/activite/retirer" class="inline" data-confirme="Retirer ce téléchargement ? Le suivi et le torrent sont retirés ; les fichiers téléchargés sont supprimés du disque, la bibliothèque n'est pas touchée."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer le téléchargement">{{icon "corbeille"}}</button></form>
+      <form method="post" action="/activite/retirer" class="inline" data-confirme="Retirer ce téléchargement de mediahub ?" data-option="Supprimer aussi le torrent (le partage s'arrête) et les fichiers téléchargés"><input type="hidden" name="fichiers"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer le téléchargement">{{icon "corbeille"}}</button></form>
     </div>{{end}}</td>
   </tr>
   {{else}}<tr><td colspan="8">{{if or .Q .Filter}}Aucun téléchargement ne correspond à ce filtre.{{else}}Aucun téléchargement en cours.{{end}}</td></tr>{{end}}
@@ -84,11 +84,16 @@
 </table></div>
 
 {{else}}
-<div class="entete"><p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis){{if .MissingDL}}, dont {{.MissingDL}} {{if gt .MissingDL 1}}sont actuellement{{else}}est actuellement{{end}} en téléchargement{{end}}.{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
-<form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{icon "recherche"}}Rechercher les manquants</button></form></div>
+<p class="muted" data-manquants>{{.MissingN}} élément{{if gt .MissingN 1}}s{{end}} surveillé{{if gt .MissingN 1}}s{{end}} sans fichier (diffusés ou sortis){{if .MissingDL}}, dont {{.MissingDL}} {{if gt .MissingDL 1}}sont actuellement{{else}}est actuellement{{end}} en téléchargement{{end}}.{{if .Searching}} <span class="badge info">Recherche en cours : {{.Searching}}</span>{{end}}</p>
+<div class="barre-file">
+<details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span>Filtrer{{range .Chips}}{{if and .Active (ne .Label "Tout")}} : {{.Label}}{{end}}{{end}}</span></summary>
+  <nav class="menu-tri-liste" aria-label="Filtrer les manquants">{{range .Chips}}<a href="{{.URL}}"{{if .Active}} class="actif" aria-current="true"{{end}}>{{.Label}}{{template "n" .N}}</a>{{end}}</nav></details>
+<details class="menu-tri"><summary class="btn btn-secondaire btn-s"><span>Trier{{with .SortLabel}} : {{.}}{{end}}</span></summary>
+  <nav class="menu-tri-liste" aria-label="Trier les manquants">{{range .Sorts}}<a class="{{if .Dir}}actif{{end}}" href="{{.URL}}" title="Trier par {{.Label}}">{{.Label}}{{if eq .Dir "asc"}}{{icon "tri-haut"}}{{else if eq .Dir "desc"}}{{icon "tri-bas"}}{{end}}</a>{{end}}</nav></details>
+<form method="post" action="/activite/rechercher-manquants" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn-icone btn-secondaire" title="Rechercher les manquants" aria-label="Rechercher les manquants">{{icon "recherche"}}</button></form></div>
 <div class="card table-wrap"><table class="stack avec-affiche" data-seule>
   <thead><tr><th>Média</th><th>Élément</th><th>Diffusion</th><th>Statut</th><th>Dernier résultat</th></tr></thead>
-  <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}</td><td class="nowrap muted" data-libelle="Diffusion">{{.Air}}</td><td class="nowrap">{{if .Queued}}<span class="badge info">{{icon "telechargement"}}En file</span>{{else}}<span class="badge">Manquant</span>{{end}}</td><td class="muted" data-libelle="Dernier résultat">{{if .Last}}{{.Last}}{{if .LastAt}}<span class="detail">{{.LastAt}}</span>{{end}}{{else}}Pas encore cherché{{end}}</td></tr>{{else}}<tr><td colspan="5">Rien ne manque.</td></tr>{{end}}</tbody>
+  <tbody>{{range .Missing}}<tr><td class="cellule-media">{{mediacell .ID .Title .Poster ""}}</td><td>{{.What}}</td><td class="nowrap muted" data-libelle="Diffusion">{{.Air}}</td><td class="nowrap">{{if .Queued}}<span class="badge info">{{icon "telechargement"}}En file</span>{{else}}<span class="badge">Manquant</span>{{end}}</td><td class="muted" data-libelle="Dernier résultat">{{if .Last}}{{.Last}}{{if .LastAt}}<span class="detail">{{.LastAt}}</span>{{end}}{{else}}Pas encore cherché{{end}}</td></tr>{{else}}<tr><td colspan="5">{{if .Filter}}Rien ne correspond à ce filtre.{{else}}Rien ne manque.{{end}}</td></tr>{{end}}</tbody>
 </table></div>
 {{end}}
 </div>

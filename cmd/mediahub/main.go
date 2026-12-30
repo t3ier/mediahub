@@ -121,6 +121,12 @@ func cmdServe(args []string) error {
 		_ = st.SetSetting("config.edited", time.Now().UTC().Format(time.RFC3339))
 		logger.Info("formats personnalisés mis en commun", "identiques", rep.Same, "copiés", len(rep.Copied), "dédoublés", strings.Join(rep.Renamed, ", "))
 	}
+	// Profils de qualité : même mise en commun, une fois les formats alignés.
+	if copied, renamed, err := cfgedit.MergeProfiles(st.DB); err != nil {
+		logger.Error("mise en commun des profils de qualité", "err", err)
+	} else if len(copied)+len(renamed) > 0 {
+		logger.Info("profils de qualité mis en commun", "copiés", strings.Join(copied, ", "), "dédoublés", strings.Join(renamed, ", "))
+	}
 
 	hook, err := cfg.DiscordWebhookURL()
 	if err != nil {

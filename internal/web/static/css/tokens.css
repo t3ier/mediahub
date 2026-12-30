@@ -117,11 +117,14 @@
   --decal-ambiance: 6rem;
   --flou-ambiance: 4rem;
   --force-ambiance: 0.4;
+  --force-ambiance-legere: calc(var(--force-ambiance) * 0.9); /* agenda : une par sortie */
   --duree-fondu: 1.2s;
   --fondu-bas: linear-gradient(to bottom, #000 45%, transparent);
+  --fondu-droite: linear-gradient(to right, #000, transparent);
   --larg-poster: 6.5rem; /* colonne minimale d'une grille d'affiches */
   --larg-case: 13rem;
   --larg-menu: 7rem;
+  --larg-menu-tri: 11rem; /* liste de tri ou de filtre : la flèche du choix y tient sans l'élargir */
   --larg-prose: 70ch;
   --larg-intro: 60ch;
   --haut-liste: 22rem;

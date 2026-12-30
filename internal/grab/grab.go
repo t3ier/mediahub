@@ -236,9 +236,9 @@ func (s *Service) eligible(c observe.Candidate) string {
 	if why := s.overlap(c); why != "" {
 		return why
 	}
-	// déjà pris, ou écarté à l'import : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
-	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND (state='imported' OR detail LIKE 'non importé%')`,
-		kind, c.Result.MediaID, c.Item.Title).Scan(&n)
+	// déjà pris, écarté à l'import, ou retiré de mediahub en laissant le torrent : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND (state='imported' OR detail LIKE 'non importé%' OR detail=?)`,
+		kind, c.Result.MediaID, c.Item.Title, KeptInClient).Scan(&n)
 	if n == 0 { // importée puis retirée de qBittorrent : reprise seulement si son fichier n'est plus là
 		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND state='removed' AND imported_at<>''`,
 			kind, c.Result.MediaID, c.Item.Title).Scan(&n)
@@ -463,6 +463,10 @@ func (s *Service) grab(ctx context.Context, c observe.Candidate, now time.Time, 
 	s.log().Info("téléchargement lancé", "titre", c.Item.Title, "indexeur", c.Item.Indexer)
 	return true, nil
 }
+
+// KeptInClient : détail d'un téléchargement retiré de mediahub seulement ; son torrent continue dans qBittorrent. La
+// recherche automatique ne le reprend pas, sinon il reviendrait aussitôt dans la file.
+const KeptInClient = "retiré de mediahub, gardé dans qBittorrent"
 
 // present : le torrent est déjà dans la catégorie de mediahub.
 func (s *Service) present(ctx context.Context, category, hash string) bool {

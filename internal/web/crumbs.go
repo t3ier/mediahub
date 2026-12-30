@@ -29,7 +29,7 @@ func defaultCrumbs(page, title string) []crumb {
 	case "calendrier":
 		return []crumb{{"Agenda", ""}}
 	case "ajouter":
-		return []crumb{{"Ajouter", ""}}
+		return []crumb{crumbLibrary, {"Ajouter", ""}}
 	case "introuvable":
 		return []crumb{{"Page introuvable", ""}}
 	case "activite":
@@ -44,7 +44,7 @@ func defaultCrumbs(page, title string) []crumb {
 		return []crumb{crumbSettings, {"Formats personnalisés", ""}}
 	case "format":
 		return []crumb{crumbSettings, {"Formats personnalisés", "/reglages/formats"}, {title, ""}}
-	case "tailles", "nommage", "indexeurs", "notifications", "health", "dossiers", "taches", "sauvegardes", "comptes":
+	case "tailles", "nommage", "indexeurs", "notifications", "dossiers", "taches", "sauvegardes", "comptes":
 		return []crumb{crumbSettings, {title, ""}}
 	}
 	return nil

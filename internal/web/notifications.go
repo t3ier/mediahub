@@ -45,14 +45,9 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request, sess *sto
 		}
 		d.Cats = append(d.Cats, c)
 	}
-	v := view{Title: "Notifications", User: sess.UserName, CSRF: sess.CSRF, Data: d}
-	switch r.URL.Query().Get("n") {
-	case "saved":
+	v := view{Title: "Notifications", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d}
+	if r.URL.Query().Get("n") == "saved" {
 		v.Flash = "Réglages enregistrés."
-	case "ok":
-		v.Flash = "Notification de test envoyée sur Discord."
-	case "ko":
-		v.Flash = "Échec de l'envoi du test (voir les journaux)."
 	}
 	s.render(w, "notifications", http.StatusOK, v)
 }

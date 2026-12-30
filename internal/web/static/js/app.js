@@ -81,8 +81,15 @@
     minuteurSaisie = setTimeout(function () { t.form.requestSubmit(); }, 400);
   });
 
-  // Rien n'est présélectionné à l'ouverture d'une fenêtre.
-  function ouvreFen(d) { if (!d.open) { d.tabIndex = -1; d.showModal(); d.focus(); } }
+  // Rien n'est présélectionné à l'ouverture d'une fenêtre. Toucher hors de son cadre la ferme, si l'appui a aussi commencé
+  // dehors. L'écoute est posée sur la fenêtre elle-même : un iPhone n'envoie pas ce toucher au document.
+  function ouvreFen(d) {
+    if (d.open) return;
+    var dehors = function (e) { var r = d.getBoundingClientRect(); return e.target === d && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right); }, appui;
+    d.onpointerdown = function (e) { appui = dehors(e); };
+    d.onclick = function (e) { if (appui && dehors(e)) d.close(); };
+    d.tabIndex = -1; d.showModal(); d.focus();
+  }
 
   // --- confirmation par dialogue (data-confirme="message") ------------------------------------------
   var dlg;
@@ -92,19 +99,21 @@
     e.preventDefault(); delete f.dataset.envoye;
     if (!dlg) {
       dlg = document.createElement("dialog");
-      dlg.innerHTML = '<p data-m></p><div class="actions"><button type="button" class="btn-secondaire" data-non>Annuler</button><button type="button" class="btn-danger" data-oui>Confirmer</button></div>';
+      dlg.innerHTML = '<p data-m></p><label><input type="checkbox"> <span data-o></span></label><div class="actions"><button type="button" class="btn-secondaire" data-non>Annuler</button><button type="button" class="btn-danger" data-oui>Confirmer</button></div>';
       document.body.appendChild(dlg);
     }
     $("[data-m]", dlg).textContent = msg;
+    var coche = $("input", dlg), option = f.dataset.option; // choix facultatif (data-option), envoyé dans le champ « fichiers »
+    coche.checked = false; coche.parentNode.hidden = !option; $("[data-o]", dlg).textContent = option || "";
     var verbe = src && (src.textContent.trim() || src.getAttribute("aria-label") || "").split(" ")[0];
     $("[data-oui]", dlg).textContent = verbe && verbe !== "OK" ? verbe : "Confirmer";
     ouvreFen(dlg);
     $("[data-non]", dlg).onclick = function () { dlg.close(); };
-    $("[data-oui]", dlg).onclick = function () { dlg.close(); f.dataset.ok = "1"; if (src) f.requestSubmit(src); else f.requestSubmit(); delete f.dataset.ok; };
+    $("[data-oui]", dlg).onclick = function () { dlg.close(); if (option) f.elements.fichiers.value = coche.checked ? "1" : ""; f.dataset.ok = "1"; if (src) f.requestSubmit(src); else f.requestSubmit(); delete f.dataset.ok; };
   }, true);
 
   // --- suivi des épisodes : <form data-suivi> ---------------------------------------------------------------
-  // Envoie en arrière-plan et met à jour les yeux et le compteur de la saison, sans recharger la page.
+  // Envoie en arrière-plan et met à jour les yeux et la pastille de la saison, sans recharger la page.
   function oeil(b, suivi) {
     b.value = suivi ? "0" : "1";
     b.classList.toggle("actif", suivi);
@@ -118,8 +127,8 @@
   function compteSuivi(saison, mon) {
     var p = $("[data-suivi-compte]", saison);
     if (!p) return;
-    var yeux = $$("[data-oeil]", saison), total = +p.dataset.total;
-    if (saison.dataset.charge !== undefined) { total = yeux.length; mon = 0; yeux.forEach(function (b) { if (b.classList.contains("actif")) mon++; }); }
+    var yeux = $$("[data-oeil]", saison), total = +p.dataset.total, manque = mon ? mon === total ? +p.dataset.sans : +p.dataset.manque : 0;
+    if (saison.dataset.charge !== undefined) { total = yeux.length; mon = $$("[data-oeil].actif", saison).length; manque = $$("[data-sans] [data-oeil].actif", saison).length; }
     p.dataset.mon = mon;
     var bas = $("[data-saison-bascule]", saison), tous = total > 0 && mon === total;
     if (bas) {
@@ -128,7 +137,7 @@
       bas.setAttribute("aria-label", tous ? "Ne plus rien surveiller" : "Tout surveiller");
       var ic = $("use", bas); if (ic) ic.setAttribute("href", ic.getAttribute("href").replace(/#.*$/, "#" + (tous ? "oeil" : "oeil-barre")));
     }
-    p.textContent = mon + " suivi" + (mon > 1 ? "s" : "") + " sur " + total;
+    p.className = "badge " + (+p.dataset.have ? manque ? "warn" : "ok" : manque ? "err" : ""); // rien ne manque si tout ce qui est suivi et diffusé est là
   }
   document.addEventListener("submit", function (e) {
     var f = e.target;
@@ -269,17 +278,13 @@
     $$("details.menu-tri[open]").forEach(function (d) { e.preventDefault(); d.open = false; $("summary", d).focus(); }); // Échap ferme le menu, pas la fenêtre qui le contient
   });
 
-  // --- fenêtres (dialog) : ouverture, fermeture, clic sur le fond, copie d'un lien ------------------------------------
-  // Le fond ne ferme la fenêtre que si l'appui a aussi commencé sur lui : une sélection de texte qui déborde ne ferme rien.
-  var appuiFond = null;
-  document.addEventListener("click", function (e) { appuiFond = e.target; }, true);
+  // --- fenêtres (dialog) : ouverture, fermeture, copie d'un lien ------------------------------------
   document.addEventListener("click", function (e) {
     var t = e.target;
     var o = t.closest && t.closest("[data-ouvre]");
     if (o) { var d = document.getElementById(o.getAttribute("data-ouvre")); if (d && d.showModal) { e.preventDefault(); ouvreFen(d); } return; }
     var f = t.closest && t.closest("[data-ferme]");
     if (f) { var p = f.closest("dialog"); if (p) { e.preventDefault(); p.close(); } return; }
-    if (t.tagName === "DIALOG" && t.classList.contains("fenetre") && appuiFond === t && !String(window.getSelection && window.getSelection() || "")) t.close();
     var c = t.closest && t.closest("[data-copie]");
     if (c) {
       var src = document.getElementById(c.getAttribute("data-copie"));
@@ -744,9 +749,39 @@
       $$('[data-lot-tout="' + fid + '"]').forEach(function (t) { t.checked = n > 0 && n === c.length; t.indeterminate = n > 0 && n < c.length; });
     });
   }
-  var lotDernier = null, lotMaj1 = false;
+  var lotDernier = null;
+  // Longue liste : la suite arrive 50 par 50 à l'approche du bas, ou d'un coup pour tout cocher. L'adresse demandée donne la
+  // liste depuis le début : seuls les éléments en plus sont ajoutés.
+  var enSuite, guette = window.IntersectionObserver && new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) suite(); }, { rootMargin: "1200px" });
+  function veille() { var a = $("[data-suite]"); if (guette) { guette.disconnect(); if (a) guette.observe(a); } }
+  function suite(toute) {
+    var a = $("[data-suite]");
+    if (enSuite) return toute ? enSuite.then(function () { return suite(true); }) : enSuite;
+    if (!a) return Promise.resolve();
+    enSuite = demande(toute ? a.getAttribute("href").replace(/page=\d+/, "page=9999") : a.getAttribute("href")).then(function (r) {
+      if (!a.isConnected || r.classique) return;
+      note(r.doc);
+      var l = $(".affiches", principal), b = $("[data-suite]", r.doc);
+      $$(".affiches > li", r.doc).slice(l.children.length).forEach(function (n) { l.appendChild(n); });
+      $("#lot [name=retour]").value = $("#lot [name=retour]", r.doc).value;
+      if (b) a.replaceWith(b); else a.remove();
+      veille(); lotMaj();
+    }).catch(function () {}).then(function () { enSuite = null; }); // hors ligne : le lien reste, à toucher
+    return enSuite;
+  }
+  // Appui long sur une affiche (écran tactile) : elle est cochée, et le toucher qui se termine n'ouvre pas sa fiche.
+  var appuiLong, coche = false;
+  document.addEventListener("pointerdown", function (e) {
+    var a = e.pointerType === "touch" && !document.body.matches(".lecture") && e.target.closest("#bibliotheque .affiche");
+    coche = false; clearTimeout(appuiLong);
+    if (a) appuiLong = setTimeout(function () { var c = $("input", a); c.checked = !c.checked; coche = true; lotMaj(); if (navigator.vibrate) navigator.vibrate(10); }, 450);
+  }, { passive: true });
+  ["pointerup", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(appuiLong); }, { passive: true }); });
+  ["click", "contextmenu"].forEach(function (n) { document.addEventListener(n, function (e) { if (coche) { e.preventDefault(); e.stopPropagation(); if (n === "click") coche = false; } }, true); });
   document.addEventListener("click", function (e) { // Maj+clic : coche (ou décoche) toutes les cases entre la précédente et celle-ci
     var t = e.target;
+    if (t.closest && t.closest("[data-suite]")) { e.preventDefault(); suite(); }
+    if (t.closest && t.closest("[data-lot-vide]")) { $$("input[name=id]:checked").forEach(function (x) { x.checked = false; }); lotMaj(); }
     if (!(t.matches && t.matches("input[type=checkbox][name=id][form]"))) return;
     var c = lotCases(t.getAttribute("form")), a = c.indexOf(lotDernier), b = c.indexOf(t);
     if (e.shiftKey && a >= 0 && b >= 0 && a !== b) {
@@ -758,7 +793,7 @@
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t.matches) return;
-    if (t.matches("[data-lot-tout]")) { lotCases(t.getAttribute("data-lot-tout")).forEach(function (x) { x.checked = t.checked; }); lotDernier = null; lotMaj(); }
+    if (t.matches("[data-lot-tout]")) { var v = t.checked; (v ? suite(true) : Promise.resolve()).then(function () { lotCases(t.getAttribute("data-lot-tout")).forEach(function (x) { x.checked = v; }); lotDernier = null; lotMaj(); }); }
     else if (t.matches("input[name=id][form]")) lotMaj();
   });
   window.addEventListener("pageshow", lotMaj);
@@ -784,7 +819,7 @@
         if (n) { n.value = f.value; n.focus(); } // le filtre garde le curseur pendant qu'on tape
         if (pousse) history.pushState(null, "", url);
         note(doc);
-        lotDernier = null; lotMaj(); defileX(bloc); etapes(bloc); termine();
+        lotDernier = null; lotMaj(); veille(); defileX(bloc); etapes(bloc); termine();
       })
       .catch(function (err) { if (err.name !== "AbortError") location.href = url; });
   }
@@ -796,7 +831,7 @@
     var bloc = a.closest("[data-partiel]"), u;
     try { u = new URL(a.href, location.href); } catch (err) { return; }
     var memePage = u.origin === location.origin && u.pathname === location.pathname;
-    if (!(a.matches("a.tri, .pager a, nav.tabs a, p.tabs a") || (bloc.getAttribute("data-partiel") === "liens" && memePage))) return;
+    if (!(a.matches("a.tri, nav.tabs a, p.tabs a") || (bloc.getAttribute("data-partiel") === "liens" && memePage))) return;
     e.preventDefault();
     partiel(u.pathname + u.search, true);
   });
@@ -832,7 +867,7 @@
           $$(".flash", doc).forEach(function (m) { var t = m.textContent.trim(); toast(t, /^(échec|erreur|impossible)/i.test(t)); });
           $$(".flash", bloc).forEach(function (m) { m.remove(); });
           note(doc);
-          lotDernier = null; lotMaj(); defileX(bloc); etapes(bloc); termine();
+          lotDernier = null; lotMaj(); veille(); defileX(bloc); etapes(bloc); termine();
         });
       })
       .catch(function () { bloc.removeAttribute("aria-busy"); delete f.dataset.envoye; termine(); toast("Échec de l'envoi. Vérifiez la connexion.", true); });
@@ -1186,7 +1221,7 @@
     document.documentElement.classList.add("js");
     $$(".flash", principal).forEach(function (f) { var t = f.textContent.trim(); toast(t, /^(échec|erreur|impossible)/i.test(t)); f.remove(); });
     $$(".saisons details.card[open]").forEach(chargeSaison);
-    carrousel(); majEnCours(); mReprend(); lotMaj(); defileX(document); colonnes(); etapes(document); rouvre();
+    carrousel(); majEnCours(); mReprend(); lotMaj(); veille(); defileX(document); colonnes(); etapes(document); rouvre();
     essais = 0; relit();
   }
 
@@ -1198,7 +1233,7 @@
   function ici() { return location.pathname + location.search; }
   function analyse(h) { return new DOMParser().parseFromString(h, "text/html"); }
   function contenuDe(html) { return $("main", analyse("<main>" + html + "</main>")); }
-  function note(doc) { var m = $("#contenu", doc); if (page && m) { page.url = ici(); page.html = m.innerHTML; } } // le bloc partiel a changé la page
+  function note(doc) { var m = $("#contenu", doc); if (page && m) { page.url = ici(); page.html = m.innerHTML; situe(page); } } // le bloc partiel a changé la page
   function sansBarre(m) { return Array.prototype.filter.call(m.childNodes, function (n) { return !(n.classList && n.classList.contains("barre-haut")); }); }
   function vide() {
     var f = document.createDocumentFragment();
@@ -1223,15 +1258,29 @@
     $$(".nav a").forEach(function (a) { if (a === lien) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   }
   function tete(n) { if (n && barreHaut) barreHaut.replaceChild(n, barreHaut.firstElementChild); } // logo ou bouton de retour
+  // Une sous-page appartient à l'onglet d'où l'on vient : c'est lui qui reste marqué, et c'est là que ramène son retour (avec
+  // ses filtres). Gardé pour la session, car une action sur une fiche recharge la page. neuf : on y arrive par un lien.
+  var racine;
+  try { racine = JSON.parse(sessionStorage.getItem("mh-onglet")); } catch (err) {}
+  if (!document.referrer && (performance.getEntriesByType("navigation")[0] || {}).type === "navigate") racine = null; // adresse tapée ou favori
+  function situe(v, neuf) {
+    var r = v.tete.matches(".retour-tel") && v.tete;
+    if (!r && v.onglet < 0) return;
+    if (!r) v.racine = [v.onglet, ici()];
+    else if (neuf || !v.racine) v.racine = racine || [v.onglet, r.getAttribute("href")];
+    racine = v.racine; v.onglet = racine[0];
+    if (r && $$(".nav a").some(function (a) { return a.pathname === r.pathname; })) r.href = racine[1];
+    try { sessionStorage.setItem("mh-onglet", JSON.stringify(racine)); } catch (err) {}
+  }
   function anime(classes) { // « directe » : aucune animation ; « avance », « recule » : sous-pages ; « part », « vient » : onglets
     principal.classList.remove("directe", "avance", "recule", "part", "vient", "gauche", "droite");
     if (classes) principal.classList.add.apply(principal.classList, classes.split(" "));
   }
-  function montre(v, y, classe) {
+  function montre(v, y, classe, neuf) {
     vide(); anime(classe);
     principal.appendChild(v.noeuds); v.noeuds = null;
     page = v; document.title = v.titre;
-    marque($$(".nav a")[v.onglet]); tete(v.tete);
+    situe(v, neuf); marque($$(".nav a")[v.onglet]); tete(v.tete);
     var q = barreHaut && $("input", barreHaut);
     if (q && q !== document.activeElement) q.value = v.q;
     equipePage();
@@ -1247,21 +1296,20 @@
 
   // Squelettes à la forme de la page attendue, avec les classes des vraies pages : rien ne bouge quand le contenu arrive.
   function rep(n, h) { return new Array(n + 1).join(h); }
-  function squelettePage(url, titre) {
+  function squelettePage(url) {
     var L = '<span class="squelette squelette-ligne"></span>', C = '<span class="squelette squelette-ligne squelette-court"></span>', B = '<span class="squelette squelette-bouton"></span>';
     var affiche = '<li class="affiche"><span class="affiche-lien"><span class="affiche-image squelette"></span>' + L + C + '</span></li>';
     var ligne = '<div class="reglage"><span class="squelette squelette-puce"></span>' + L + '</div>', h;
-    var t = titre ? '<p class="titre-tel"></p>' : "", chemin = url.split("?")[0];
+    var chemin = url.split("?")[0];
     if (chemin === "/") h = '<div class="squelette squelette-heros"></div>' + rep(3, '<section class="rangee">' + C + '<ul>' + rep(8, affiche) + '</ul></section>');
-    else if (chemin === "/bibliotheque") h = t + '<div class="ligne-serree">' + rep(3, B) + '</div><ul class="affiches">' + rep(24, affiche) + '</ul>';
-    else if (chemin === "/calendrier") h = t + C + rep(6, '<section class="agenda-jour"><span class="squelette squelette-puce"></span><ul class="agenda-liste"><li class="ligne-squelette"><span class="agenda-image squelette"></span>' + L + '</li></ul></section>');
-    else if (chemin === "/activite") h = t + '<div class="card"><div class="squelette squelette-bloc"></div></div><div class="ligne-serree">' + rep(3, B) + '</div><div class="card">' + rep(7, '<div class="ligne-squelette"><span class="squelette vignette vignette-carree"></span>' + L + '</div>') + '</div>';
+    else if (chemin === "/bibliotheque") h = '<div class="ligne-serree">' + rep(3, B) + '</div><ul class="affiches">' + rep(24, affiche) + '</ul>';
+    else if (chemin === "/calendrier") h = C + rep(6, '<section class="agenda-jour"><span class="squelette squelette-puce"></span><ul class="agenda-liste"><li class="ligne-squelette"><span class="agenda-image squelette"></span>' + L + '</li></ul></section>');
+    else if (chemin === "/activite") h = '<div class="card"><div class="squelette squelette-bloc"></div></div><div class="ligne-serree">' + rep(3, B) + '</div><div class="card">' + rep(7, '<div class="ligne-squelette"><span class="squelette vignette vignette-carree"></span>' + L + '</div>') + '</div>';
     else if (/^\/media\/\d+$/.test(chemin)) h = '<div class="fiche avec-fond"><span class="fiche-affiche squelette"></span><div class="fiche-corps"><div class="squelette squelette-heros"></div><div class="ligne-serree">' + rep(3, B) + '</div>' + rep(3, L) + C + '<div class="card reglages">' + rep(4, ligne) + '</div></div></div>';
-    else h = (t || C) + rep(chemin === "/reglages" ? 3 : 2, '<section class="section-reglages">' + C + '<div class="card reglages">' + rep(5, ligne) + '</div></section>');
+    else h = C + rep(chemin === "/reglages" ? 3 : 2, '<section class="section-reglages">' + C + '<div class="card reglages">' + rep(5, ligne) + '</div></section>');
     var d = document.createElement("div");
     d.className = "squelette-page"; d.setAttribute("role", "status"); d.setAttribute("aria-label", "Chargement en cours");
     d.innerHTML = h;
-    if (t && $(".titre-tel", d)) $(".titre-tel", d).textContent = titre;
     return d;
   }
 
@@ -1310,14 +1358,14 @@
       if (o.pousse) { history.scrollRestoration = "manual"; history.pushState(null, "", url); }
       if (v) {
         gardees = gardees.filter(function (g) { return g !== v; });
-        montre(v, o.sens === "avance" ? 0 : v.y, cote ? "vient" + cote : o.sens || "directe");
+        montre(v, o.sens === "avance" ? 0 : v.y, cote ? "vient" + cote : o.sens || "directe", o.pousse);
         if (cote) repos(actualise); else actualise();
         return;
       }
       var attente = !recu, pose = Date.now();
       if (attente) {
         anime(cote ? "vient" + cote : "directe");
-        principal.appendChild(squelettePage(url, o.titre));
+        principal.appendChild(squelettePage(url));
         if (o.lien) {
           var logo = document.createElement("span"); logo.className = "marque-mobile"; logo.appendChild($(".nav .logo").cloneNode());
           tete(logo);
@@ -1354,20 +1402,21 @@
   }
   function enUsage() {
     var a = document.activeElement;
-    return $("dialog[open], details.menu-tri[open], [aria-busy=true]") || $("input[name=id]:checked, [data-choisir]:checked", principal) ||
+    return $("dialog[open], details.menu-tri[open], [aria-busy=true]") || $("input[name=id]:checked", principal) ||
       (a && a !== principal && principal.contains(a) && a.matches("input, select, textarea"));
   }
   function actualise() { // promesse tenue quand la page est à jour, ou si elle n'a pas pu l'être
     var moi = jeton, url = ici(), v = page;
     if (!v) return Promise.resolve();
-    return demande(url, navCtrl && navCtrl.signal).then(function (r) {
+    var long = $("#lot [name=retour]"); // longue liste : relue sur toute sa longueur affichée
+    return demande(long ? long.value : url, navCtrl && navCtrl.signal).then(function (r) {
       if (moi !== jeton || v !== page || url !== ici() || enUsage()) return;
       if (r.classique) { location.reload(); return; }
       relitSaisons();
       var neuf = $("#contenu", r.doc), html = neuf.innerHTML;
       if (html === v.html) return;
       var a = sansBarre(contenuDe(v.html)), n = sansBarre(neuf), l = sansBarre(principal);
-      if (a.length !== n.length || a.length !== l.length) { montre(deDoc(r.doc), window.scrollY, "directe"); return; }
+      if (a.length !== n.length || a.length !== l.length) { var d = deDoc(r.doc); d.racine = v.racine; montre(d, window.scrollY, "directe"); return; }
       a.forEach(function (x, i) { corrige(x, n[i], l[i]); });
       v.html = html; v.titre = document.title = r.doc.title;
       equipePage();
@@ -1377,6 +1426,7 @@
   if (principal && barreHaut) {
     equipePage();
     page = { url: ici(), html: htmlServi, titre: document.title, onglet: $$(".nav a").indexOf($(".nav a[aria-current]")), tete: barreHaut.firstElementChild, q: $("input", barreHaut).getAttribute("value") || "", y: 0 };
+    situe(page); marque($$(".nav a")[page.onglet]);
     // rend le défilement au navigateur si la page est vraiment quittée ou rechargée
     window.addEventListener("pagehide", function () { history.scrollRestoration = "auto"; });
     var interne = function (e) { // le lien à suivre ici, ou rien
@@ -1397,7 +1447,7 @@
         var url = a.pathname + a.search, nav = a.closest(".nav");
         e.preventDefault();
         if (url === ici() && (nav || page)) { haut(0, true); if (!nav) actualise(); return; } // retoucher l'onglet courant remonte en haut
-        va(url, { pousse: url !== ici(), lien: nav && a, titre: nav && url !== "/" ? a.textContent.trim() : "", sens: nav ? "" : a.matches(".retour-tel") ? "recule" : "avance", clavier: e.detail === 0 });
+        va(url, { pousse: url !== ici(), lien: nav && a, sens: nav ? "" : a.matches(".retour-tel") ? "recule" : "avance", clavier: e.detail === 0 });
       } else if (!e.defaultPrevented && e.target.closest && e.target.closest("[data-recommence]")) va(ici(), { sens: "" });
     });
     document.addEventListener("submit", function (e) { // recherche et filtres (GET)

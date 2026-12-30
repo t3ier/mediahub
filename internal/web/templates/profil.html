@@ -1,5 +1,5 @@
 {{define "content"}}{{with .Data}}
-<h1 class="sr-only">{{.Name}} <span class="muted">({{.Label}})</span></h1>
+<h1 class="sr-only">{{.Name}}</h1>
 <form method="post" action="/reglages/profils/{{.App}}/{{.ID}}" class="pile" data-etapes><input type="hidden" name="csrf" value="{{$.CSRF}}">
 
 <section class="card etape" data-etape="Nom et qualités">

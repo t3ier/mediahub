@@ -32,7 +32,6 @@
 }
 .marque-mobile { display: inline-flex; flex: none; }
 .retour-tel { flex: none; }
-.titre-tel { font-size: var(--texte-xxl); font-weight: var(--graisse-titre); letter-spacing: var(--crenage-titre); overflow-wrap: anywhere; }
 .recherche-globale { position: relative; flex: 1; width: 100%; max-width: var(--larg-recherche); }
 .recherche-globale input { min-height: var(--haut-controle); border-color: transparent; padding-inline: var(--e4); background: var(--surface-2); }
 

@@ -43,8 +43,8 @@ func TestLibraryBulk(t *testing.T) {
 	}
 }
 
-// Nombre d'éléments par page : 50 par défaut, 100, 200, 500 ou tout, choisi par un sélecteur.
-func TestLibraryPerPage(t *testing.T) {
+// Longue liste : 50 éléments d'abord, puis 50 de plus à chaque « suite », tri compris sur ceux qui n'étaient pas affichés.
+func TestLibrarySuite(t *testing.T) {
 	e := setup(t)
 	e.body(t, e.login(t, "admin", "motdepasse-test"))
 	for i := 1; i <= 120; i++ {
@@ -53,19 +53,20 @@ func TestLibraryPerPage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for par, want := range map[string]int{"": 50, "100": 100, "200": 120, "tout": 120, "9999": 50} {
-		resp, _ := e.cli.Get(e.srv.URL + "/bibliotheque?type=movie&par=" + par)
-		page := e.body(t, resp)
-		if n := strings.Count(page, `form="lot" name="id"`); n != want {
-			t.Errorf("par=%q : %d éléments affichés, attendu %d", par, n, want)
+	for page, want := range map[string]int{"": 50, "2": 100, "3": 120, "9999": 120} {
+		resp, _ := e.cli.Get(e.srv.URL + "/bibliotheque?type=movie&page=" + page)
+		b := e.body(t, resp)
+		if n := strings.Count(b, `form="lot" name="id"`); n != want {
+			t.Errorf("page %q : %d éléments, attendu %d", page, n, want)
 		}
-		if !strings.Contains(page, ` name="par" data-auto-envoi`) {
-			t.Errorf("par=%q : sélecteur absent", par)
+		if strings.Contains(b, "data-suite") != (want < 120) {
+			t.Errorf("page %q : lien vers la suite", page)
 		}
 	}
-	resp, _ := e.cli.Get(e.srv.URL + "/bibliotheque?type=movie&par=100")
-	if page := e.body(t, resp); !strings.Contains(page, `<option value="100" selected>`) || !strings.Contains(page, "par=100&amp;page=2") {
-		t.Error("le choix « 100 par page » doit être conservé dans le sélecteur et dans les liens de pagination")
+	e.st.DB.Exec(`UPDATE media SET title='À part', sort_title='à part' WHERE id=60`)
+	resp, _ := e.cli.Get(e.srv.URL + "/bibliotheque?type=movie&tri=titre&sens=desc")
+	if b := e.body(t, resp); !strings.Contains(b, `title="Film 120"`) || strings.Contains(b, `title="Film 1"`) {
+		t.Error("le tri de Z à A doit commencer par les derniers de toute la liste")
 	}
 }
 

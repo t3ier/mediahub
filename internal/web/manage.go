@@ -73,6 +73,11 @@ type addData struct {
 	NoKey    bool
 	Err      string
 	Fiche    *ficheAjout // fiche d'un titre absent de la bibliothèque
+
+	// réglages d'un média suivi : mêmes champs, avec ses valeurs
+	Edit              bool
+	ProfileID         int
+	Root, Type, Dispo string
 }
 
 type ficheAjout struct {
@@ -96,6 +101,7 @@ func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Ses
 	d := addData{Kind: kind, Q: strings.TrimSpace(r.URL.Query().Get("q")), Exists: map[int]int64{},
 		Profiles: addmedia.Profiles(s.Store.DB, kind), Roots: addmedia.RootsFor(s.Store.DB, kind)}
 	title := "Ajouter"
+	var crumbs []crumb
 	c := s.tmdbClient()
 	if c == nil {
 		d.NoKey = true
@@ -113,6 +119,9 @@ func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Ses
 			d.Err = "La fiche n'a pas pu être lue sur TMDB. Réessaie dans un instant."
 		} else {
 			d.Fiche, title = &ficheAjout{*det, extrait(det.Overview, 250)}, det.Title
+			if crumbs = []crumb{crumbLibrary, {title, ""}}; d.Q != "" { // ouverte depuis une recherche : le retour y ramène
+				crumbs[0] = crumb{"Ajouter", "/ajouter?type=" + kind + "&q=" + url.QueryEscape(d.Q)}
+			}
 		}
 	} else if d.Q != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -130,7 +139,7 @@ func (s *Server) addPage(w http.ResponseWriter, r *http.Request, sess *store.Ses
 			}
 		}
 	}
-	s.render(w, "ajouter", http.StatusOK, view{Title: title, Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
+	s.render(w, "ajouter", http.StatusOK, view{Title: title, Crumbs: crumbs, Q: d.Q, User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"), Data: d})
 }
 
 func (s *Server) addSubmit(w http.ResponseWriter, r *http.Request, sess *store.Session) {
@@ -436,33 +445,56 @@ func (s *Server) mediaMonitor(w http.ResponseWriter, r *http.Request, sess *stor
 	http.Redirect(w, r, fmt.Sprintf("/media/%d", id), http.StatusSeeOther)
 }
 
-func (s *Server) mediaProfile(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+// mediaSettings enregistre les réglages d'un média : profil, type ou disponibilité, épisodes surveillés, puis dossier racine.
+func (s *Server) mediaSettings(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	prof, _ := strconv.Atoi(r.PostFormValue("profil"))
-	var kind string
-	if s.Store.DB.QueryRow(`SELECT kind FROM media WHERE id=?`, id).Scan(&kind) != nil {
+	db, back := s.Store.DB, fmt.Sprintf("/media/%d", id)
+	var kind, raw, dir string
+	if db.QueryRow(`SELECT kind, raw, path FROM media WHERE id=?`, id).Scan(&kind, &raw, &dir) != nil {
 		s.notFound(w, r, sess)
 		return
 	}
+	prof, _ := strconv.Atoi(r.PostFormValue("profil"))
 	var n int
-	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM quality_profile WHERE app=? AND src_id=?`, appOf(kind), prof).Scan(&n)
+	_ = db.QueryRow(`SELECT COUNT(*) FROM quality_profile WHERE app=? AND src_id=?`, appOf(kind), prof).Scan(&n)
 	if n == 0 {
-		redirectMsg(w, r, fmt.Sprintf("/media/%d", id), "Profil inconnu.")
+		redirectMsg(w, r, back, "Profil inconnu.")
 		return
 	}
-	_, _ = s.Store.DB.Exec(`UPDATE media SET quality_profile_id=? WHERE id=?`, prof, id)
-	// le profil est aussi dans le JSON utilisé par le moteur de décision
-	var raw string
-	if s.Store.DB.QueryRow(`SELECT raw FROM media WHERE id=?`, id).Scan(&raw) == nil {
-		var m map[string]any
-		if json.Unmarshal([]byte(raw), &m) == nil {
-			m["qualityProfileId"] = prof
-			if b, err := json.Marshal(m); err == nil {
-				_, _ = s.Store.DB.Exec(`UPDATE media SET raw=? WHERE id=?`, string(b), id)
-			}
+	// le moteur de décision lit ces réglages dans le JSON du média
+	set := map[string]any{"qualityProfileId": prof}
+	stype, dispo := r.PostFormValue("serie_type"), r.PostFormValue("disponibilite")
+	if kind == "series" && slices.Contains([]string{"standard", "anime", "daily"}, stype) {
+		set["seriesType"] = stype
+		_, _ = db.Exec(`UPDATE media SET series_type=? WHERE id=?`, stype, id)
+	}
+	if kind == "movie" && slices.Contains([]string{"released", "inCinemas", "announced"}, dispo) {
+		set["minimumAvailability"] = dispo
+	}
+	m := map[string]any{}
+	if raw != "" && json.Unmarshal([]byte(raw), &m) != nil {
+		redirectMsg(w, r, back, "Réglages non enregistrés : fiche illisible.")
+		return
+	}
+	for k, v := range set {
+		m[k] = v
+	}
+	b, _ := json.Marshal(m)
+	if _, err := db.Exec(`UPDATE media SET quality_profile_id=?, raw=? WHERE id=?`, prof, string(b), id); err != nil {
+		redirectMsg(w, r, back, "Réglages non enregistrés : "+err.Error())
+		return
+	}
+	if kind == "series" { // vide : la sélection en place est gardée ; les épisodes spéciaux ne sont jamais ajoutés d'office
+		on := map[string]string{"all": `season>0`, "future": `season>0 AND (air_date='' OR air_date>?1)`, "none": `0`}[r.PostFormValue("episodes")]
+		if on != "" {
+			_, _ = db.Exec(`UPDATE episode SET monitored=(`+on+`) WHERE media_id=?2 AND ?1<>''`, time.Now().Format("2006-01-02"), id)
 		}
 	}
-	redirectMsg(w, r, fmt.Sprintf("/media/%d", id), "Profil modifié.")
+	msg := "Réglages enregistrés."
+	if root := filepath.Clean(r.PostFormValue("racine")); r.PostFormValue("racine") != "" && root != filepath.Dir(filepath.Clean(dir)) {
+		msg += " " + s.moveMedia(id, root)
+	}
+	redirectMsg(w, r, back, msg)
 }
 
 func appOf(kind string) string {
@@ -618,11 +650,11 @@ func (s *Server) libraryBulk(w http.ResponseWriter, r *http.Request, sess *store
 // searchMissing lance en arrière-plan la recherche de tous les manquants, un film ou une saison toutes les 5 secondes.
 func (s *Server) searchMissing(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	if s.Search == nil {
-		redirectMsg(w, r, "/activite?onglet=manquants", "Recherche indisponible.")
+		backToMissing(w, r, "Recherche indisponible.")
 		return
 	}
 	if s.missingProgress() != "" {
-		redirectMsg(w, r, "/activite?onglet=manquants", "Une recherche des manquants est déjà en cours.")
+		backToMissing(w, r, "Une recherche des manquants est déjà en cours.")
 		return
 	}
 	go func() {
@@ -631,7 +663,7 @@ func (s *Server) searchMissing(w http.ResponseWriter, r *http.Request, sess *sto
 		n, g, err := s.Search.SearchMissing(ctx, math.MaxInt32, 5*time.Second)
 		s.Log.Info("recherche des manquants", "cibles", n, "téléchargements", g, "err", err)
 	}()
-	redirectMsg(w, r, "/activite?onglet=manquants", "Recherche lancée sur tous les manquants. Les téléchargements apparaîtront dans la file.")
+	backToMissing(w, r, "Recherche lancée sur tous les manquants. Les téléchargements apparaîtront dans la file.")
 }
 
 // missingProgress : « 12 / 160 » pendant une recherche des manquants, sinon vide. Un avancement qui n'a pas bougé depuis
@@ -1089,4 +1121,13 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request, sess *sto
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="12;url=/"><p>Restauration en cours : mediahub redémarre, retour automatique dans quelques secondes…</p>`)
 	go func() { time.Sleep(500 * time.Millisecond); s.Restart() }()
+}
+
+// abrege ramène une liste « Série (motif), Série (motif)… » à ses trois premières entrées et au nombre des autres.
+func abrege(v string) string {
+	p := strings.Split(v, "), ")
+	if len(p) <= 3 {
+		return v
+	}
+	return fmt.Sprintf("%s) et %d autres", strings.Join(p[:3], "), "), len(p)-3)
 }

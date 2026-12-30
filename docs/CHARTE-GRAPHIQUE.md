@@ -79,16 +79,16 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Affiches** (`.affiches`, `.affiche`) : grille (Médias) ou rangée qui défile (accueil). Format 2:3, titre et une ligne de détail dessous (la valeur sur laquelle on trie) ; une pastille seulement si un fichier manque ou arrive. Sans affiche, un fond neutre. Au survol, l'affiche grossit légèrement.
 - **Image de tête** (`.heros`) : accueil et fiche, à fond perdu. Titre **en haut à gauche** (`--texte-xl`) sur un voile sombre, bouton en bas sur un second voile, dans les deux thèmes. Sans image de fond, la fiche montre l'affiche centrée.
 - **Carrousel** (accueil) : six images au plus (prochaines sorties puis bibliothèque), défilement au doigt, points pour choisir, avance seul toutes les 7 secondes jusqu'au premier toucher ; immobile si les animations sont réduites.
-- **Sélection multiple** (bibliothèque) : les cases n'apparaissent qu'après « Sélectionner » (ou dès qu'une affiche est cochée). Les actions **restent épinglées sous la recherche** pendant le défilement ; jamais de barre flottante en bas. La suppression et la restauration demandent « Êtes-vous sûr ? », sans rien à saisir. En mode sélection, toucher une affiche la coche.
-- **Peu de texte** : pas de paragraphe d'introduction sous un titre, ni d'aide qui répète le libellé. Les Réglages sont une liste par groupe (Téléchargements, Bibliothèque, Système, Apparence et session) : une ligne par réglage, icône, nom, puis chevron, interrupteur ou bouton, sans description ni trait de séparation.
+- **Sélection multiple** (bibliothèque) : pas de bouton « Sélectionner ». À la souris, la case apparaît en haut à gauche de l'affiche survolée ; au doigt, un appui long sélectionne, puis toucher une affiche la coche. Les actions tiennent dans une **capsule flottante** en bas (au-dessus de la barre d'onglets) : fermer, compte, « Tout », rechercher, supprimer. « Tout » porte aussi sur les titres pas encore affichés. La suppression demande « Êtes-vous sûr ? », sans rien à saisir.
+- **Peu de texte** : pas de paragraphe d'introduction sous un titre, ni d'aide qui répète le libellé. Les Réglages sont une liste par groupe (Téléchargements, Bibliothèque, Système) : une ligne par réglage, icône, nom, puis chevron, interrupteur ou bouton, sans description ni trait de séparation.
 - **Page ou fenêtre** : un profil ou un format s'ouvre en page, avec retour ; « Fichiers » et « Import manuel » s'ouvrent en fenêtre venant du bas ; la fenêtre sert aussi aux actions courtes (dupliquer, supprimer, confirmer, résoudre) et à la recherche de releases, dont les résultats arrivent au fur et à mesure.
 - **Boutons sur téléphone** : rectangulaires dès qu'ils portent un libellé ; ronds seulement sans texte.
-- **Fiche** : image de tête ; actions (sur téléphone, parts égales avec symbole au-dessus) ; résumé ; qualité, voix, sous-titres et identifiants en pastilles ; un seul « Détails » replié (nom du fichier, score, taille, date, groupe, profil, dossier).
+- **Fiche** : image de tête ; actions (sur téléphone, parts égales avec symbole au-dessus, sur deux rangs sous 360 px s'il y en a cinq) ; résumé ; qualité, voix et sous-titres en pastilles. « Réglages » (entre « Fichiers » et « Supprimer ») ouvre les mêmes champs que l'ajout, remplis : profil, dossier racine, type, épisodes surveillés. Pas de volet « Détails ».
 - **Téléchargement arrêté** (quarantaine ou échec) : un bouton « Résoudre » dans la file ouvre la raison, les fichiers reçus et les choix (importer les épisodes reconnus, chercher une autre version, réessayer, retirer).
 - **Téléchargements** : la barre de progression suffit, ni pourcentage, ni débit, ni temps restant. Épisode au format S01E01, à droite du titre. Sans téléchargement, la carte le dit.
 - **Cases à cocher** : angles de 4 px ; un rond se lit comme un bouton radio.
 - **Fenêtres** : `.fenetre-tete / -corps / -pied` ; sur téléphone, une feuille qui monte du bas, 80 % de l'écran au plus. Un formulaire long est découpé en trois ou quatre étapes. Une confirmation reprend le verbe de l'action.
-- **Fichiers et dossier** : d'abord le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers et le déplacement du dossier sont repliés.
+- **Fichiers** : le chemin du dossier, puis le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers, avec qualité, score et taille en pastilles. Le changement de dossier se fait dans « Réglages ».
 - **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release (qualité et taille en tête, nom ensuite sur trois lignes au plus, bouton rond à droite). Les motifs de rejet se déplient au toucher : jamais dans une infobulle seule.
 - **Dossiers racines** : communs à tous les types de média.
 
@@ -96,7 +96,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 
 | Écran | Largeur | Disposition |
 |---|---|---|
-| Téléphone | < 640 px | une colonne, grand titre, barre d'onglets en bas |
+| Téléphone | < 640 px | une colonne, barre d'onglets en bas |
 | Tablette | 640–1279 px | navigation en haut ; sous 1024 px les colonnes secondaires s'effacent (`.cache-etroit`) |
 | Ordinateur | ≥ 1280 px | navigation latérale avec libellés |
 
@@ -104,13 +104,13 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Barre d'onglets (téléphone)** : pleine largeur, collée en bas, unie, avec une ligne fine au-dessus ; l'onglet courant est à l'encre et en gras, avec un trait rouge au bord de la barre ; les autres en gris. Jamais de fond derrière un onglet, même à l'appui.
 - **Barre du haut (à partir de 640 px)** : logo, liens en texte, recherche à droite ; l'onglet courant est souligné en rouge.
 - **Recherche** : sur téléphone, à côté du logo, collée au défilement.
-- **Repères** : un grand titre sur chaque page (sauf quand une image de tête s'affiche), et un bouton de retour sur les sous-pages au téléphone.
-- **Listes longues** : au-delà de 50 lignes, pagination. Seule exception : l'Agenda.
+- **Repères** : pas de titre de page en haut, la barre de navigation dit où l'on est. Un bouton de retour sur les sous-pages au téléphone : il ramène à la page d'où l'on vient (filtre et tri compris), et l'onglet de départ reste marqué. Ouverte directement, une fiche dépend de Médias.
+- **Listes longues** : 50 éléments d'abord, les suivants arrivent en bas de page pendant le défilement (un lien « Afficher la suite » sans JavaScript). Le tri et le filtre portent toujours sur toute la liste.
 - **Accueil** : image de tête (prochaine sortie, sinon un média de la bibliothèque qui change chaque jour), lien « manquants » s'il y en a, rangées Prochaines sorties, films et séries (ordre différent chaque jour), puis Stockage. Ni téléchargements en cours ni « derniers arrivés ».
 - **Agenda** : pas de carte englobante. La date sert de séparateur (« Jeudi 07/01/2027 » à gauche, « Dans 12 jours » à droite), suivie des sorties du jour ; titre puis épisode à sa droite ; une pastille seulement pour « Présent » ou « Manquant ».
 - **Activité** : un seul graphique de charge avec sa légende, échelle en pourcentage à gauche et débit à droite ; au survol ou au toucher, un trait, un point sur chaque courbe et une infobulle alignée (couleur, nom, valeur). La file se cherche, se filtre et se trie sur une seule ligne. Pas d'onglet Journal. Les échecs identiques de l'historique sont regroupés (« 5 fois ») ; « Supprimer les échecs » les efface.
 - **Recherche interactive** : deux listes « Afficher » et « Trier » au-dessus des résultats ; sur téléphone, les motifs de rejet ont leur propre ligne, leur bouton ne bouge pas quand on l'ouvre.
-- **Agenda** : intertitres de période (Aujourd'hui, Cette semaine, Ce mois-ci, puis le mois), date en grand à gauche, grande vignette et titre.
+- **Agenda** : intertitres de période (Aujourd'hui, Cette semaine, Ce mois-ci, puis le mois), date en grand à gauche, grande vignette et titre. Chaque ligne est légèrement éclairée par sa propre image, floutée et fondue vers la droite (`--force-ambiance-legere`).
 
 ## 8. Chargement, performance et images
 
@@ -150,7 +150,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Colonnes d'Activité** : redimensionnables à la souris ; largeurs oubliées au rechargement.
 - **Tableaux d'Activité** : une donnée par colonne (Source et Qualité séparées) ; aucune colonne plus étroite que son titre ; « Résoudre » est une icône à infobulle.
 - **Mise à jour** : une ligne des Réglages (Système). « À jour », ou un bouton « Installer vX.Y.Z » confirmé ; pendant l'installation la page attend et se recharge.
-- **Pas de fil d'Ariane** : le titre de la page sur toutes les tailles, le retour sur téléphone.
+- **Pas de fil d'Ariane** : le retour sur téléphone suffit.
 - **Images en tête** : collées à la barre du haut, fondues dans la page en haut et en bas.
 - **Fiche** : l'en-tête dit l'année et le statut, ni le type ni la taille.
 - **Épisodes sur téléphone** : titre puis date et qualité à gauche, trois actions rondes à droite, comme l'en-tête d'une saison.
@@ -159,7 +159,6 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Infobulles** : jamais pour redire un texte visible ; sur un texte rogné, seulement quand il l'est (`data-bulle-rogne`).
 - **Carrousel sur grand écran** : d'un bord à l'autre de la fenêtre, trois quarts de sa hauteur au plus.
 - **Fiche sur grand écran** : l'affiche reste alignée en haut quand un volet se déplie.
-- **Sélectionner (téléphone)** : une champ « Langues des releases MULTi » dans la fiche, alignée avec Filtrer, Trier et « par page » sur une seule ligne.
 - **Carrousel** : le survol de la souris n'arrête pas le défilement (il occupe toute la largeur).
 - **File d'attente** : triée par avancement, le plus avancé d'abord ; sur grand écran le nom de la release n'est pas rogné.
 - **Nom de release** : sur grand écran, lien vers la page du torrent (nouvel onglet) quand l'indexeur la donne ; souligné au survol.
@@ -167,16 +166,14 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Actions sans rechargement** : retirer, mettre en pause, relancer… n'actualisent que le bloc concerné ; le message s'affiche en bulle.
 - **Messages sur grand écran** : en haut à droite, sous la barre, jamais sur les actions des tableaux.
 - **Épisode** : un clic sur son titre déplie qualité, score, voix, sous-titres, taille, date et fichier.
-- **Sélectionner (téléphone)** : la case tient dans un bouton carré de la hauteur des listes ; elle ne change ni de taille ni de place une fois cochée.
-- **Pastille d'affiche** : toujours présente ; vert = complet, orange = partiel, rouge = rien, bleu = en file.
+- **Pastille d'affiche et de saison** : toujours présente ; vert = rien ne manque parmi ce qui est suivi et déjà diffusé (« 12 / 24 » est vert si les 12 autres ne sont pas sortis), orange = partiel, rouge = rien, bleu = en file.
 - **Description d’une fiche** : au-delà de 250 caractères, extrait coupé entre deux mots, puis « Afficher la suite » / « Masquer ».
 - **Téléchargements parallèles** : une release meilleure que celle en cours se télécharge à côté ; seul le meilleur fichier est gardé, l’autre sort d’Activité sans être supprimé de qBittorrent.
-- **Médias** : « Sélectionner » précède « Filtrer » et le tri, sur la même ligne.
 - **Bouton en cours d’envoi** : seul le texte est masqué, la roue reste visible.
 - **Avertissement stockage** : part à garder libre réglable (deux chiffres) (10 % par défaut) ; en dessous, plus de recherche ni de téléchargement automatique.
 - **Profil de qualité** : « comparer d’abord » (définition, qualité exacte ou score) se règle dans l’étape « Mises à niveau ».
 - **Accueil** : le carrousel alterne les dernières sorties possédées et des films récents à ajouter (pastille « + » devant l’année) ; les rangées par thème mêlent aux titres possédés des films et séries absents, pastille « + » en bas à gauche ; un titre absent, depuis l’accueil ou la recherche, ouvre une fiche du même dessin qu’une fiche possédée (affiche, résumé, « Ajouter à la bibliothèque »), sans aucune animation à l’ouverture (image, halo et page) ; sous « films » et « séries », trois rangées par thème qui changent chaque jour.
-- **Manquants** : une seconde pastille (bleue) compte ceux en cours de téléchargement, repris dans la phrase d’en-tête.
+- **Manquants** : une seconde pastille (bleue) compte ceux en cours de téléchargement, repris dans la phrase d’en-tête. Filtrer (en file, manquant), trier (titre, état) et le bouton rond de recherche tiennent sur une ligne.
 - **File d’attente sur téléphone** : lignes fixes (média, état, avancement, indexeur · qualité · taille · ancienneté, actions de même largeur) ; l’indexeur est toujours visible.
 - **Indexeurs** : entre deux releases, la qualité du profil décide, puis le score ; à score égal, la priorité de l’indexeur (1 passe en premier).
 - **Discord, langues** : l’audio sur une ligne, les sous-titres sur la suivante.
@@ -188,7 +185,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Score ou qualité** (réglable par profil) : un grand écart de score l’emporte sur la qualité, un petit écart laisse décider la qualité ; part minimale d’un pack à améliorer réglable.
 - **Fin de partage** : après l’import, la durée de l’indexeur est confiée à qBittorrent, qui retire seul le torrent et ses fichiers, même mediahub éteint. Un torrent écarté à l’import suit la même règle.
 - **Une seule méthode de comparaison** : la définition puis le score (la source ne départage que les égalités) ; plus de choix dans les profils. Carrousel : « S01E02 le JJ/MM/AAAA », zoom dès la première affiche.
-- **Retirer un téléchargement** : le torrent et ses fichiers de téléchargement sont supprimés ; la bibliothèque (hardlink ou copie) reste.
+- **Retirer un téléchargement** : par défaut, il sort seulement de mediahub et le torrent continue dans qBittorrent ; une case, décochée à chaque ouverture, supprime aussi le torrent et ses fichiers. La bibliothèque reste. Une release retirée en gardant son torrent n'est pas reprise par la recherche automatique.
 - **Pistes audio vérifiées après chaque import** : sans français, les formats VF et MULTi sautent et le score est recalculé ; les sous-titres ne comptent pas. Sous le plancher de définition, une meilleure définition est prise sauf perte de plus de la moitié des points.
 - **Imports** : le suivi et les imports ont leur propre boucle ; une recherche de plusieurs heures ne les retarde jamais.
 - **Titre d’onglet** : « mediahub - Page ».
@@ -211,7 +208,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Champ à plusieurs choix** : pastilles dans le champ, liste défilante avec drapeaux, dans le flux de la fenêtre.
 - **Recherche interactive** : pastille « Masquer les qualités non souhaitées », active par défaut, retirée par sa croix.
 - **Fenêtres** : un champ par ligne, aussi sur ordinateur. Réglages courts : libellé et explication à gauche, contrôle à droite (`.option-ligne`, à ne pas confondre avec `.reglage` de la page Réglages).
-- **Fenêtres** : fermer abandonne la saisie ; la réouverture montre les valeurs enregistrées, à la première étape.
+- **Fenêtres** : fermer abandonne la saisie ; la réouverture montre les valeurs enregistrées, à la première étape. Toucher la zone assombrie ferme toujours la fenêtre.
 - **Manquants** : colonnes Diffusion, Statut, Dernier résultat (une phrase : nombre de releases, motif de refus ou erreur).
 - **Résoudre** : association des fichiers aux épisodes dans l'ordre (dans les deux sens), à partir d'un épisode choisi.
 - **Scripts** : les lignes de commentaire et l'indentation ne sont pas envoyées au navigateur.
@@ -221,3 +218,7 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Fenêtres** : à l'ouverture, aucun bouton ni champ n'est présélectionné ; la touche Tab mène au premier. À la fermeture, rien n'est encadré.
 - **Lancement** : logo centré sur le fond du thème, sans texte (images d'iOS et page `/` à l'ouverture sur téléphone), au même endroit du début à la fin : la page le remonte d'une demi-barre d'état (`--recentrage`). Une fois l'accueil chargé dessous et la page au calme (1,2 s d'attente au plus), le voile se dissout en 480 ms et le logo s'efface en grandissant à peine (opacité et transformation seules) ; seule animation d'ouverture de l'accueil.
 - **Indexeurs** : « Score bonus » (0 par défaut) départage les releases ; il s'affiche dans le détail du score.
+- **Ajout d'un média** : profil et dossier racine sont vides (« Choisir… ») et obligatoires ; chaque type dit ce qu'il est.
+- **Profils de qualité** : une seule liste, valable pour les films et les séries.
+- **Réglages** : « Thème » et « Déconnexion » sont deux boutons tout en haut. Pas de page Santé : la notification de test est dans Notifications.
+- **Listes de tri et de filtre** : largeur minimale `--larg-menu-tri`, pour que la flèche du choix ne l'élargisse pas.

@@ -3,6 +3,7 @@
 <h1 class="sr-only">Notifications Discord</h1>
 {{if not .Data.Configured}}<div class="card"><p class="warn">Discord n'est pas configuré : aucun message n'est envoyé. Ajoute l'adresse du webhook dans la configuration du serveur.</p></div>{{end}}
 
+{{if .Data.Configured}}<form method="post" action="/notifications/test" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="btn-secondaire">{{icon "cloche"}}Notification de test</button></form>{{end}}
 <div class="grille grille-2">
   <div class="card tuile tuile-ligne"><span class="tuile-corps"><span class="tuile-tete">{{icon "horloge"}}<strong>Heures calmes</strong></span><span class="muted">{{if .Data.Prefs.Quiet.Enabled}}De {{.Data.Prefs.Quiet.From}} h à {{.Data.Prefs.Quiet.To}} h{{else}}Désactivées{{end}}</span></span><button type="button" class="btn-secondaire btn-s" data-ouvre="notif-calmes">{{icon "crayon"}}Modifier</button></div>
 </div>

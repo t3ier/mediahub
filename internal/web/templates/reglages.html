@@ -1,5 +1,9 @@
 {{define "content"}}
 <h1 class="sr-only">Réglages</h1>
+<div class="session">
+  <button type="button" class="btn-secondaire" data-theme-bascule title="Changer de thème" aria-label="Changer de thème">{{icon "palette"}}<span>Thème</span></button>
+  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="btn-secondaire texte-danger" title="Se déconnecter du compte {{.User}}">{{icon "deconnexion"}}<span class="tronque">Déconnexion<span class="libelle-large"> de {{.User}}</span></span></button></form>
+</div>
 
 <div class="reglages-grille">
 {{if not .Lecture}}
@@ -7,7 +11,7 @@
 <h2 class="titre-section">Téléchargements</h2>
 <div class="card reglages">
   <form method="post" action="/reglages/recherche-auto" class="reglage"><input type="hidden" name="csrf" value="{{.CSRF}}">{{icon "recherche"}}<span>Recherche automatique</span><label class="interrupteur" title="Télécharger automatiquement les éléments suivis manquants"><input type="checkbox" name="active" value="1" data-auto-envoi autocomplete="off"{{if .Data.Auto}} checked{{end}} aria-label="Recherche automatique"><span class="piste"></span></label><noscript><button type="submit" class="btn-s">OK</button></noscript></form>
-  <form method="post" action="/reglages/disque" class="reglage"><input type="hidden" name="csrf" value="{{.CSRF}}">{{icon "jauge"}}<span title="Pourcentage du disque à garder libre : en dessous, notification et arrêt des recherches et téléchargements automatiques">Avertissement stockage{{with .Data.ReserveGo}} <span class="muted">{{.}}</span>{{end}}</span><input class="champ-court" type="number" name="pct" min="0" max="90" step="1" inputmode="numeric" value="{{.Data.Reserve}}" data-auto-envoi autocomplete="off" aria-label="Pourcentage du disque à garder libre"><span class="muted">%</span><noscript><button type="submit" class="btn-s">OK</button></noscript></form>
+  <form method="post" action="/reglages/disque" class="reglage"><input type="hidden" name="csrf" value="{{.CSRF}}">{{icon "disque"}}<span title="Pourcentage du disque à garder libre : en dessous, notification et arrêt des recherches et téléchargements automatiques">Avertissement stockage{{with .Data.ReserveGo}} <span class="muted">{{.}}</span>{{end}}</span><input class="champ-court" type="number" name="pct" min="0" max="90" step="1" inputmode="numeric" value="{{.Data.Reserve}}" data-auto-envoi autocomplete="off" aria-label="Pourcentage du disque à garder libre"><span class="muted">%</span><noscript><button type="submit" class="btn-s">OK</button></noscript></form>
   <a class="reglage" href="/reglages/profils">{{icon "jauge"}}<span>Profils de qualité</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/formats">{{icon "etiquette"}}<span>Formats personnalisés</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/tailles/sonarr">{{icon "regle"}}<span>Tailles de qualité</span>{{icon "deplier"}}</a>
@@ -25,21 +29,13 @@
 <h2 class="titre-section">Système</h2>
 <div class="card reglages">
   <a class="reglage" href="/notifications">{{iconc "cloche" "warn"}}<span>Notifications</span>{{icon "deplier"}}</a>
-  <a class="reglage" href="/sante">{{iconc "sante" "ok"}}<span>Santé</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/taches">{{icon "horloge"}}<span>Tâches planifiées</span>{{icon "deplier"}}</a>
-  <a class="reglage" href="/reglages/comptes">{{icon "reglages"}}<span>Comptes</span>{{icon "deplier"}}</a>
+  <a class="reglage" href="/reglages/comptes">{{icon "comptes"}}<span>Comptes</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/sauvegardes">{{iconc "sauvegarde" "ok"}}<span>Sauvegardes</span>{{icon "deplier"}}</a>
   {{with .Data.Maj}}<div class="reglage"{{if .Running}} data-maj-en-cours{{end}}>{{icon "restaurer"}}<span>Mise à jour{{if .Failed}} <span class="badge err" title="{{.Failed}}">Échec</span>{{end}}</span>{{if .Running}}<span class="badge info">Installation en cours</span>{{else if and .Latest .CanInstall}}<form method="post" action="/reglages/mise-a-jour" class="inline" data-confirme="Installer mediahub {{.Latest}} ? Êtes-vous sûr ? Le service redémarre pendant quelques secondes."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn-s">Installer {{.Latest}}</button></form>{{else if .Latest}}<span class="badge info">{{.Latest}} disponible</span>{{else if .Configured}}<span class="muted">À jour</span>{{else}}<span class="muted">Non configurée</span>{{end}}{{if and .Configured (not .Running)}}<form method="post" action="/reglages/verifier-maj" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn-secondaire btn-s">Vérifier</button></form>{{end}}</div>{{end}}
 </div>
 </section>
 {{end}}
-<section class="section-reglages">
-<h2 class="titre-section">Apparence et session</h2>
-<div class="card reglages">
-  <div class="reglage">{{icon "palette"}}<span>Thème</span><button type="button" class="btn-secondaire btn-s" data-theme-bascule>Changer</button></div>
-  <div class="reglage">{{iconc "deconnexion" "err"}}<span>{{.User}}</span><form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="btn-secondaire btn-s">Se déconnecter</button></form></div>
 </div>
-</section>
-</div>
-<p class="muted"><span translate="no">mediahub</span> {{.Version}}</p>
+<p class="muted"><span translate="no">mediahub</span> {{.Version}}, connecté avec {{.User}}</p>
 {{end}}

@@ -39,7 +39,7 @@
 {{if .Err}}<p class="err">{{.Err}}</p>{{end}}
 {{if .Hits}}<ul class="affiches">
   {{range .Hits}}{{$id := index $.Data.Exists .ID}}<li class="affiche">
-    <a class="affiche-lien" href="{{if $id}}/media/{{$id}}{{else}}/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}{{end}}" title="{{.Title}}{{if not $id}} (à ajouter){{end}}">
+    <a class="affiche-lien" href="{{if $id}}/media/{{$id}}{{else}}/ajouter?type={{$.Data.Kind}}&tmdb={{.ID}}&q={{$.Data.Q}}{{end}}" title="{{.Title}}{{if not $id}} (à ajouter){{end}}">
       <span class="affiche-image">{{if .Poster}}<img src="{{poster .Poster 342}}" width="342" height="513" alt="" loading="lazy" decoding="async">{{else}}<span class="affiche-vide" title="Sans affiche">{{icon "image"}}</span>{{end}}{{if not $id}}<span class="pastille-plus" title="À ajouter">{{icon "signe-plus"}}</span>{{end}}</span>
       <span class="affiche-nom">{{.Title}}</span><span class="affiche-detail">{{if .Year}}{{.Year}}{{end}}</span></a>
   </li>{{end}}
@@ -50,14 +50,3 @@
 {{end}}
 {{end}}
 {{define "ajout-reperes"}}<p class="reperes">{{if .Year}}<span>{{.Year}}</span>{{end}}<span>{{if eq .Kind "movie"}}{{if .Runtime}}{{.Runtime}} min{{else}}Film{{end}}{{else}}Série{{end}}</span></p>{{end}}
-{{define "champs-ajout"}}
-    <label>Profil de qualité <select name="profil">{{range .Profiles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <label>Dossier racine <select name="racine">{{range .Roots}}<option>{{.}}</option>{{end}}</select></label>
-    {{if eq .Kind "series"}}
-    <label>Type <select name="serie_type"><option value="standard">Standard</option><option value="anime">Anime</option><option value="daily">Quotidienne</option></select></label>
-    <label>Épisodes surveillés <select name="episodes"><option value="all">Tous</option><option value="future">À venir seulement</option><option value="none">Aucun</option></select></label>
-    {{else}}
-    <label>Disponibilité minimale <select name="disponibilite"><option value="released">Sorti</option><option value="inCinemas">En salles</option><option value="announced">Annoncé</option></select></label>
-    {{end}}
-    <label><input type="checkbox" name="recherche" value="1" checked> Lancer une recherche après l'ajout</label>
-{{end}}
