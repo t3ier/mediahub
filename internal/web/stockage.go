@@ -48,23 +48,21 @@ func camembert(fs []folderRow) {
 	}
 }
 
-// trancheSVG : tracé d'une part de camembert (fractions de tour, depuis midi) dans un dessin de 100 sur 100.
+// trancheSVG : tracé d'une part d'anneau (fractions de tour, depuis midi) dans un dessin de 100 sur 100.
 func trancheSVG(a, b float64) string {
-	const c, r = 50.0, 49.0
-	if b-a > 0.9999 { // un arc ne sait pas faire un tour complet : deux demi-tours
-		return fmt.Sprintf("M%g %gA%g %g 0 1 1 %g %gA%g %g 0 1 1 %g %gZ", c, c-r, r, r, c, c+r, r, r, c, c-r)
+	const c, ext, inter = 50.0, 49.0, 29.0
+	if b-a > 0.9999 { // un arc ne sait pas faire un tour complet : il s'arrête un cheveu avant
+		b = a + 0.9999
 	}
-	point := func(t float64) (float64, float64) {
-		s, k := math.Sincos(2 * math.Pi * t)
-		return c + r*s, c - r*k
+	point := func(r, t float64) string {
+		x, y := math.Sincos(2 * math.Pi * t)
+		return fmt.Sprintf("%.3f %.3f", c+r*x, c-r*y)
 	}
-	x1, y1 := point(a)
-	x2, y2 := point(b)
 	grand := 0
 	if b-a > 0.5 {
 		grand = 1
 	}
-	return fmt.Sprintf("M%g %gL%.3f %.3fA%g %g 0 %d 1 %.3f %.3fZ", c, c, x1, y1, r, r, grand, x2, y2)
+	return fmt.Sprintf("M%sA%g %g 0 %d 1 %sL%sA%g %g 0 %d 0 %sZ", point(ext, a), ext, ext, grand, point(ext, b), point(inter, b), inter, inter, grand, point(inter, a))
 }
 
 // goSize : une taille toujours en Go, pour que toutes les lignes se comparent.

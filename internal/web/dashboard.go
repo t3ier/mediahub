@@ -188,7 +188,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, sess *store.S
 		WHERE m.monitored=1 AND e.monitored=1 AND e.season>0 AND e.air_date<>'' AND e.air_date<=?`, today).Scan(&d.EpsTotal, &d.EpsHave)
 	_ = db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(EXISTS(SELECT 1 FROM media_file f WHERE f.media_id=m.id)),0) FROM media m WHERE m.kind='movie' AND m.monitored=1`).Scan(&d.FilmsTotal, &d.FilmsHave)
 	d.FilmsPct, d.EpsPct = pct(d.FilmsHave, d.FilmsTotal), pct(d.EpsHave, d.EpsTotal)
-	d.Storage = s.storageGroups()
+	d.Storage = s.storageGroups(r.Context())
 	if rows, err := db.QueryContext(ctx, `SELECT m.id, m.title, e.season, e.number, e.air_date,
 		COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'')
 		FROM episode e JOIN media m ON m.id=e.media_id

@@ -424,13 +424,18 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Barres d'occupation */
 .usage { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-minimale); }
 /* Stockage : noir ou blanc tant que la place ne manque pas, puis jaune, orange et rouge (niveauDisque, dans usage.go). */
-.usage progress { --plein: var(--texte); }
-.usage progress.jaunit { --plein: var(--stockage-jaunit); }
-.usage progress.jaune { --plein: var(--stockage-jaune); }
-.usage progress.orange { --plein: var(--stockage-orange); }
-.usage progress.rouge { --plein: var(--stockage-rouge); }
+.usage progress { --teinte: var(--texte); --plein: var(--teinte); }
+.usage progress.jaunit { --teinte: var(--stockage-jaunit); }
+.usage progress.jaune { --teinte: var(--stockage-jaune); }
+.usage progress.orange { --teinte: var(--stockage-orange); }
+.usage progress.rouge { --teinte: var(--stockage-rouge); }
 .usage progress::-webkit-progress-value { background: var(--plein); }
 .usage progress::-moz-progress-bar { background: var(--plein); }
+/* Deux barres l'une sur l'autre : derrière, plus pâle, la place prise une fois les téléchargements en cours terminés. */
+.usage:has(.prevu) { display: grid; }
+.usage:has(.prevu) progress { grid-area: 1 / 1; }
+.usage .prevu { --plein: color-mix(in srgb, var(--teinte) 40%, var(--surface-2)); }
+.usage .prevu + progress, .usage .prevu + progress::-webkit-progress-bar { background: transparent; }
 
 /* Fil d'activité */
 .fil { list-style: none; padding: var(--e0); display: flex; flex-direction: column; }
@@ -597,32 +602,42 @@ label.option-active.option-active { flex-direction: row; align-items: center; ju
 .stockage-groupe { display: flex; flex-direction: column; gap: var(--e2); }
 .stockage-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
 .stockage-tete strong { font-family: var(--police-mono); font-size: var(--texte-s); overflow-wrap: anywhere; }
-/* Camembert des dossiers : le dessin, puis un dossier par ligne avec sa couleur ; les deux mènent aux médias du dossier. */
-.camembert { display: grid; gap: var(--e4); justify-items: center; align-items: center; }
-.camembert > * { width: 100%; min-width: 0; }
-.camembert > .camembert-dessin { display: block; width: var(--taille-camembert); max-width: 100%; overflow: visible; }
-.camembert-dessin path { stroke: var(--surface); stroke-width: 1; stroke-linejoin: round; transition: opacity var(--duree-rapide) var(--sortie); }
-@media (hover: hover) { .camembert-dessin:hover a:not(:hover) path { opacity: 0.45; } .stockage-dossiers a:hover { background: var(--surface-survol); text-decoration: none; } }
-@media (min-width: 640px) { .camembert:has(> svg) { grid-template-columns: max-content minmax(0, 1fr); gap: var(--e6); } }
+/* Camembert des dossiers : un dossier par ligne avec sa couleur, puis le dessin ; les deux mènent aux médias du dossier.
+   Le dessin est un anneau, le total au centre ; un halo flou de ses couleurs l'éclaire et un reflet léger le met en relief. */
+.camembert { display: flex; flex-direction: column; gap: var(--e6); }
+.camembert-dessin { position: relative; isolation: isolate; align-self: center; width: var(--taille-camembert); aspect-ratio: 1; max-width: 100%; }
+.camembert-dessin svg { display: block; width: 100%; height: 100%; }
+.camembert-dessin > a, .camembert-halo { position: absolute; inset: 0; pointer-events: none; }
+.camembert-dessin > a path { pointer-events: auto; cursor: pointer; stroke: var(--surface); stroke-width: 1.4; stroke-linejoin: round; transition: opacity var(--duree-rapide) var(--sortie); }
+.camembert-halo { z-index: -1; transform: scale(1.12); filter: blur(var(--flou)) saturate(1.5); opacity: var(--force-ambiance); }
+.eco .camembert-halo { display: none; }
+.camembert-dessin::after { content: ""; position: absolute; inset: 1%; border-radius: var(--rayon-rond); background: var(--reflet); mask-image: var(--anneau); -webkit-mask-image: var(--anneau); pointer-events: none; }
+.camembert-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.camembert-total > strong { font-size: var(--texte-l); font-variant-numeric: tabular-nums; }
+.camembert-total > .muted { font-size: var(--texte-xs); }
+@media (hover: hover) { .camembert-dessin:has(a:hover) > a:not(:hover) path { opacity: 0.45; } .stockage-dossiers a:hover { background: var(--surface-survol); text-decoration: none; } }
 .part-0 { --part: var(--texte-discret); } .part-1 { --part: var(--serie-1); } .part-2 { --part: var(--serie-2); } .part-3 { --part: var(--serie-3); } .part-4 { --part: var(--serie-4); } .part-5 { --part: var(--serie-5); } .part-6 { --part: var(--serie-6); } .part-7 { --part: var(--serie-7); } .part-8 { --part: var(--serie-8); }
 path[class^="part-"] { fill: var(--part); }
 .part-puce { flex: none; width: var(--taille-point); height: var(--taille-point); border-radius: var(--rayon-rond); background: var(--part); }
 .stockage-dossiers { display: flex; flex-direction: column; padding: var(--e0); list-style: none; }
 .stockage-ligne { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e2); border-radius: var(--rayon-m); color: var(--texte); }
 .stockage-ligne > .tronque { flex: 1; min-width: 0; }
-.stockage-ligne > :is(strong, .muted) { flex: none; font-variant-numeric: tabular-nums; }
-.stockage-ligne > .muted { min-width: var(--e7); text-align: right; font-size: var(--texte-s); }
+.stockage-ligne > :is(strong, .badge) { flex: none; font-variant-numeric: tabular-nums; }
 .stockage-ligne > .icone { flex: none; color: var(--texte-discret); }
 /* Médias d'un dossier, du plus gros au plus petit : nom, taille, suppression ; les saisons dessous. */
 .poids { display: flex; flex-direction: column; gap: var(--e4); list-style: none; }
 .poids-media { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: var(--e1) var(--e4); min-height: var(--haut-tactile); }
 .poids-nom { color: var(--texte); font-weight: var(--graisse-moyenne); }
-.poids-taille, .poids-saisons { font-variant-numeric: tabular-nums; }
-.poids-taille { text-align: right; }
-.poids-saisons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--larg-champ)), 1fr)); gap: var(--e1) var(--e5); padding: var(--e0); list-style: none; font-size: var(--texte-s); }
-.poids-saisons li { display: flex; justify-content: space-between; gap: var(--e2); }
-@media (max-width: 359px) { .stockage-ligne > .muted { display: none; } } /* la place va au nom du dossier ; le camembert donne la part */
-@media (max-width: 639px) { .poids-saisons { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--larg-menu)), 1fr)); } .poids-media { grid-template-columns: minmax(0, 1fr) max-content; } .poids-media > .poids-taille { grid-row: 2; grid-column: 1; text-align: left; } .poids-media > form { grid-row: 1 / 3; grid-column: 2; } .poids-media button { min-height: var(--haut-tactile); } }
+.poids .badge { font-variant-numeric: tabular-nums; }
+.stockage-tete .pastilles > .badge { border-radius: var(--rayon-rond); font-variant-numeric: tabular-nums; }
+/* Les saisons pendent à leur série comme des dossiers : un fil descend du parent, un coude mène à chaque saison. */
+.poids-saisons { grid-column: 1 / -1; display: flex; flex-direction: column; width: 100%; max-width: var(--larg-colonne-xl); padding: var(--e0); list-style: none; font-size: var(--texte-s); }
+.poids-saisons li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--e2); padding: var(--e1) var(--e0) var(--e1) var(--e6); }
+.poids-saisons li::before, .poids-saisons li:not(:last-child)::after { content: ""; position: absolute; left: var(--e2); top: calc(var(--e1) * -1); border-left: var(--trait-fort) solid var(--bordure-forte); }
+.poids-saisons li::before { width: var(--e4); height: calc(50% + var(--e1)); border-bottom: var(--trait-fort) solid var(--bordure-forte); border-bottom-left-radius: var(--rayon-xl); }
+.poids-saisons li:not(:last-child)::after { bottom: 0; }
+@media (max-width: 359px) { .stockage-ligne > .part-pct { display: none; } } /* la place va au nom du dossier ; le camembert donne la part */
+@media (max-width: 639px) { .poids-media { grid-template-columns: minmax(0, 1fr) max-content; } .poids-media > .poids-taille { grid-row: 2; grid-column: 1; justify-self: start; } .poids-media > form { grid-row: 1 / 3; grid-column: 2; } .poids-media .btn-icone { width: var(--haut-tactile); height: var(--haut-tactile); } }
 /* Pastilles d'état du stockage : toutes calées sur le bord droit, y compris quand elles passent à la ligne (téléphone). */
 .stockage-tete > .badge, .stockage-ligne > .badge { margin-inline-start: auto; /* exception : cale la pastille à droite même seule sur sa ligne */ }
 

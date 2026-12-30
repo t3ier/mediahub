@@ -1,11 +1,15 @@
 package web
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"mediahub/internal/grab"
+	"mediahub/internal/qbit"
 )
 
 func TestMeasureAttributesFilesToRoots(t *testing.T) {
@@ -44,7 +48,7 @@ func TestStorageShowsEveryRootGroupedByParent(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	for _, want := range []string{filepath.ToSlash(a), filepath.ToSlash(b), filepath.ToSlash(p), "réellement utilisés"} {
+	for _, want := range []string{filepath.ToSlash(a), filepath.ToSlash(b), filepath.ToSlash(p), " utilisés</span>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("tableau de bord sans %q", want)
 		}
@@ -63,7 +67,7 @@ func TestStorageHidesVolumeWhenNotMounted(t *testing.T) {
 	if !strings.Contains(body, "Disque non détecté") {
 		t.Fatal("le problème de montage doit être dit")
 	}
-	for _, bad := range []string{"Volume :", "calcul de l", "data-actualise", "réellement utilisés"} {
+	for _, bad := range []string{"Occupation du volume", " libres<", "calcul de l", "data-actualise", " utilisés<"} {
 		if strings.Contains(body, bad) {
 			t.Errorf("%q ne doit pas apparaître pour un disque non monté", bad)
 		}
@@ -92,5 +96,35 @@ func TestNiveauDisque(t *testing.T) {
 		if got := niveauDisque(libre); got != want {
 			t.Errorf("%v %% libres : %q, attendu %q", libre, got, want)
 		}
+	}
+}
+
+// torrentsFixes répond toujours la même liste.
+type torrentsFixes struct {
+	clientTorrent
+	liste []qbit.Torrent
+}
+
+func (c *torrentsFixes) List(context.Context, string) ([]qbit.Torrent, error) { return c.liste, nil }
+
+// Place à venir : ce qui reste à écrire selon qBittorrent, dossier par dossier ; rien quand il ne répond pas.
+func TestATelecharger(t *testing.T) {
+	q := &torrentsFixes{}
+	e := setup(t)
+	app := &Server{Deps: Deps{Store: e.st, Auto: func() *grab.Service { return &grab.Service{Q: q, Categories: map[string]string{"movie": "mh"}} }}}
+	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,path,raw) VALUES(1,'movie',1,'A','a','/data/Films/A','{}'),(2,'movie',2,'B','b','/data2/Films/B','{}');
+		INSERT INTO download(kind,media_src_id,title,indexer,info_hash,category,size,state,grabbed_at) VALUES
+		('movie',1,'x','i','AA','mh',100,'downloading','x'),('movie',1,'x','i','bb','mh',50,'grabbed','x'),
+		('movie',1,'x','i','cc','mh',1000,'imported','x'),('movie',1,'x','i','dd','mh',1000,'downloading','x'),
+		('movie',2,'x','i','ee','mh',7,'downloading','x')`); err != nil {
+		t.Fatal(err)
+	}
+	if n := app.aTelecharger(context.Background())("/data"); n != 0 {
+		t.Errorf("qBittorrent muet : %d", n)
+	}
+	// aa : 30 restants ; bb : contenu inconnu, taille annoncée ; cc : déjà importé ; dd : absent de qBittorrent ; ee : autre dossier
+	q.liste = []qbit.Torrent{{Hash: "aa", Size: 100, AmountLeft: 30}, {Hash: "bb"}, {Hash: "cc", Size: 1000, AmountLeft: 5}, {Hash: "ee", Size: 7, AmountLeft: 7}}
+	if n := app.aTelecharger(context.Background())("/data"); n != 80 {
+		t.Errorf("reste à écrire : %d, attendu 80", n)
 	}
 }

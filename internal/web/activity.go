@@ -87,7 +87,7 @@ var stateLabels = map[string]string{
 }
 
 var eventLabels = map[string]string{
-	"grabbed": "Téléchargement lancé", "download_completed": "Téléchargement terminé", "imported": "Ajouté à la bibliothèque après téléchargement",
+	"grabbed": "Téléchargement lancé", "download_completed": "Téléchargement terminé", "imported": "Importé",
 	"download_failed": "Téléchargement ou import échoué", "grab_failed": "Envoi à qBittorrent échoué", "quarantine": "Mis en quarantaine",
 	"blocklisted": "Release bloquée", "duplicate_skipped": "Doublon non importé", "seed_done": "Partage terminé, torrent retiré",
 	"removed": "Téléchargement retiré ou relancé à la main", "added": "Média ajouté au suivi", "media_deleted": "Média supprimé",

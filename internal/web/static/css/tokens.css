@@ -135,7 +135,9 @@
   --larg-vignette-large: clamp(6.5rem, 30vw, 14rem);
   --haut-trace: 4rem;
   --epaisseur-trace: 2px;
-  --taille-camembert: 13rem;
+  --taille-camembert: 15rem;
+  --anneau: radial-gradient(closest-side, transparent 58%, #000 59%); /* l'anneau du camembert, sans son centre */
+  --reflet: linear-gradient(145deg, rgb(255 255 255 / 0.28), transparent 45%, rgb(0 0 0 / 0.16)); /* dégradé léger posé sur le camembert */
   --taille-point: 0.75rem; /* point posé sur la courbe survolée */
   --larg-metrique-tel: 16rem; /* largeur d'un graphique de charge sur téléphone (ligne qui défile) */
   --haut-code: 28rem;

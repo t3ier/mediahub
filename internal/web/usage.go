@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"mediahub/internal/addmedia"
 	"mediahub/internal/importer"
+	"mediahub/internal/qbit"
 )
 
 // Espace réellement occupé par les dossiers racines.
@@ -98,9 +100,10 @@ type folderRow struct {
 // storageGroup : un dossier parent (ex. /data), son volume, et les dossiers racines qu'il contient.
 type storageGroup struct {
 	Parent, ParentUsed string
-	Free, Total        string
+	Free               string
 	Pct                int
-	Niveau             string // couleur de la barre
+	Occupe, Prevu      float64 // barre : part occupée, puis une fois les téléchargements en cours finis (0 : aucun)
+	Niveau             string  // couleur de la barre
 	Pending, HasVolume bool
 	Problem            string // disque non monté, hors ligne ou en lecture seule : aucun chiffre n'est affiché
 	Folders            []folderRow
@@ -126,8 +129,51 @@ func niveauDisque(libre float64) string {
 	return ""
 }
 
+// aTelecharger : octets que les téléchargements en cours doivent encore écrire, pour les médias rangés sous un dossier.
+// Seul qBittorrent sait ce qui reste : sans réponse de sa part, rien n'est compté plutôt qu'un chiffre faux.
+func (s *Server) aTelecharger(ctx context.Context) func(parent string) int64 {
+	type attente struct {
+		hash, path string
+		size       int64
+	}
+	var l []attente
+	rows, err := s.Store.DB.Query(`SELECT LOWER(d.info_hash), MAX(d.size), MAX(m.path) FROM download d JOIN media m ON m.kind=d.kind AND m.src_id=d.media_src_id
+		WHERE d.state IN ('grabbed','downloading') GROUP BY 1`)
+	if err == nil {
+		for rows.Next() {
+			var a attente
+			if rows.Scan(&a.hash, &a.size, &a.path) == nil {
+				l = append(l, a)
+			}
+		}
+		rows.Close()
+	}
+	var live map[string]qbit.Torrent
+	if len(l) > 0 && s.Auto != nil {
+		if svc := s.Auto(); svc != nil && svc.Q != nil {
+			cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			live = s.torrents(cctx, svc.Live)
+		}
+	}
+	return func(parent string) (n int64) {
+		for _, a := range l {
+			t, ok := live[a.hash]
+			if !ok || !strings.HasPrefix(filepath.ToSlash(a.path), strings.TrimRight(parent, "/")+"/") {
+				continue
+			}
+			if t.Size <= 0 { // contenu pas encore connu de qBittorrent : la taille annoncée par l'indexeur
+				n += a.size
+			} else {
+				n += t.AmountLeft
+			}
+		}
+		return n
+	}
+}
+
 // storageGroups regroupe tous les dossiers racines par dossier parent.
-func (s *Server) storageGroups() []storageGroup {
+func (s *Server) storageGroups(ctx context.Context) []storageGroup {
 	var order []string
 	seen := map[string]bool{}
 	for _, p := range addmedia.Roots(s.Store.DB) {
@@ -152,6 +198,7 @@ func (s *Server) storageGroups() []storageGroup {
 		byParent[par] = append(byParent[par], p)
 	}
 	sort.Strings(parents)
+	attendu := s.aTelecharger(ctx)
 	var out []storageGroup
 	for _, par := range parents {
 		g := storageGroup{Parent: par}
@@ -175,8 +222,12 @@ func (s *Server) storageGroups() []storageGroup {
 		}
 		if _, err := os.Stat(par); err == nil && (g.Problem == "" || g.Problem == "disque en lecture seule") {
 			if free, total, ok := importer.Space(par); ok && total > 0 {
-				g.HasVolume, g.Free, g.Total = true, humanSize(int64(free)), humanSize(int64(total))
-				g.Pct = int(100 * (total - free) / total)
+				g.HasVolume, g.Free = true, humanSize(int64(free))
+				g.Occupe = 100 * float64(total-free) / float64(total)
+				g.Pct = int(g.Occupe)
+				if n := attendu(par); n > 0 {
+					g.Prevu = min(100, g.Occupe+100*float64(n)/float64(total))
+				}
 				g.Niveau = niveauDisque(100 * float64(free) / float64(total))
 			}
 		}

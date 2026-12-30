@@ -890,7 +890,7 @@ type rootsData struct {
 }
 
 func (s *Server) roots(w http.ResponseWriter, r *http.Request, sess *store.Session) {
-	d := rootsData{Storage: s.storageGroups()}
+	d := rootsData{Storage: s.storageGroups(r.Context())}
 	for i, p := range addmedia.Roots(s.Store.DB) {
 		row := rootRow{Path: p, Used: cfgedit.RootUsage(s.Store.DB, p), Slug: strconv.Itoa(i)}
 		if _, err := os.Stat(p); err != nil {

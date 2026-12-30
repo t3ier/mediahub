@@ -2,7 +2,7 @@
 <html lang="fr" data-build="{{build}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="{{static "img/icone.svg"}}" type="image/svg+xml">
@@ -57,11 +57,17 @@
 
 {{define "stockage"}}{{$calcul := false}}{{range .}}{{if .Pending}}{{$calcul = true}}{{end}}{{end}}<div class="stockage" id="stockage"{{if $calcul}} data-actualise="4"{{end}}>
 {{range .}}{{$pb := .Problem}}<div class="stockage-groupe">
-  <div class="stockage-tete"><strong>{{.Parent}}</strong>{{if .Problem}}<span class="badge err">{{icon "erreur"}}{{maj .Problem}}</span>{{else}}<span class="muted">{{if .Pending}}calcul de l'espace occupé en cours…{{else}}{{.ParentUsed}} réellement utilisés{{end}}</span>{{end}}</div>
-  {{if .HasVolume}}<div class="usage"><progress value="{{.Pct}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}"></progress><span class="muted">Volume : {{.Pct}} %, {{.Free}} sur {{.Total}}</span></div>{{end}}
+  <div class="stockage-tete"><strong>{{.Parent}}</strong>{{if .Problem}}<span class="badge err">{{icon "erreur"}}{{maj .Problem}}</span>{{else}}{{if .Pending}}<span class="muted">calcul de l'espace occupé en cours…</span>{{else}}<span class="pastilles"><span class="badge">{{.ParentUsed}} utilisés</span>{{if .HasVolume}}<span class="badge">{{.Free}} libres</span>{{end}}</span>{{end}}{{end}}</div>
+  {{if .HasVolume}}<div class="usage">{{if .Prevu}}<progress value="{{printf "%.2f" .Prevu}}" max="100" class="prevu {{.Niveau}}" aria-label="Occupation une fois les téléchargements en cours terminés"></progress>{{end}}<progress value="{{printf "%.2f" .Occupe}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}" title="{{.Pct}} % occupés"></progress></div>{{end}}
   <div class="camembert">
-  {{if .Trace}}<svg class="camembert-dessin" viewBox="0 0 100 100" role="group" aria-label="Part de chaque dossier">{{range .Folders}}{{if .Trace}}<a href="{{.Lien}}" aria-label="{{.Nom}} : {{.Used}}, {{.Pourcent}}"><path class="part-{{.Couleur}}" d="{{.Trace}}"><title>{{.Nom}} : {{.Used}}, {{.Pourcent}}</title></path></a>{{end}}{{end}}</svg>{{end}}
-  <ul class="stockage-dossiers">{{range .Folders}}<li><a class="stockage-ligne" href="{{.Lien}}" title="{{.Path}}"><span class="part-puce part-{{.Couleur}}" aria-hidden="true"></span><span class="tronque">{{.Nom}}</span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<strong>{{.Used}}</strong>{{if .Pourcent}}<span class="muted">{{.Pourcent}}</span>{{end}}{{else if not $pb}}<strong>…</strong>{{end}}{{icon "deplier"}}</a></li>{{end}}</ul>
+  <ul class="stockage-dossiers">{{range .Folders}}<li><a class="stockage-ligne" href="{{.Lien}}" title="{{.Path}}"><span class="part-puce part-{{.Couleur}}" aria-hidden="true"></span><span class="tronque">{{.Nom}}</span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<span class="badge">{{.Used}}</span>{{if .Pourcent}}<span class="badge part-pct">{{.Pourcent}}</span>{{end}}{{else if not $pb}}<strong>…</strong>{{end}}{{icon "deplier"}}</a></li>{{end}}</ul>
+  {{/* Les tranches mènent aux mêmes pages que la liste au-dessus : cachées aux lecteurs d'écran et au clavier. Des liens HTML, un
+       dessin chacun : un lien placé dans un SVG recharge toute la page au lieu de passer par la navigation de l'application. */}}
+  {{if .Trace}}<div class="camembert-dessin" aria-hidden="true">
+    <svg class="camembert-halo" viewBox="0 0 100 100">{{range .Folders}}{{if .Trace}}<path class="part-{{.Couleur}}" d="{{.Trace}}"/>{{end}}{{end}}</svg>
+    {{range .Folders}}{{if .Trace}}<a href="{{.Lien}}" tabindex="-1"><svg viewBox="0 0 100 100"><path class="part-{{.Couleur}}" d="{{.Trace}}"><title>{{.Nom}} : {{.Used}}, {{.Pourcent}}</title></path></svg></a>{{end}}{{end}}
+    <p class="camembert-total"><strong>{{.ParentUsed}}</strong><span class="muted">utilisés</span></p>
+  </div>{{end}}
   </div>
 </div>
 {{else}}<p class="muted">Aucun dossier racine configuré.</p>{{end}}

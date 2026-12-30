@@ -93,14 +93,14 @@ func TestAssistantStockage(t *testing.T) {
 func TestCamembert(t *testing.T) {
 	fs := []folderRow{{Octets: 3}, {Octets: 0}, {Octets: 1}}
 	camembert(fs)
-	if fs[0].Trace != "M50 50L50.000 1.000A49 49 0 1 1 1.000 50.000Z" || fs[1].Trace != "" || fs[2].Trace != "M50 50L1.000 50.000A49 49 0 0 1 50.000 1.000Z" {
+	if fs[0].Trace != "M50.000 1.000A49 49 0 1 1 1.000 50.000L21.000 50.000A29 29 0 1 0 50.000 21.000Z" || fs[1].Trace != "" || fs[2].Trace != "M1.000 50.000A49 49 0 0 1 50.000 1.000L50.000 21.000A29 29 0 0 0 21.000 50.000Z" {
 		t.Errorf("tracés : %+v", fs)
 	}
 	if fs[0].Pourcent != "75,0 %" || fs[2].Couleur != 3 {
 		t.Errorf("part ou couleur : %+v", fs)
 	}
 	seul := []folderRow{{Octets: 5}}
-	if camembert(seul); strings.Count(seul[0].Trace, "A") != 2 {
+	if camembert(seul); !strings.HasPrefix(seul[0].Trace, "M50.000 1.000A49 49 0 1 1 49.9") {
 		t.Errorf("tour complet : %s", seul[0].Trace)
 	}
 }
