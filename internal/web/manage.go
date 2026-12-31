@@ -435,10 +435,11 @@ func (s *Server) traceSearch(t search.Target, start string, found, grabbed int, 
 	}
 	if found == 0 {
 		detail = "Aucune release acceptable"
-		// le motif retenu par la recherche elle-même (le plus large d'abord : série, saison, épisode)
+	}
+	if grabbed == 0 { // le motif retenu par la recherche elle-même (le plus large d'abord : série, saison, épisode)
 		var why string
 		if s.Store.DB.QueryRow(`SELECT r.message FROM search_result r JOIN media m ON m.id=r.media_id WHERE m.kind=? AND m.src_id=? AND r.at>=?
-			ORDER BY r.season, r.episode LIMIT 1`, t.Kind, t.SrcID, start).Scan(&why) == nil && why != "" {
+			AND (?=0 OR r.message LIKE 'Releases acceptables%aucune%') ORDER BY r.season, r.episode LIMIT 1`, t.Kind, t.SrcID, start, found).Scan(&why) == nil && why != "" {
 			detail = why
 		}
 	}

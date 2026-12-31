@@ -236,8 +236,13 @@ func (s *Service) eligible(c observe.Candidate) string {
 		return why
 	}
 	// déjà pris, écarté à l'import, ou retiré de mediahub en laissant le torrent : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
-	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND (state='imported' OR detail LIKE 'non importé%' OR detail=?)`,
-		kind, c.Result.MediaID, c.Item.Title, KeptInClient).Scan(&n)
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND state='removed' AND (detail=? OR detail=?)`,
+		kind, c.Result.MediaID, c.Item.Title, KeptInClient, RemovedInClient).Scan(&n)
+	if n > 0 {
+		return "release retirée d'Activité ou de qBittorrent à la main : elle ne se reprend que par la recherche interactive"
+	}
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND (state='imported' OR detail LIKE 'non importé%')`,
+		kind, c.Result.MediaID, c.Item.Title).Scan(&n)
 	if n == 0 { // importée puis retirée de qBittorrent : reprise seulement si son fichier n'est plus là
 		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND state='removed' AND imported_at<>''`,
 			kind, c.Result.MediaID, c.Item.Title).Scan(&n)
@@ -288,6 +293,7 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 			continue
 		}
 		if why := s.eligible(c); why != "" {
+			noteSkip(ctx, why)
 			s.log().Debug("release écartée", "titre", c.Item.Title, "raison", why)
 			continue
 		}
@@ -304,6 +310,7 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 	for _, id := range order {
 		// un téléchargement lancé plus tôt dans ce passage peut déjà couvrir ces épisodes
 		if why := s.overlap(best[id]); why != "" {
+			noteSkip(ctx, why)
 			s.log().Debug("release écartée", "titre", best[id].Item.Title, "raison", why)
 			continue
 		}
@@ -461,6 +468,46 @@ func (s *Service) grab(ctx context.Context, c observe.Candidate, now time.Time, 
 		fld("indexer", "Indexeur", c.Item.Indexer), fld("size", "Taille", humanSize(c.Item.Size)), fld("seed", "Seed requis", humanSeed(s.SeedMinutes[c.Item.Indexer])))
 	s.log().Info("téléchargement lancé", "titre", c.Item.Title, "indexeur", c.Item.Indexer)
 	return true, nil
+}
+
+// Skips : raisons pour lesquelles des releases acceptables n'ont pas été téléchargées pendant un appel.
+type Skips struct {
+	mu sync.Mutex
+	n  map[string]int
+}
+
+type skipsKey struct{}
+
+// WithSkips rend un contexte qui retient ces raisons : la recherche lancée à la main les montre.
+func WithSkips(ctx context.Context) (context.Context, *Skips) {
+	k := &Skips{n: map[string]int{}}
+	return context.WithValue(ctx, skipsKey{}, k), k
+}
+
+func noteSkip(ctx context.Context, why string) {
+	if k, ok := ctx.Value(skipsKey{}).(*Skips); ok {
+		k.Note(why)
+	}
+}
+
+// Note retient une raison.
+func (k *Skips) Note(why string) {
+	k.mu.Lock()
+	k.n[why]++
+	k.mu.Unlock()
+}
+
+// Main : la raison la plus fréquente ("" : aucune).
+func (k *Skips) Main() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	top := ""
+	for w, n := range k.n {
+		if top == "" || n > k.n[top] || n == k.n[top] && w < top {
+			top = w
+		}
+	}
+	return top
 }
 
 // KeptInClient : détail d'un téléchargement retiré de mediahub seulement ; son torrent continue dans qBittorrent. La

@@ -402,7 +402,12 @@ func TestTorrentGardeNonRepris(t *testing.T) {
 	if _, err := e.st.DB.Exec(`UPDATE download SET state='removed', detail=?`, KeptInClient); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := e.svc.Process(context.Background(), []observe.Candidate{c}, e.now); n != 0 {
+	// la raison est rendue à qui a lancé la recherche : sans elle, « rien de téléchargé » reste inexpliqué
+	ctx, skips := WithSkips(context.Background())
+	if n, _ := e.svc.Process(ctx, []observe.Candidate{c}, e.now); n != 0 {
 		t.Fatal("torrent gardé dans qBittorrent : la même release ne doit pas revenir dans la file")
+	}
+	if why := skips.Main(); !strings.Contains(why, "retirée d'Activité") {
+		t.Errorf("raison de l'écart : %q", why)
 	}
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"log/slog"
@@ -31,6 +32,8 @@ type fakeSearcher struct {
 	grabbed []string
 	target  search.Target
 	auto    int
+	none    bool // des releases acceptables, aucune téléchargée : la recherche note pourquoi
+	db      *sql.DB
 }
 
 func (f *fakeSearcher) Search(_ context.Context, t search.Target) ([]search.Result, []error) {
@@ -61,6 +64,11 @@ func (f *fakeSearcher) SearchMissing(_ context.Context, _ int, _ time.Duration) 
 func (f *fakeSearcher) AutoSearch(_ context.Context, t search.Target) (int, int, []error) {
 	f.auto++
 	f.target = t
+	if f.none {
+		_, _ = f.db.Exec(`INSERT INTO search_result(media_id, season, episode, message, at) SELECT id, 0, 0, 'Releases acceptables : 2, aucune téléchargée : release déjà téléchargée', ? FROM media WHERE src_id=?`,
+			time.Now().UTC().Add(time.Second).Format(time.RFC3339), t.SrcID)
+		return 2, 0, nil
+	}
 	return 2, 1, nil
 }
 
@@ -636,6 +644,21 @@ func TestRechercheSerieEtFenetreProfil(t *testing.T) {
 	}
 	if detail != "2 release(s) acceptable(s), 1 téléchargement lancé" {
 		t.Errorf("trace de la recherche en arrière-plan : %q", detail)
+	}
+	// rien de téléchargé malgré des releases acceptables : la trace reprend la raison notée par la recherche
+	fs.none, fs.db = true, e.st.DB
+	if _, err := e.st.DB.Exec(`DELETE FROM history WHERE event='search'`); err != nil {
+		t.Fatal(err)
+	}
+	resp, _ = e.cli.PostForm(e.srv.URL+"/media/5/recherche/auto", url.Values{"csrf": {tok}})
+	e.body(t, resp)
+	detail = ""
+	for i := 0; i < 100 && detail == ""; i++ {
+		time.Sleep(20 * time.Millisecond)
+		_ = e.st.DB.QueryRow(`SELECT detail FROM history WHERE event='search' AND media_src_id=50`).Scan(&detail)
+	}
+	if detail != "Releases acceptables : 2, aucune téléchargée : release déjà téléchargée" {
+		t.Errorf("trace sans téléchargement : %q", detail)
 	}
 	resp, _ = e.cli.Get(e.srv.URL + "/media/5")
 	if b := e.body(t, resp); !strings.Contains(b, `<button type="submit" form="fiche-auto"`) || !strings.Contains(b, `href="/media/5/recherche" data-recherche data-titre="Ma Série, série entière"`) {

@@ -13,6 +13,7 @@ import (
 	"mediahub/internal/decide"
 	"mediahub/internal/decision"
 	"mediahub/internal/feed"
+	"mediahub/internal/grab"
 	"mediahub/internal/observe"
 	"mediahub/internal/search"
 	"mediahub/internal/tmdb"
@@ -177,7 +178,9 @@ func (r *Runner) AutoSearch(ctx context.Context, t search.Target) (found, grabbe
 	if err != nil {
 		return found, 0, append(errs, err)
 	}
+	ctx, skips := grab.WithSkips(ctx)
 	grabbed = r.automation(ctx, env, cands, r.now())
+	r.noteNone(t, found, grabbed, skips)
 	return found, grabbed, errs
 }
 
@@ -467,9 +470,11 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 	}
 	svc.SeedMinutes = observe.SeedMinutes(db)
 	svc.Priority = observe.Priorities(db)
+	ctx, skips := grab.WithSkips(ctx)
 	grabbed, es := svc.ProcessSeries(ctx, cands, wanted, r.now())
 	for _, e := range es {
 		r.Log.Warn("téléchargement automatique", "err", e)
 	}
+	r.noteNone(t, found, grabbed, skips)
 	return found, grabbed, errs
 }
