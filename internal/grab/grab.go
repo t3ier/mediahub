@@ -82,6 +82,7 @@ type Service struct {
 
 	errMu    sync.Mutex
 	errSince map[string]time.Time // premier constat d'erreur, par infohash
+	seen     map[string]bool      // torrents déjà listés par qBittorrent
 	// Probe lit les caractéristiques techniques d'une vidéo (MediaInfo) pour le nom de fichier des épisodes. Peut être nil.
 	Probe func(path, sceneName string) (*mediainfo.Info, error)
 	// Retry est appelé après un échec de téléchargement (release mise en liste de blocage) : nouvelle recherche automatique
@@ -526,7 +527,7 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 			byHash[strings.ToLower(t.Hash)] = t
 		}
 		rows, err := s.DB.Query(`SELECT id, kind, media_src_id, title, indexer, info_hash, state, seed_minutes, grabbed_at FROM download
-			WHERE category=? AND state IN ('grabbed','downloading','completed','imported')`, cat)
+			WHERE category=? AND state IN ('grabbed','downloading','completed','imported','quarantine')`, cat)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -548,7 +549,7 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 		rows.Close()
 		var coming []string // à importer : leurs fichiers sont lus à l'avance
 		for _, r := range all {
-			if t, ok := byHash[r.hash]; ok && r.state != "imported" && t.Stable() {
+			if t, ok := byHash[r.hash]; ok && r.state != "imported" && r.state != "quarantine" && t.Stable() {
 				coming = append(coming, t.ContentPath)
 			}
 		}
@@ -557,9 +558,13 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 			t, ok := byHash[r.hash]
 			if ok {
 				s.clearError(absent + r.hash)
+				s.noteSeen(r.hash)
 			}
 			if !ok {
-				s.lost(now, r.id, r.kind, r.media, r.title, r.indexer, r.hash, r.state, r.grabbedAt)
+				s.lost(now, r.id, r.kind, r.media, r.title, r.indexer, r.hash, r.state, r.grabbedAt, len(list))
+				continue
+			}
+			if r.state == "quarantine" { // suivie seulement pour constater son retrait
 				continue
 			}
 			if t.State != "error" && t.State != "missingFiles" {
@@ -612,8 +617,27 @@ func (s *Service) Track(ctx context.Context, now time.Time) error {
 	return errors.Join(errs...)
 }
 
-func (s *Service) lost(now time.Time, id int, kind string, media int, title, indexer, hash, state, grabbedAt string) {
+// RemovedInClient : le torrent a été supprimé dans qBittorrent avant l'import. Le téléchargement quitte Activité, sans
+// échec ni blocage ; ce détail empêche de reprendre la même release toute seule (un choix manuel reste possible).
+const RemovedInClient = "non importé : torrent supprimé dans qBittorrent"
+
+// removedAfter : durée d'absence d'un torrent, quand qBittorrent liste bien les autres, avant de conclure à son retrait.
+const removedAfter = 2 * time.Minute
+
+func (s *Service) lost(now time.Time, id int, kind string, media int, title, indexer, hash, state, grabbedAt string, listed int) {
 	// une liste vide ou incomplète (qBittorrent qui redémarre) ne doit rien conclure : l'absence doit durer (ErrorAfter)
+	if state != "imported" && (state != "grabbed" || s.wasSeen(hash)) {
+		// déjà vu dans qBittorrent puis disparu : quelqu'un l'a supprimé. Les autres torrents sont toujours listés, donc
+		// ce n'est pas un redémarrage : inutile d'attendre davantage.
+		if listed == 0 && !s.errorLongEnough(absent+hash, now) || listed > 0 && !s.errorFor(absent+hash, now, removedAfter) {
+			return
+		}
+		s.clearError(absent + hash)
+		_, _ = s.DB.Exec(`UPDATE download SET state='removed', removed_at=?, detail=? WHERE id=?`, now.UTC().Format(time.RFC3339), RemovedInClient, id)
+		_, _ = s.DB.Exec(`DELETE FROM setting WHERE key=?`, manualKey(id))
+		s.event(now, kind, media, "removed", title, "torrent supprimé dans qBittorrent")
+		return
+	}
 	if !s.errorLongEnough(absent+hash, now) {
 		return
 	}
@@ -735,6 +759,23 @@ func (s *Service) ManualGrab(ctx context.Context, c observe.Candidate, now time.
 	return nil
 }
 
+// noteSeen retient qu'un torrent a été listé par qBittorrent ; wasSeen le redit (oublié au redémarrage de mediahub : un
+// torrent jamais parti reste alors traité comme un ajout qui n'a pas abouti).
+func (s *Service) noteSeen(hash string) {
+	s.errMu.Lock()
+	if s.seen == nil {
+		s.seen = map[string]bool{}
+	}
+	s.seen[hash] = true
+	s.errMu.Unlock()
+}
+
+func (s *Service) wasSeen(hash string) bool {
+	s.errMu.Lock()
+	defer s.errMu.Unlock()
+	return s.seen[hash]
+}
+
 // errorLongEnough : vrai quand le torrent est en erreur depuis au moins ErrorAfter (le premier constat démarre le compte).
 func (s *Service) errorLongEnough(hash string, now time.Time) bool {
 	after := s.ErrorAfter
@@ -744,6 +785,11 @@ func (s *Service) errorLongEnough(hash string, now time.Time) bool {
 	if after == 0 {
 		after = time.Hour
 	}
+	return s.errorFor(hash, now, after)
+}
+
+// errorFor : vrai quand le constat dure depuis au moins after (le premier constat démarre le compte).
+func (s *Service) errorFor(hash string, now time.Time, after time.Duration) bool {
 	s.errMu.Lock()
 	defer s.errMu.Unlock()
 	first, ok := s.errSince[hash]

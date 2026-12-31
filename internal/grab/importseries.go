@@ -294,7 +294,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	}
 	_, _ = s.DB.Exec(`DELETE FROM setting WHERE key=?`, manualKey(id))
 	s.event(now, kind, media, "imported", title, detail)
-	s.emitImport(kind, media, title, episodeLabel(res.Placed), prev, quality, score, size, langs, tracks(infos, func(i *mediainfo.Info) string { return i.AudioLanguages }), tracks(infos, func(i *mediainfo.Info) string { return i.Subtitles }))
+	s.emitImport(kind, media, title, episodeLabel(res.Placed), prev, quality, score, size, langs, tracks(infos, func(i *mediainfo.Info) string { return i.AudioLanguages }), tracks(infos, func(i *mediainfo.Info) string { return i.Subtitles }), indexer)
 	return nil
 }
 

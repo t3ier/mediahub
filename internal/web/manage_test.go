@@ -147,6 +147,12 @@ func TestManageMedia(t *testing.T) {
 	if fs.auto != 1 {
 		t.Fatal("recherche automatique non lancée")
 	}
+	// chaque recherche lancée à la main laisse sa trace dans l'historique d'Activité
+	var titre, detail string
+	if err := db.QueryRow(`SELECT title, detail FROM history WHERE event='search' AND kind='movie' AND media_src_id=20`).Scan(&titre, &detail); err != nil ||
+		titre != "Mon Film" || detail != "2 release(s) acceptable(s), 1 téléchargement lancé" {
+		t.Errorf("trace de la recherche : %q %q (%v)", titre, detail, err)
+	}
 
 	// suivi, profil
 	post("/media/1/suivi", url.Values{"suivi": {"0"}}) // refusé : un média reste toujours surveillé
@@ -615,14 +621,25 @@ func TestRechercheSerieEtFenetreProfil(t *testing.T) {
 	}
 	e.body(t, e.login(t, "admin", "motdepasse-test"))
 	tok := e.csrf(t, "/media/5")
-	resp, _ := e.cli.Get(e.srv.URL + "/media/5/recherche")
+	// la série entière : même menu que pour un film (automatique ou interactive), intégrales et packs compris
+	resp, _ := e.cli.Get(e.srv.URL + "/media/5/recherche?fragment=1")
+	if e.body(t, resp); fs.target.SrcID != 50 || fs.target.Season != 0 || !fs.target.Packs || len(fs.target.Episodes) != 0 {
+		t.Errorf("recherche interactive de la série entière : %+v", fs.target)
+	}
+	// la recherche automatique de la série entière tourne en arrière-plan : son résultat se lit dans l'historique
+	resp, _ = e.cli.PostForm(e.srv.URL+"/media/5/recherche/auto", url.Values{"csrf": {tok}})
 	e.body(t, resp)
-	if l := resp.Header.Get("Location"); l != "/media/5" || fs.target.SrcID != 0 {
-		t.Errorf("une série entière ne se cherche pas à la main : %q %+v", l, fs.target)
+	var detail string
+	for i := 0; i < 100 && detail == ""; i++ {
+		time.Sleep(20 * time.Millisecond)
+		_ = e.st.DB.QueryRow(`SELECT detail FROM history WHERE event='search' AND kind='series' AND media_src_id=50 AND title='Ma Série, série entière'`).Scan(&detail)
+	}
+	if detail != "2 release(s) acceptable(s), 1 téléchargement lancé" {
+		t.Errorf("trace de la recherche en arrière-plan : %q", detail)
 	}
 	resp, _ = e.cli.Get(e.srv.URL + "/media/5")
-	if b := e.body(t, resp); !strings.Contains(b, `form="fiche-auto" class="btn-s"`) || strings.Contains(b, `href="/media/5/recherche"`) {
-		t.Error("fiche d'une série : seule la recherche automatique est attendue")
+	if b := e.body(t, resp); !strings.Contains(b, `<button type="submit" form="fiche-auto"`) || !strings.Contains(b, `href="/media/5/recherche" data-recherche data-titre="Ma Série, série entière"`) {
+		t.Error("fiche d'une série : menu « Automatique » et « Interactive » attendu")
 	}
 	resp, _ = e.cli.Get(e.srv.URL + "/media/5/recherche?saison=1&fragment=1")
 	e.body(t, resp)

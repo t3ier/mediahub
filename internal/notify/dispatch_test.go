@@ -143,6 +143,18 @@ func TestPastilles(t *testing.T) {
 	}
 }
 
+// Remplacement : le score avant et après, sur sa propre ligne sous les sous-titres.
+func TestScoreAvantApres(t *testing.T) {
+	ev, _ := Def("import_upgrade")
+	m := Message{Event: ev.ID, Title: "Dune", Fields: []Field{
+		{Key: "quality", Value: "WEBDL-1080p"}, {Key: "languages", Value: "Français"}, {Key: "subtitles", Value: "Français"},
+		{Key: "score", Value: "50 → 2950"}}}
+	got := Build(ev, m)["embeds"].([]any)[0].(map[string]any)["description"]
+	if want := "WEBDL\u20111080p\nAudio\u00a0🇫🇷\nSous\u2011titres\u00a0🇫🇷\nScore\u00a050\u00a0→\u00a02950"; got != want {
+		t.Fatalf("description = %q", got)
+	}
+}
+
 func TestClip(t *testing.T) {
 	if got := clip(strings.Repeat("é", 300), 256); len([]rune(got)) != 256 {
 		t.Fatal("troncature en caractères, pas en octets")

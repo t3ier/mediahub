@@ -90,7 +90,7 @@ var eventLabels = map[string]string{
 	"grabbed": "Téléchargement lancé", "download_completed": "Téléchargement terminé", "imported": "Importé",
 	"download_failed": "Téléchargement ou import échoué", "grab_failed": "Envoi à qBittorrent échoué", "quarantine": "Mis en quarantaine",
 	"blocklisted": "Release bloquée", "duplicate_skipped": "Doublon non importé", "seed_done": "Partage terminé, torrent retiré",
-	"removed": "Téléchargement retiré ou relancé à la main", "added": "Média ajouté au suivi", "media_deleted": "Média supprimé",
+	"removed": "Téléchargement retiré ou relancé à la main", "search": "Recherche lancée à la main", "added": "Média ajouté au suivi", "media_deleted": "Média supprimé",
 	"media_moved": "Dossier du média déplacé", "media_move_failed": "Déplacement de dossier échoué", "file_deleted": "Fichier supprimé",
 	"renamed": "Fichiers renommés", "config": "Réglage importé", "config_edit": "Réglage modifié", "task_edit": "Tâche planifiée modifiée",
 	"task_run": "Tâche lancée à la main", "restore": "Sauvegarde restaurée", "system": "Service mediahub",

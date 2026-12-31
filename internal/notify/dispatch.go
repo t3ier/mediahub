@@ -110,7 +110,7 @@ func inQuiet(h, from, to int) bool {
 }
 
 // Intitulé des informations dont la valeur seule serait ambiguë (« Français » : audio ou sous-titres ?).
-var pillMark = map[string]string{"languages": "Audio ", "subtitles": "Sous-titres ", "seed": "Seed "}
+var pillMark = map[string]string{"languages": "Audio ", "subtitles": "Sous-titres ", "seed": "Seed ", "score": "Score "}
 
 // insecable empêche Discord de couper une information en fin de ligne (espaces et traits d'union insécables).
 var insecable = strings.NewReplacer(" ", "\u00a0", "-", "\u2011")
@@ -138,7 +138,7 @@ const phraseMax = 140
 // la phrase d'explication s'il y en a une. Même présentation pour toutes les notifications, avec l'essentiel seulement,
 // et aucun caractère de mise en forme : l'aperçu du téléphone les montrerait tels quels.
 func description(m Message) string {
-	var infos, voix, phrases []string
+	var infos, voix, suite, phrases []string
 	item := func(v string) string { return insecable.Replace(escMD(v)) } // jamais coupé en fin de ligne
 	for _, f := range m.Fields {
 		if f.Value == "" {
@@ -150,6 +150,8 @@ func description(m Message) string {
 			phrases = append(phrases, escMD(clip(v, phraseMax)))
 		case "languages", "subtitles":
 			voix = append(voix, item(pillMark[f.Key]+langues(v)))
+		case "score": // remplacement : score avant et après, sous les sous-titres
+			suite = append(suite, item(pillMark[f.Key]+v))
 		default:
 			infos = append(infos, item(pillMark[f.Key]+v))
 		}
@@ -162,6 +164,7 @@ func description(m Message) string {
 		lines = append(lines, strings.Join(infos, " - "))
 	}
 	lines = append(lines, voix...) // audio et sous-titres : chacun sa ligne
+	lines = append(lines, suite...)
 	return clip(strings.Join(append(lines, phrases...), "\n"), 2000)
 }
 

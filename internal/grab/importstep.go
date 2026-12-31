@@ -181,7 +181,7 @@ func (s *Service) importOne(id int, contentPath string, now time.Time) error {
 	_, _ = s.DB.Exec(`DELETE FROM setting WHERE key=?`, manualKey(id))
 	s.checkAudio(mediaID)
 	s.event(now, kind, media, "imported", title, importDetail(res))
-	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs)
+	s.emitImport(kind, media, title, "", prev, quality, score, size, langs, audio, subs, indexer)
 	return nil
 }
 

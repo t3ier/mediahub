@@ -233,16 +233,14 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 		s.notFound(w, r, sess)
 		return
 	}
-	if t.Kind == "series" && r.FormValue("saison") == "" { // une série se cherche à la main par saison (0 : spéciaux) ou par épisode
-		http.Redirect(w, r, fmt.Sprintf("/media/%d", id), http.StatusSeeOther)
-		return
-	}
 	d := searchData{MediaID: id, Title: t.Title, Season: season, Back: fmt.Sprintf("/media/%d", id)}
 	switch {
 	case season > 0 && len(eps) == 1:
 		d.Scope, d.Episode = fmt.Sprintf("saison %d, épisode %d", season, eps[0]), eps[0]
 	case season > 0:
 		d.Scope = fmt.Sprintf("saison %d", season)
+	case t.Kind == "series" && r.FormValue("saison") == "": // toute la série : intégrales, packs et épisodes de chaque saison
+		d.Scope = "série entière"
 	}
 	t.Packs = t.Kind == "series"                     // les intégrales contiennent aussi la saison
 	fragment := r.URL.Query().Get("fragment") == "1" // popup de la fiche : seulement le tableau
@@ -414,7 +412,40 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 	if len(errs) > 0 {
 		msg += fmt.Sprintf(" %d indexeur(s) en erreur.", len(errs))
 	}
+	s.traceSearch(t, start, found, grabbed, errs)
 	redirectMsg(w, r, back, msg)
+}
+
+// traceSearch écrit dans l'historique ce qu'a donné une recherche lancée à la main : une recherche de série tourne en
+// arrière-plan, et sans cette ligne son résultat ne se verrait nulle part.
+func (s *Server) traceSearch(t search.Target, start string, found, grabbed int, errs []error) {
+	title := t.Title
+	switch {
+	case t.Kind != "series":
+	case t.Season > 0 && len(t.Episodes) == 1:
+		title += fmt.Sprintf(", S%02dE%02d", t.Season, t.Episodes[0])
+	case t.Season > 0:
+		title += fmt.Sprintf(", saison %d", t.Season)
+	default:
+		title += ", série entière"
+	}
+	detail := fmt.Sprintf("%d release(s) acceptable(s), %d téléchargement(s) lancé(s)", found, grabbed)
+	if grabbed == 1 {
+		detail = fmt.Sprintf("%d release(s) acceptable(s), 1 téléchargement lancé", found)
+	}
+	if found == 0 {
+		detail = "Aucune release acceptable"
+		// le motif retenu par la recherche elle-même (le plus large d'abord : série, saison, épisode)
+		var why string
+		if s.Store.DB.QueryRow(`SELECT r.message FROM search_result r JOIN media m ON m.id=r.media_id WHERE m.kind=? AND m.src_id=? AND r.at>=?
+			ORDER BY r.season, r.episode LIMIT 1`, t.Kind, t.SrcID, start).Scan(&why) == nil && why != "" {
+			detail = why
+		}
+	}
+	if len(errs) > 0 {
+		detail += fmt.Sprintf(" ; %d erreur(s) d'indexeur", len(errs))
+	}
+	s.logHistory(t.Kind, t.SrcID, "search", title, detail)
 }
 
 // searchLater lance des recherches automatiques en arrière-plan, l'une après l'autre (jamais deux lots en même temps,
@@ -433,7 +464,9 @@ func (s *Server) searchLater(targets []search.Target) {
 					return
 				}
 			}
+			start := time.Now().UTC().Format(time.RFC3339)
 			found, grabbed, errs := s.Search.AutoSearch(ctx, t)
+			s.traceSearch(t, start, found, grabbed, errs)
 			s.Log.Info("recherche en arrière-plan", "titre", t.Title, "saison", t.Season, "trouvées", found, "lancées", grabbed, "erreurs", len(errs))
 		}
 	}()

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"mediahub/internal/mediainfo"
+	"mediahub/internal/notify"
 	"mediahub/internal/observe"
 	"mediahub/internal/qbit"
 	"mediahub/internal/torrent"
@@ -169,5 +170,45 @@ func TestImportScoreAvantDefinition(t *testing.T) {
 	next, cur := e.svc.ranked("series", 20, 3, 300, ""), e.svc.ranked("series", 20, 5, 200, "")
 	if e.svc.yields(arrival{as: next, pack: true, manual: true}, cur) || !e.svc.yields(arrival{as: next, pack: true}, cur) {
 		t.Error("le score décide pour un choix manuel, le profil pour un pack automatique")
+	}
+}
+
+// Notification d'un remplacement : le score du fichier remplacé et celui du nouveau, bonus d'indexeur compris des deux
+// côtés ; rien pour un simple ajout.
+func TestNotificationScoreAvantApres(t *testing.T) {
+	e, _ := keepEnv(t, 100, 0, 0)
+	var msgs []notify.Message
+	e.svc.Emit = func(m notify.Message) { msgs = append(msgs, m) }
+	score := func(ev string) string {
+		for _, m := range msgs {
+			if m.Event == ev {
+				for _, f := range m.Fields {
+					if f.Key == "score" {
+						return f.Value
+					}
+				}
+				return "(aucun)"
+			}
+		}
+		return "(pas de notification)"
+	}
+	if err := e.svc.ManualGrab(context.Background(), scored(e.seriesCand("/a.torrent", "Ma.Serie.S01E01.1080p.WEB-DL-GRP", 1, []int{1}), 300), e.now); err != nil {
+		t.Fatal(err)
+	}
+	if state, detail := e.arrive("Ma.Serie.S01E01.1080p.WEB-DL-GRP", "Ma.Serie.S01E01.1080p.WEB-DL-GRP.mkv"); state != "imported" {
+		t.Fatal(state, detail)
+	}
+	if got := score("import_upgrade"); got != "100 → 300" {
+		t.Errorf("remplacement : %q", got)
+	}
+	e, _ = keepEnv(t, 0, 0, 0)
+	msgs = nil
+	e.svc.Emit = func(m notify.Message) { msgs = append(msgs, m) }
+	if err := e.svc.ManualGrab(context.Background(), scored(e.seriesCand("/a.torrent", "Ma.Serie.S01E01.1080p.WEB-DL-GRP", 1, []int{1}), 300), e.now); err != nil {
+		t.Fatal(err)
+	}
+	e.arrive("Ma.Serie.S01E01.1080p.WEB-DL-GRP", "Ma.Serie.S01E01.1080p.WEB-DL-GRP.mkv")
+	if got := score("import"); got != "(aucun)" {
+		t.Errorf("ajout : %q", got)
 	}
 }

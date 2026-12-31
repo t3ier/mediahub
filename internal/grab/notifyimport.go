@@ -105,7 +105,7 @@ func episodeLabel(pl []importer.Placement) string {
 }
 
 // emitImport publie la notification d'ajout (« import ») ou de mise à niveau (« import_upgrade »).
-func (s *Service) emitImport(kind string, media int, release, episodes string, prev prevFile, quality string, score int, size int64, langs, audio, subs string) {
+func (s *Service) emitImport(kind string, media int, release, episodes string, prev prevFile, quality string, score int, size int64, langs, audio, subs, indexer string) {
 	if s.Emit == nil {
 		return
 	}
@@ -125,10 +125,14 @@ func (s *Service) emitImport(kind string, media int, release, episodes string, p
 	if voix == "" {
 		voix = languageLabel(kind, langs)
 	}
-	s.Emit(notify.Message{Event: ev, Title: title, Thumbnail: poster, Fields: []notify.Field{
+	fields := []notify.Field{
 		fld("quality", "Qualité", quality), fld("size", "Taille", humanSize(size)),
 		fld("languages", "Langues", voix), fld("subtitles", "Sous-titres", SubtitleLabel(release, subs)),
-	}})
+	}
+	if prev.has { // remplacement : score avant et après, bonus d'indexeur compris des deux côtés
+		fields = append(fields, fld("score", "Score", fmt.Sprintf("%d → %d", prev.score, score+observe.Bonuses(s.DB)[indexer])))
+	}
+	s.Emit(notify.Message{Event: ev, Title: title, Thumbnail: poster, Fields: fields})
 }
 
 // TrackLanguages nomme les langues de pistes « fre/eng/hrv ». Une langue inconnue n'est pas citée.
