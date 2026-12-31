@@ -946,29 +946,27 @@
     var modele = sel.form && sel.form.querySelector("template[data-episodes]");
     if (!modele || sel.hasAttribute("data-rempli")) return;
     sel.setAttribute("data-rempli", "");
-    var choisi = sel.value, groupes = {}, f = document.createDocumentFragment(), vu = false;
-    modele.content.querySelectorAll("option").forEach(function (o) {
-      var s = o.getAttribute("data-saison"), g = groupes[s];
-      if (!g) { g = groupes[s] = document.createElement("optgroup"); g.label = s; f.appendChild(g); }
-      var c = o.cloneNode(true); if (c.value === choisi) { c.selected = vu = true; } g.appendChild(c);
-    });
-    var tete = sel.options[0];
+    var choisi = sel.value, tete = sel.options[0];
     sel.textContent = "";
-    if (tete && !vu) sel.appendChild(tete); // aucun choix, ou fichier à plusieurs épisodes
-    sel.appendChild(f);
+    sel.appendChild(modele.content.cloneNode(true));
     sel.value = choisi;
+    if (!choisi || sel.value !== choisi) { sel.prepend(tete); sel.value = choisi; } // aucun choix, ou fichier à plusieurs épisodes
   }
   ["pointerdown", "focusin"].forEach(function (ev) {
     document.addEventListener(ev, function (e) { var s = e.target.closest && e.target.closest("select[data-episode], select[data-depart]"); if (s) remplitEpisodes(s); }, true);
   });
+  function episode(li) { var sel = $("select", li); return sel.value ? sel.options[sel.selectedIndex].dataset : 0; }
+  // « Recommandé » (data-mieux) : un seul fichier par épisode ; une ligne sans épisode ferait refuser tout l'envoi
   document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-tout-cocher]");
+    var b = e.target.closest && e.target.closest("[data-cocher]");
     if (!b) return;
-    var cases = $$("input[type=checkbox][name^=importer_]", b.form), tout = !cases.every(function (c) { return c.checked; });
-    cases.forEach(function (c) { // une ligne sans épisode ferait refuser tout l'envoi
-      c.checked = tout && !!c.closest("li").querySelector("select").value;
+    var cases = $$("[name^=importer_]", b.form), coche = function (c) { return c.checked; }, tout = b.value || !cases.every(coche), pris = {};
+    cases.forEach(function (c) {
+      var li = c.closest("li"), d = episode(li), code = $("select", li).value;
+      c.checked = tout && d && (!b.value || d.mieux && !pris[code]);
+      if (c.checked) pris[code] = 1;
     });
-    b.querySelector("span").textContent = tout ? "Tout décocher" : "Tout cocher";
+    $("[data-cocher] span", b.form).textContent = cases.every(coche) ? "Tout décocher" : "Tout cocher";
   });
 
   // tous les fichiers, triés par nom, sur des épisodes qui se suivent à partir de celui choisi
@@ -994,9 +992,12 @@
   document.addEventListener("change", function (e) {
     var sel = e.target;
     if (!sel.matches || !sel.matches("select[data-episode]")) return;
-    var li = sel.closest("li"), o = sel.options[sel.selectedIndex], actuel = o && o.getAttribute("data-actuel");
-    li.querySelector("[data-deja]").hidden = !actuel;
-    li.querySelector("[data-note]").textContent = !sel.value ? "" : actuel ? "Fichier en place : " + actuel : "Épisode sans fichier : il sera ajouté";
+    var li = sel.closest("li"), d = episode(li), p = $$(".badge", li);
+    p[0].hidden = p[1].hidden = !d.ecart;
+    p[1].textContent = d.ecart;
+    p[1].className = "badge " + d.classe;
+    p[2].hidden = !d.note || !!d.ecart;
+    $("[data-note]", li).textContent = d.note || "";
   });
 
   // --- tâches planifiées : suivi en direct, boutons laissés en place ---

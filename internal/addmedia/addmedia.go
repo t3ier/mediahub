@@ -75,7 +75,7 @@ func rawJSON(d *tmdb.Details, srcID int, o Options, folder string) (string, erro
 		clean = parser.CleanSeriesTitle(d.TitleEN)
 	}
 	m := map[string]any{
-		"id": srcID, "title": d.Title, "cleanTitle": clean, "sortTitle": strings.ToLower(d.Title), "originalTitle": d.Original, "year": d.Year,
+		"id": srcID, "title": d.Title, "cleanTitle": clean, "sortTitle": strings.ToLower(d.Title), "originalTitle": d.Original, "titleFR": d.Title, "year": d.Year,
 		"tmdbId": d.ID, "imdbId": d.ImdbID, "runtime": d.Runtime, "overview": d.Overview, "genres": d.Genres, "status": d.Status,
 		"alternateTitles": alts, "qualityProfileId": o.ProfileID, "monitored": o.Monitored, "path": folder, "folderName": folder,
 		"rootFolderPath": o.RootFolder, "originalLanguage": map[string]any{"id": lang.ID, "name": lang.Name},

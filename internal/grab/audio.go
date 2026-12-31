@@ -179,15 +179,9 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 		info.AudioUntagged, _ = stored["audioUntagged"].(bool)
 		_, checked := stored["audioUntagged"]
 		id := func(n string) int { return ids[app+"/"+n] }
-		sansFR := id(fmtSansFR) != 0 && p.Score([]int{id(fmtSansFR)}) != 0
-		french := f.original == "French"
-		vo := ""
-		// profil d'anime (il note le VOSTFR) : MULTi veut dire français et japonais ; ailleurs, français et une autre langue suffisent
-		if f.original == "Japanese" && p.Score([]int{id(fmtVOSTFR)}) > 0 {
-			vo = "jpn"
-		}
-		subs, _ := stored["subtitles"].(string)
-		next := vostfr(audioFormats(cur, info, french, sansFR, id, vo), cur, subs, vo, id)
+		rules := newAudioRules(p, f.original, id)
+		info.Subtitles, _ = stored["subtitles"].(string)
+		next := rules.apply(cur, info)
 		// un relevé ancien ne signalait pas les pistes sans langue, ou il n'y en a pas : relire le fichier avant d'agir
 		if s.Probe != nil && (info.AudioLanguages == "" || !checked && !slices.Equal(next, cur)) {
 			fresh, err := s.Probe(f.path+"/"+f.rel, f.scene)
@@ -195,7 +189,7 @@ func (s *Service) CheckAudio(mediaID int64, dryRun bool) ([]AudioFix, error) {
 				continue
 			}
 			info = *fresh
-			next = vostfr(audioFormats(cur, info, french, sansFR, id, vo), cur, info.Subtitles, vo, id)
+			next = rules.apply(cur, info)
 			if !dryRun {
 				_, _ = s.DB.Exec(`UPDATE media_file SET media_info=? WHERE id=?`, infoJSON(fresh), f.id)
 			}

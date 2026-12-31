@@ -32,6 +32,7 @@ type Series struct {
 	Year      int
 	TvdbID    int
 	Runtime   int
+	French    string         // titre français nettoyé, essayé en dernier
 	Alias     map[string]int // titre alternatif nettoyé → saison de scène (-1 : toutes)
 	Arcs      []Arc          // noms d'arcs qui désignent une saison
 	ProfileID int
@@ -72,6 +73,7 @@ func (l *Library) AddSeries(raw []byte) error {
 	var in struct {
 		ID              int       `json:"id"`
 		Title           string    `json:"title"`
+		TitleFR         string    `json:"titleFR"`
 		CleanTitle      string    `json:"cleanTitle"`
 		Year            int       `json:"year"`
 		TvdbID          int       `json:"tvdbId"`
@@ -90,7 +92,7 @@ func (l *Library) AddSeries(raw []byte) error {
 	}
 	s := &Series{ID: in.ID, Title: in.Title, Clean: in.CleanTitle, Year: in.Year, TvdbID: in.TvdbID, Runtime: in.Runtime,
 		ProfileID: in.ProfileID, Monitored: in.Monitored, Anime: in.SeriesType == "anime", OrigLang: in.OriginalLang.ID,
-		Alias: map[string]int{}}
+		French: strings.ToLower(parser.CleanSeriesTitle(in.TitleFR)), Alias: map[string]int{}}
 	for _, a := range in.AlternateTitles {
 		season := -1
 		if a.SceneSeason != nil {
@@ -112,6 +114,7 @@ func (l *Library) AddMovie(raw []byte) error {
 		Title           string    `json:"title"`
 		CleanTitle      string    `json:"cleanTitle"`
 		OriginalTitle   string    `json:"originalTitle"`
+		TitleFR         string    `json:"titleFR"`
 		Year            int       `json:"year"`
 		SecondaryYear   int       `json:"secondaryYear"`
 		TmdbID          int       `json:"tmdbId"`
@@ -135,6 +138,9 @@ func (l *Library) AddMovie(raw []byte) error {
 	}
 	for _, a := range in.AlternateTitles {
 		m.AltClean[parser.CleanMovieTitle(a.Title)] = true
+	}
+	if in.TitleFR != "" {
+		m.AltClean[parser.CleanMovieTitle(in.TitleFR)] = true
 	}
 	l.Movies = append(l.Movies, m)
 	return nil
@@ -195,6 +201,17 @@ func (l *Library) MatchSeries(seriesTitle string, titleWithoutYear string, year 
 		if len(found) == 1 {
 			return found[0], ByTitle
 		}
+	}
+	// titre français, avec ou sans l'année (« L Attaque des Titans 2013 »)
+	var french []*Series
+	bare := strings.ToLower(parser.CleanSeriesTitle(titleWithoutYear))
+	for _, s := range l.Series {
+		if s.French != "" && (s.French == strings.ToLower(clean) || year > 0 && s.Year == year && s.French == bare) {
+			french = append(french, s)
+		}
+	}
+	if len(french) == 1 {
+		return french[0], ByAlias
 	}
 	return nil, ""
 }

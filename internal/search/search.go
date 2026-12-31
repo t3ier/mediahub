@@ -376,6 +376,7 @@ func TargetFor(db *sql.DB, mediaID int64, season int, episodes []int) (Target, b
 	}
 	var o struct {
 		OriginalTitle string `json:"originalTitle"`
+		TitleFR       string `json:"titleFR"`
 	}
 	_ = json.Unmarshal([]byte(raw), &o)
 	if o.OriginalTitle != "" {
@@ -384,6 +385,9 @@ func TargetFor(db *sql.DB, mediaID int64, season int, episodes []int) (Target, b
 	base := path.Base(strings.ReplaceAll(pathS, `\`, "/"))
 	if i := strings.Index(base, " ("); i > 0 {
 		t.Alt = append(t.Alt, base[:i])
+	}
+	if o.TitleFR != "" { // un tracker français nomme souvent ses releases ainsi (« L'Attaque des Titans »)
+		t.Alt = append(t.Alt, o.TitleFR)
 	}
 	return t, true
 }

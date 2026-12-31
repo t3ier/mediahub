@@ -1,3 +1,4 @@
+{{define "compare"}}{{if .Exists}} data-ecart="{{.Gap}}" data-classe="{{.Class}}"{{end}}{{if .Better}} data-mieux="1"{{end}}{{if .Known}} data-note="{{.Text}}"{{end}}{{end}}
 {{define "content"}}
 {{with .Data}}
 <h1 class="sr-only">Résoudre</h1>
@@ -6,14 +7,14 @@
 <p class="{{if eq .State "failed"}}texte-danger{{else}}warn{{end}}">{{maj .Reason}}</p>
 {{if .Match}}<form method="post" action="/activite/resoudre" class="pile"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
 <p class="muted">Cochez les fichiers à importer et corrigez le numéro d'épisode si besoin. Un fichier coché remplace celui en place.</p>
-<div class="choix"><button type="button" class="btn-secondaire btn-s" data-tout-cocher>{{icon "ok"}}<span>Tout cocher</span></button></div>
+<div class="ordre-sens"><button type="button" class="btn-secondaire btn-s" data-cocher>{{icon "ok"}}<span>Tout cocher</span></button><button type="button" class="btn-secondaire btn-s" data-cocher value="mieux" title="Coche les épisodes sans fichier, mieux notés que le fichier en place, ou au même score en meilleure qualité">{{icon "cible"}}Recommandé</button></div>
 <div class="ordre"><label>Associer dans l'ordre à partir de <select class="select-s" data-depart autocomplete="off"><option value="{{.Depart}}" selected>{{.Depart}}</option></select></label>
   <div class="ordre-sens"><button type="button" class="btn-secondaire btn-s" data-associer="1">Du premier au dernier</button><button type="button" class="btn-secondaire btn-s" data-associer="-1">Du dernier au premier</button></div></div>
-<template data-episodes>{{range .Episodes}}<option value="{{.Code}}" data-saison="{{.Season}}"{{with .Current}} data-actuel="{{.}}"{{end}}>{{.Code}}</option>{{end}}</template>
+<template data-episodes>{{range $i, $e := .Episodes}}{{if .Season}}{{if $i}}</optgroup>{{end}}<optgroup label="{{.Season}}">{{end}}<option value="{{.Code}}"{{template "compare" .Compare}}>{{.Code}}</option>{{end}}{{if .Episodes}}</optgroup>{{end}}</template>
 <ul class="associations">{{range $i, $f := .Files}}<li>
   <input type="checkbox" name="importer_{{$i}}" value="1"{{if $f.Import}} checked{{end}} aria-label="Importer {{$f.Name}}">
-  <div><span class="mono coupe">{{$f.Name}}</span>{{if $f.Current}}<span class="badge info" data-deja>Épisode déjà importé</span>{{else}}<span class="badge info" data-deja hidden>Épisode déjà importé</span>{{end}}<span class="muted" data-note>{{maj $f.Note}}{{if $f.Current}} ({{$f.Current}}){{end}}</span></div>
-  <input type="hidden" name="fichier" value="{{$f.Name}}"><select name="code_{{$i}}" data-episode aria-label="Épisode de {{$f.Name}}" autocomplete="off">{{if $f.Code}}<option value="{{$f.Code}}" selected>{{$f.Code}}</option>{{else}}<option value="" selected>Choisir un épisode</option>{{end}}</select>
+  <div><span class="mono coupe">{{$f.Name}}</span><div class="pastilles"><span class="badge info" data-deja{{if not $f.Exists}} hidden{{end}}>Épisode déjà importé</span><span class="badge {{$f.Class}}" data-scores title="Score du fichier en place, puis score de cette release"{{if not $f.Exists}} hidden{{end}}>{{$f.Gap}}</span><span class="badge" data-aucun{{if or $f.Exists (not $f.Known)}} hidden{{end}}>Pas d'épisode existant</span></div><span class="muted" data-note>{{maj $f.Note}}</span></div>
+  <input type="hidden" name="fichier" value="{{$f.Name}}"><select name="code_{{$i}}" data-episode aria-label="Épisode de {{$f.Name}}" autocomplete="off">{{if $f.Code}}<option value="{{$f.Code}}" selected{{template "compare" $f.Compare}}>{{$f.Code}}</option>{{else}}<option value="" selected>Choisir un épisode</option>{{end}}</select>
 </li>{{end}}</ul>
 <div class="choix"><button type="submit" name="action" value="associer">{{icon "importe"}}Importer les fichiers cochés</button></div>
 </form>

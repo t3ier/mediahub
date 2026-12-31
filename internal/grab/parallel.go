@@ -145,13 +145,8 @@ func (s *Service) superseded(id, other int, kind string, media int) bool {
 
 // replacesFile : le téléchargement surclasse le fichier de la bibliothèque à ce chemin.
 func (s *Service) replacesFile(mediaID int64, rel, kind string, media, qualityID, score int, indexer string) bool {
-	var q, sc int
-	var from string
-	if s.DB.QueryRow(`SELECT COALESCE(json_extract(f.raw,'$.quality.quality.id'),0), f.custom_format_score, `+observe.FileIndexer+`
-		FROM media_file f JOIN media m ON m.id=f.media_id WHERE f.media_id=? AND f.relative_path=?`, mediaID, rel).Scan(&q, &sc, &from) != nil {
-		return false
-	}
-	return s.beats(s.ranked(kind, media, qualityID, score, indexer), s.ranked(kind, media, q, sc, from))
+	cur, ok := s.owned(mediaID, rel, kind, media)
+	return ok && s.beats(s.ranked(kind, media, qualityID, score, indexer), cur)
 }
 
 // dropKept termine un téléchargement qui n'apporte rien : suivi comme importé, le torrent finit son partage.

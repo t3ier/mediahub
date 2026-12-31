@@ -15,6 +15,7 @@ import (
 	"mediahub/internal/feed"
 	"mediahub/internal/observe"
 	"mediahub/internal/search"
+	"mediahub/internal/tmdb"
 )
 
 // profileOf rend le profil de qualité d'une décision (Sonarr pour les séries, Radarr pour les films), ou nil.
@@ -44,12 +45,44 @@ func qualitySource(env *decide.Env, r *decide.Result) int {
 	return 0
 }
 
+// withFrench complète la cible avec le titre français du média, lu une seule fois sur TMDB puis gardé dans sa fiche.
+// Une panne de TMDB n'empêche pas la recherche : le titre sera redemandé à la suivante.
+func (r *Runner) withFrench(ctx context.Context, t search.Target) search.Target {
+	var id int64
+	var tmdbID int
+	if r.Store.DB.QueryRow(`SELECT id, tmdb_id FROM media WHERE kind=? AND src_id=? AND COALESCE(tmdb_id,0)>0
+		AND json_extract(raw,'$.titleFR') IS NULL`, t.Kind, t.SrcID).Scan(&id, &tmdbID) != nil {
+		return t // déjà connu (TargetFor l'a mis dans la cible) ou média sans fiche TMDB
+	}
+	c := r.TMDB
+	if c == nil {
+		key, err := r.Cfg.TMDBKey()
+		if err != nil || key == "" {
+			return t
+		}
+		c = tmdb.New(key)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	title, err := c.TitleFR(ctx, t.Kind, tmdbID)
+	if err != nil {
+		r.Log.Debug("titre français indisponible", "titre", t.Title, "err", err)
+		return t
+	}
+	_, _ = r.Store.DB.Exec(`UPDATE media SET raw=json_set(raw,'$.titleFR',?) WHERE id=?`, title, id)
+	if title != "" {
+		t.Alt = append(slices.Clone(t.Alt), title)
+	}
+	return t
+}
+
 // Search interroge les indexeurs de la recherche automatique pour une cible.
 func (r *Runner) Search(ctx context.Context, t search.Target) ([]search.Result, []error) {
 	key, err := r.Cfg.ProwlarrKey()
 	if err != nil {
 		return nil, []error{err}
 	}
+	t = r.withFrench(ctx, t) // avant la lecture des règles, qui reconnaissent aussi ce titre
 	env, err := observe.LoadEnv(r.Store.DB)
 	if err != nil {
 		return nil, []error{err}
@@ -79,6 +112,7 @@ func (r *Runner) SearchStream(ctx context.Context, t search.Target, emit func([]
 		emit(nil, err)
 		return
 	}
+	t = r.withFrench(ctx, t)
 	env, err := observe.LoadEnv(r.Store.DB)
 	if err != nil {
 		emit(nil, err)
@@ -354,6 +388,7 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 	if err != nil {
 		return 0, 0, append(errs, err)
 	}
+	t = r.withFrench(ctx, t)
 	shared, err := observe.LoadEnv(db)
 	if err != nil {
 		return 0, 0, append(errs, err)

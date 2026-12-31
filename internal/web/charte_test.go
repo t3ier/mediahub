@@ -209,10 +209,11 @@ func TestCharteFocusEtLisibilite(t *testing.T) {
 	}
 }
 
+// « → » est permis : il relie une valeur à celle qui la remplace (« 2550 → 2850 »).
 func TestCharteTexteSansSeparateurDecoratif(t *testing.T) {
 	for _, p := range files(t, "templates", ".html") {
 		s := read(t, p)
-		for _, bad := range []string{" · ", "→", "←"} {
+		for _, bad := range []string{" · ", "←"} {
 			if strings.Contains(s, bad) {
 				t.Errorf("%s : %q interdit (une information par ligne ou par cellule : liste de définitions, virgule ou colonne)", p, bad)
 			}

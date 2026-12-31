@@ -297,6 +297,19 @@ func (c *Client) Episodes(ctx context.Context, tvID int) ([]Episode, error) {
 	return out, nil
 }
 
+// TitleFR lit le titre français d'un film ou d'une série : celui que portent les releases des trackers français.
+func (c *Client) TitleFR(ctx context.Context, kind string, id int) (string, error) {
+	path := fmt.Sprintf("/movie/%d", id)
+	if kind == "series" {
+		path = fmt.Sprintf("/tv/%d", id)
+	}
+	var d struct{ Title, Name string }
+	if err := c.getQ(ctx, path, "fr-FR", nil, &d); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(d.Title + d.Name), nil
+}
+
 // OverviewFR lit le résumé en français d'un film ou d'une série. tmdbID nul : la série est retrouvée par son
 // identifiant TVDB. Une chaîne vide veut dire « pas de résumé français sur TMDB ».
 func (c *Client) OverviewFR(ctx context.Context, kind string, tmdbID, tvdbID int) (string, error) {

@@ -18,6 +18,7 @@ import (
 	"mediahub/internal/notify"
 	"mediahub/internal/observe"
 	"mediahub/internal/store"
+	"mediahub/internal/tmdb"
 )
 
 type Runner struct {
@@ -44,6 +45,7 @@ type Runner struct {
 	autoMu sync.Mutex
 	auto   *grab.Service
 	Log    *slog.Logger
+	TMDB   *tmdb.Client // nil : créé avec la clé de la configuration
 	// Version du binaire et adresse de l'API GitHub (vide : api.github.com), pour la recherche de mise à jour.
 	Version, UpdateAPI string
 	Now                func() time.Time

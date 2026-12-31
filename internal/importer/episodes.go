@@ -50,6 +50,8 @@ type EpisodeInput struct {
 	Manual map[string][][2]int
 	// SameName dit si le nouveau doit remplacer le fichier en place qui porte le même nom (nil : quarantaine).
 	SameName func(old string) bool
+	// Keep dit si cette vidéo doit être laissée : un des épisodes qu'elle porte a déjà un meilleur fichier. Peut être nil.
+	Keep func(path string, eps []EpisodeRef) bool
 }
 
 // Placement : un fichier vidéo importé (ou à importer) et les épisodes qu'il couvre.
@@ -221,6 +223,10 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 		}
 		if len(unknown) > 0 {
 			return nil, &ErrQuarantine{Reason: fmt.Sprintf("épisode S%02dE%02d absent de la liste des épisodes (%s)", season, unknown[0], name)}
+		}
+		if in.Keep != nil && in.Keep(v.path, eps) {
+			res.Skipped, kept = append(res.Skipped, name), kept+1
+			continue
 		}
 		for _, e := range eps {
 			k := [2]int{e.Season, e.Number}

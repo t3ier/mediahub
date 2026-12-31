@@ -200,7 +200,9 @@ Ce que les tests ne voient pas se contrôle à l'œil avant de livrer : captures
 - **Recherche interactive** : au survol du score ou des motifs (au toucher sur téléphone), la même infobulle, une étiquette par format personnalisé (« Nom +900 ») ou par motif de rejet.
 - **Français exigé** : si le profil pénalise l’absence de français, un fichier sans piste française part en quarantaine avant que l’ancien soit touché (« Résoudre » permet de forcer).
 - **MULTi d’un anime** : français et japonais ; français et anglais seuls ne valent pas MULTi.
-- **Résoudre** : bouton « Tout cocher », listes des épisodes réels, pastille « Épisode déjà importé ».
+- **Résoudre** : boutons « Tout cocher » et « Recommandé » (sans fichier, meilleur score, ou même score et meilleure qualité ; coché d'avance), listes des épisodes réels. Pastilles : « Épisode déjà importé » suivie de « score en place → nouveau score » (verte si le score monte, rouge s'il baisse, neutre à égalité), ou « Pas d'épisode existant ».
+- **Flèche « → »** : permise entre une valeur et celle qui la remplace, pas comme décoration.
+- **Import d'épisodes** : un fichier en place mieux noté n'est jamais remplacé, sauf si le profil tolère une baisse (recherche automatique seulement). Une release choisie à la main dont aucun épisode ne convient attend dans « Résoudre ».
 - **Comptes** : « Administrateur » (tous les droits) ou « Membre » (ajout et recherche automatique, le reste en lecture seule). Réglages › Comptes.
 - **MULTi à prouver** : sans mention du français, groupe français connu ou indexeur français, « MULTi » ne compte pas.
 - **Comptes** : tableau et fenêtres « Ajouter »/« Modifier », comme les indexeurs.

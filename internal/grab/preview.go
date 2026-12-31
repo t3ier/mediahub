@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"mediahub/internal/importer"
-	"mediahub/internal/observe"
 	"mediahub/internal/renumber"
 )
 
@@ -113,10 +112,9 @@ func (s *Service) manual(id int) map[string][][2]int {
 
 // FileMatch : ce que l'import ferait d'un fichier du téléchargement.
 type FileMatch struct {
-	Code    string // « S23E01 » ; vide : non reconnu
-	Current string // fichier en place pour cet épisode
-	Note    string
-	Import  bool // nouveau, ou meilleur que le fichier en place
+	Code   string // « S23E01 » ; vide : non reconnu
+	Note   string
+	Import bool // nouveau, ou meilleur que le fichier en place
 }
 
 // Preview dit, fichier par fichier, ce que mediahub a reconnu et ce qu'il remplacerait.
@@ -139,7 +137,6 @@ func (s *Service) Preview(id int, names []string) ([]FileMatch, error) {
 	if season.Valid {
 		in.Wanted = []importer.EpisodeRef{{Season: int(season.Int64)}}
 	}
-	bonus := observe.FileBonuses(s.DB, mediaID)
 	out := make([]FileMatch, len(names))
 	for i, name := range names {
 		m := &out[i]
@@ -150,27 +147,26 @@ func (s *Service) Preview(id int, names []string) ([]FileMatch, error) {
 			m.Note = strings.TrimSuffix(m.Note, " ("+name+")")
 			continue
 		}
+		better := len(numbers) > 0 // un fichier à plusieurs épisodes n'est importé que si aucun n'y perd
 		for _, n := range numbers {
 			e, ok := known[[2]int{se, n}]
 			m.Code += fmt.Sprintf("E%02d", n)
 			if !ok {
-				m.Note = "cet épisode n'existe pas dans la série"
+				m.Note, better = "cet épisode n'existe pas dans la série", false
 				continue
 			}
-			var rel, quality string
-			var sc int
-			var fid int64
-			if e.fileSrc == 0 || s.DB.QueryRow(`SELECT id, relative_path, quality, custom_format_score FROM media_file WHERE media_id=? AND src_id=?`, mediaID, e.fileSrc).Scan(&fid, &rel, &quality, &sc) != nil {
-				m.Note, m.Import = "épisode sans fichier : il sera ajouté", true
+			var rel string
+			if e.fileSrc == 0 || s.DB.QueryRow(`SELECT relative_path FROM media_file WHERE media_id=? AND src_id=?`, mediaID, e.fileSrc).Scan(&rel) != nil {
+				m.Note = "épisode sans fichier : il sera ajouté"
 				continue
 			}
-			m.Current = fmt.Sprintf("%s, score %d", quality, sc+bonus[fid])
 			if s.replacesFile(mediaID, rel, "series", media, qid, score, indexer) {
-				m.Note, m.Import = "remplacera le fichier en place", true
+				m.Note = "remplacera le fichier en place"
 			} else {
-				m.Note = "le fichier en place est au moins aussi bon"
+				m.Note, better = "le fichier en place est au moins aussi bon", false
 			}
 		}
+		m.Import = better
 		if m.Code != "" {
 			m.Code = fmt.Sprintf("S%02d%s", se, m.Code)
 		}

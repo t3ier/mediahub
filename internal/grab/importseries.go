@@ -88,7 +88,8 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	const kind = "series"
 	var seasonN sql.NullInt64
 	var epsJSON, seasonsJSON string
-	if err := s.DB.QueryRow(`SELECT season, episodes, seasons FROM download WHERE id=?`, id).Scan(&seasonN, &epsJSON, &seasonsJSON); err != nil {
+	var picked bool
+	if err := s.DB.QueryRow(`SELECT season, episodes, seasons, manual FROM download WHERE id=?`, id).Scan(&seasonN, &epsJSON, &seasonsJSON, &picked); err != nil {
 		return err
 	}
 	var packSeasons []int // pack de plusieurs saisons : seules ces saisons sont visées
@@ -136,16 +137,28 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 	if aimed > 0 && len(wanted) == 0 {
 		return s.dropSuperseded(id, kind, media, title, now)
 	}
-	// un pack (saison ou intégrale) ne remplace un fichier en place que s'il le surclasse ; les autres ne bougent pas
-	if len(nums) == 0 && manual == nil {
-		wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
-			src := known[[2]int{w.Season, w.Number}].fileSrc
-			var rel string
-			return src != 0 && s.DB.QueryRow(`SELECT relative_path FROM media_file WHERE media_id=? AND src_id=?`, mediaID, src).Scan(&rel) == nil &&
-				!s.replacesFile(mediaID, rel, kind, media, qid, score, indexer)
-		})
+	// un fichier en place mieux noté ne bouge pas (voir yields)
+	next := arrival{as: s.ranked(kind, media, qid, score, indexer), pack: len(nums) == 0, manual: picked}
+	left := map[[2]int]bool{} // épisodes dont le fichier en place reste
+	differs := false          // l'un d'eux a un autre score que le téléchargement
+	stays := func(season, number int, a arrival) bool {
+		src := known[[2]int{season, number}].fileSrc
+		var rel string
+		if src == 0 || s.DB.QueryRow(`SELECT relative_path FROM media_file WHERE media_id=? AND src_id=?`, mediaID, src).Scan(&rel) != nil || Gone(mpath, rel) {
+			return false
+		}
+		cur, ok := s.owned(mediaID, rel, kind, media)
+		if !ok || !s.yields(a, cur) {
+			return false
+		}
+		left[[2]int{season, number}] = true
+		differs = differs || total(a.as) != total(cur)
+		return true
+	}
+	if manual == nil {
+		wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool { return stays(w.Season, w.Number, next) })
 		if aimed > 0 && len(wanted) == 0 {
-			return s.dropKept(id, kind, media, title, now)
+			return s.dropWorse(id, next, differs, kind, media, title, now)
 		}
 	}
 	// fichiers actuels des épisodes visés
@@ -190,6 +203,26 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		rel, err := filepath.Rel(mpath, old)
 		return manual != nil || err == nil && s.replacesFile(mediaID, filepath.ToSlash(rel), kind, media, qid, score, indexer)
 	}
+	var fmts, heardFmts []int
+	_ = json.Unmarshal([]byte(formats), &fmts)
+	heardScore := score // le plus bas score d'une vidéo laissée à cause de ses pistes
+	if manual == nil {
+		rules := s.seriesAudioRules(mediaID)
+		in.Keep = func(path string, eps []importer.EpisodeRef) bool {
+			if !slices.ContainsFunc(eps, func(e importer.EpisodeRef) bool { return known[[2]int{e.Season, e.Number}].fileSrc != 0 }) {
+				return false
+			}
+			a, f := s.heard(rules, next, fmts, path)
+			keep := false
+			for _, e := range eps { // un fichier double ne passe que si aucun de ses épisodes n'y perd
+				keep = stays(e.Season, e.Number, a) || keep
+			}
+			if keep && a.as.Result.Score < heardScore {
+				heardScore, heardFmts = a.as.Result.Score, f
+			}
+			return keep
+		}
+	}
 	read := 0 // fichiers dont les pistes ont été lues
 	in.Progress = func(done, total int) { step(id, 70, 90, done, total) }
 	if s.Probe != nil {
@@ -226,7 +259,12 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		s.emit("manual_interaction", kind, media, title, fld("reason", "Raison", q.Reason))
 		return nil
 	case errors.Is(err, importer.ErrKept):
-		return s.dropKept(id, kind, media, title, now)
+		if heardFmts != nil { // « Résoudre » montre le score réel, pas celui que le titre annonçait
+			if _, err := s.DB.Exec(`UPDATE download SET score=?, formats=? WHERE id=?`, heardScore, ints(heardFmts), id); err != nil {
+				return err
+			}
+		}
+		return s.dropWorse(id, next, differs, kind, media, title, now)
 	case errors.Is(err, importer.ErrNoVideo):
 		s.fail(now, id, kind, media, title, "", "", "aucune vidéo exploitable dans le téléchargement")
 		return nil
@@ -239,6 +277,9 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		replaced = append(replaced, p.Replaced...)
 	}
 	detail := fmt.Sprintf("%d fichier(s); %d remplacé(s) supprimé(s); %d ignoré(s)", len(res.Placed), len(replaced), len(res.Skipped))
+	if len(left) > 0 {
+		detail += fmt.Sprintf("; %d épisode(s) laissé(s) : fichier en place au moins aussi bon", len(left))
+	}
 	if s.ImportMode == ModeDryRun {
 		var n int
 		_ = s.DB.QueryRow(`SELECT COUNT(*) FROM history WHERE event='dry_run_import' AND title=?`, title).Scan(&n)

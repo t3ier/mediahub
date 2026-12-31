@@ -22,13 +22,41 @@ import (
 // issues possibles, sans passer par le serveur.
 
 type stuckFile struct {
-	Name, Size          string
-	Code, Current, Note string // série en quarantaine : ce que l'import ferait de ce fichier
-	Import              bool
+	Name, Size string
+	Code, Note string // série en quarantaine : ce que l'import ferait de ce fichier
+	Import     bool
+	Compare
+}
+
+// Compare : le fichier en place d'un épisode face à ce téléchargement.
+type Compare struct {
+	Known  bool // épisode de la série
+	Exists bool // il a déjà un fichier sur le disque
+	Old    int  // score de ce fichier
+	New    int  // score de ce téléchargement
+	Text   string
+	Better bool // recommandé : rien en place, meilleur score, ou même score et meilleure qualité
 }
 
 // stuckEpisode : un épisode réel de la série, proposé dans les listes.
-type stuckEpisode struct{ Code, Season, Current string }
+func (c Compare) Gap() string { return fmt.Sprintf("%d → %d", c.Old, c.New) }
+
+// Class : pastille verte si le score monte, rouge s'il baisse, neutre à égalité.
+func (c Compare) Class() string {
+	switch {
+	case c.New > c.Old:
+		return "ok"
+	case c.New < c.Old:
+		return "err"
+	}
+	return ""
+}
+
+type stuckEpisode struct {
+	Code   string
+	Season string // titre du groupe, sur le premier épisode de chaque saison
+	Compare
+}
 
 type stuckData struct {
 	ID                             int
@@ -91,34 +119,49 @@ func (s *Server) matchFiles(d *stuckData) {
 		return
 	}
 	for i, m := range found {
-		videos[i].Code, videos[i].Current, videos[i].Note, videos[i].Import = m.Code, m.Current, m.Note, m.Import
+		videos[i].Code, videos[i].Note = m.Code, m.Note
 	}
 	d.Files, d.Match = videos, true
 }
 
 // seriesEpisodes : tous les épisodes connus de la série, dans l'ordre.
-func (s *Server) seriesEpisodes(media int) (out []stuckEpisode) {
+func (s *Server) seriesEpisodes(media, score int, better func(qualityID, total int) bool) (out []stuckEpisode) {
 	var mediaID int64
-	_ = s.Store.DB.QueryRow(`SELECT id FROM media WHERE kind='series' AND src_id=?`, media).Scan(&mediaID)
+	var dir string
+	_ = s.Store.DB.QueryRow(`SELECT id, path FROM media WHERE kind='series' AND src_id=?`, media).Scan(&mediaID, &dir)
 	bonus := observe.FileBonuses(s.Store.DB, mediaID)
-	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(f.id,0), COALESCE(f.quality,''), COALESCE(f.custom_format_score,0) FROM episode e JOIN media m ON m.id=e.media_id
+	rows, err := s.Store.DB.Query(`SELECT e.season, e.number, COALESCE(f.id,0), COALESCE(f.quality,''), COALESCE(f.custom_format_score,0),
+		COALESCE(json_extract(f.raw,'$.quality.quality.id'),0), COALESCE(f.relative_path,'') FROM episode e JOIN media m ON m.id=e.media_id
 		LEFT JOIN media_file f ON f.media_id=e.media_id AND f.src_id=e.file_src_id
 		WHERE m.kind='series' AND m.src_id=? ORDER BY e.season=0, e.season, e.number`, media)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	type row struct {
+		se, n, points, qid int
+		fid                int64
+		quality, rel       string
+	}
+	var all []row
 	for rows.Next() {
-		var se, n, score int
-		var fid int64
-		var current string
-		if rows.Scan(&se, &n, &fid, &current, &score) == nil {
-			if fid != 0 {
-				current = fmt.Sprintf("%s, score %d", current, score+bonus[fid])
-			}
-			code := fmt.Sprintf("S%02dE%02d", se, n)
-			out = append(out, stuckEpisode{Code: code, Season: fmt.Sprintf("Saison %d", se), Current: current})
+		var x row
+		if rows.Scan(&x.se, &x.n, &x.fid, &x.quality, &x.points, &x.qid, &x.rel) == nil {
+			all = append(all, x)
 		}
+	}
+	rows.Close() // avant de comparer : better relit parfois les règles, et la base n'a qu'une connexion
+	for i, x := range all {
+		c := Compare{Known: true, Better: true, New: score, Text: "Épisode sans fichier : il sera ajouté"}
+		if x.fid != 0 && !grab.Gone(dir, x.rel) {
+			c.Exists, c.Old = true, x.points+bonus[x.fid]
+			c.Better = better(x.qid, c.Old)
+			c.Text = fmt.Sprintf("Fichier en place : %s, score %d", x.quality, c.Old)
+		}
+		var group string
+		if i == 0 || x.se != all[i-1].se {
+			group = fmt.Sprintf("Saison %d", x.se)
+		}
+		out = append(out, stuckEpisode{Code: fmt.Sprintf("S%02dE%02d", x.se, x.n), Season: group, Compare: c})
 	}
 	return out
 }
@@ -152,6 +195,33 @@ func (s *Server) downloadFiles(ctx context.Context, hash string) (files []stuckF
 	return files, more
 }
 
+// compareFiles reporte sur chaque fichier ce que l'on sait de son épisode, et coche les fichiers recommandés.
+func compareFiles(files []stuckFile, episodes []stuckEpisode) {
+	by := make(map[[2]int]stuckEpisode, len(episodes))
+	for _, e := range episodes {
+		by[grab.ParseCode(e.Code)[0]] = e
+	}
+	taken := map[string]bool{} // deux fichiers cochés pour un même épisode feraient refuser l'envoi
+	for i := range files {
+		f := &files[i]
+		eps := grab.ParseCode(f.Code)
+		all := Compare{Known: len(eps) > 0, Better: len(eps) > 0}
+		for _, k := range eps { // plusieurs épisodes : le mieux noté compte, et aucun ne doit y perdre
+			e := by[k]
+			all.Known, all.Better = all.Known && e.Known, all.Better && e.Better
+			if all.Text == "" || e.Exists && (!all.Exists || e.Old > all.Old) {
+				all.Exists, all.Old, all.New, all.Text = e.Exists, e.Old, e.New, e.Text
+			}
+		}
+		f.Compare = all
+		if all.Known {
+			f.Note = all.Text
+		}
+		f.Import = all.Better && !taken[f.Code]
+		taken[f.Code] = taken[f.Code] || f.Import
+	}
+}
+
 func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	id, _ := strconv.Atoi(r.URL.Query().Get("id"))
 	x, ok := s.stuckDownload(id)
@@ -165,7 +235,12 @@ func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store
 	if x.state == "quarantine" && x.kind == "series" {
 		s.matchFiles(&d)
 		if d.Match {
-			d.Episodes = s.seriesEpisodes(x.media)
+			score, better, ok := s.Auto().Judge(x.id)
+			if !ok {
+				better = func(int, int) bool { return false }
+			}
+			d.Episodes = s.seriesEpisodes(x.media, score, better)
+			compareFiles(d.Files, d.Episodes)
 			d.Depart = depart(d.Episodes, d.Files)
 		}
 	}

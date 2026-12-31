@@ -726,6 +726,9 @@ func (s *Service) ManualGrab(ctx context.Context, c observe.Candidate, now time.
 	if err != nil {
 		return err
 	}
+	if ok { // import : un choix manuel ne remplace pas un fichier mieux noté sans confirmation
+		_, _ = s.DB.Exec(`UPDATE download SET manual=1 WHERE id=(SELECT MAX(id) FROM download WHERE kind=? AND media_src_id=? AND title=?)`, c.Result.Kind, c.Result.MediaID, c.Item.Title)
+	}
 	if !ok {
 		return fmt.Errorf("cette release est déjà en cours de téléchargement ou déjà importée")
 	}
