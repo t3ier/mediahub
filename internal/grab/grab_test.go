@@ -410,4 +410,8 @@ func TestTorrentGardeNonRepris(t *testing.T) {
 	if why := skips.Main(); !strings.Contains(why, "retirée d'Activité") {
 		t.Errorf("raison de l'écart : %q", why)
 	}
+	// une recherche lancée à la main depuis la fiche est une demande explicite : la release est reprise
+	if n, errs := e.svc.Process(WithManual(context.Background()), []observe.Candidate{c}, e.now); n != 1 {
+		t.Fatalf("recherche manuelle : la release retirée doit être reprise (%d, %v)", n, errs)
+	}
 }

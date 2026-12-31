@@ -388,11 +388,11 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 	}
 	if t.Kind == "series" && len(eps) == 0 {
 		// saison ou série entière : packs de saison, puis épisode par épisode, puis comparaison. Trop long pour une requête.
-		s.searchLater([]search.Target{t})
+		s.searchLater([]search.Target{t}, true)
 		redirectMsg(w, r, back, searchStarted)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(grab.WithManual(r.Context()), 3*time.Minute)
 	defer cancel()
 	start := time.Now().UTC().Format(time.RFC3339)
 	found, grabbed, errs := s.Search.AutoSearch(ctx, t)
@@ -451,12 +451,15 @@ func (s *Server) traceSearch(t search.Target, start string, found, grabbed int, 
 
 // searchLater lance des recherches automatiques en arrière-plan, l'une après l'autre (jamais deux lots en même temps,
 // pour ménager les indexeurs).
-func (s *Server) searchLater(targets []search.Target) {
+func (s *Server) searchLater(targets []search.Target, manual ...bool) {
 	go func() {
 		s.bgSearch.Lock()
 		defer s.bgSearch.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 		defer cancel()
+		if len(manual) > 0 && manual[0] { // demandée sur la fiche du média : reprend aussi une release retirée à la main
+			ctx = grab.WithManual(ctx)
+		}
 		for i, t := range targets {
 			if i > 0 {
 				select {

@@ -213,7 +213,10 @@ func (s *Service) episodesMonitored(c observe.Candidate) string {
 }
 
 // eligible : garde-fous avant tout téléchargement. Renvoie la raison du refus, ou "".
-func (s *Service) eligible(c observe.Candidate) string {
+func (s *Service) eligible(c observe.Candidate) string { return s.eligibleFor(c, false) }
+
+// eligibleFor : manual, la recherche a été lancée à la main sur ce média ; elle reprend aussi une release retirée à la main.
+func (s *Service) eligibleFor(c observe.Candidate, manual bool) string {
 	kind := c.Result.Kind
 	if s.Categories[kind] == "" {
 		return "type de média non automatisé"
@@ -238,8 +241,8 @@ func (s *Service) eligible(c observe.Candidate) string {
 	// déjà pris, écarté à l'import, ou retiré de mediahub en laissant le torrent : la redemander à chaque passage ne finirait jamais (un choix manuel reste possible)
 	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND state='removed' AND (detail=? OR detail=?)`,
 		kind, c.Result.MediaID, c.Item.Title, KeptInClient, RemovedInClient).Scan(&n)
-	if n > 0 {
-		return "release retirée d'Activité ou de qBittorrent à la main : elle ne se reprend que par la recherche interactive"
+	if n > 0 && !manual {
+		return "release retirée d'Activité ou de qBittorrent à la main : lance la recherche depuis la fiche pour la reprendre"
 	}
 	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM download WHERE kind=? AND media_src_id=? AND title=? AND (state='imported' OR detail LIKE 'non importé%')`,
 		kind, c.Result.MediaID, c.Item.Title).Scan(&n)
@@ -292,7 +295,7 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 		if len(c.Result.Seasons) > 0 { // pack de plusieurs saisons : seulement par la recherche d'une série entière (ProcessSeries)
 			continue
 		}
-		if why := s.eligible(c); why != "" {
+		if why := s.eligibleFor(c, isManual(ctx)); why != "" {
 			noteSkip(ctx, why)
 			s.log().Debug("release écartée", "titre", c.Item.Title, "raison", why)
 			continue
@@ -477,6 +480,15 @@ type Skips struct {
 }
 
 type skipsKey struct{}
+
+type byHandKey struct{}
+
+// WithManual marque une recherche lancée à la main sur un média précis (bouton « Rechercher » de sa fiche).
+func WithManual(ctx context.Context) context.Context {
+	return context.WithValue(ctx, byHandKey{}, true)
+}
+
+func isManual(ctx context.Context) bool { return ctx.Value(byHandKey{}) != nil }
 
 // WithSkips rend un contexte qui retient ces raisons : la recherche lancée à la main les montre.
 func WithSkips(ctx context.Context) (context.Context, *Skips) {

@@ -296,7 +296,7 @@ func (s *Service) ProcessSeries(ctx context.Context, cands []observe.Candidate, 
 		if c.Result.Kind != "series" {
 			continue
 		}
-		if why := s.eligible(c); why != "" {
+		if why := s.eligibleFor(c, isManual(ctx)); why != "" {
 			noteSkip(ctx, why)
 			s.log().Debug("release écartée", "titre", c.Item.Title, "raison", why)
 			continue
