@@ -31,13 +31,16 @@ type EpisodeInput struct {
 	KnownAbs    func(absolute int) (EpisodeRef, bool)       // idem par numéro absolu (animes) ; peut être nil
 	// Renumber traduit la numérotation d'un fichier (saison, numéros, numéros absolus) vers celle de la bibliothèque,
 	// pour un arc nommé ; ok=false : le nom est lu tel quel. Peut être nil.
-	Renumber  func(season int, eps, abs []int) (int, []int, bool)
-	Series    naming.Series
-	Naming    naming.Config
-	KeepNames bool                                      // les épisodes ne sont pas renommés (réglage « Renommer les épisodes » décoché)
-	File      naming.File                               // qualité, groupe, formats ; Extension, SceneName et MediaInfo sont remplis par fichier
-	MediaInfo func(path, scene string) naming.MediaInfo // nil : pas de relevé
-	Existing  map[[2]int][]string                       // fichiers actuels par (saison, épisode), chemins absolus
+	Renumber func(season int, eps, abs []int) (int, []int, bool)
+	// RenumberName : la même traduction, choisie d'après le nom du fichier (pack au nom ordinaire dont les fichiers portent
+	// le titre d'une saison) ; nil ou résultat nil : rien de propre à ce nom.
+	RenumberName func(name string) func(season int, eps, abs []int) (int, []int, bool)
+	Series       naming.Series
+	Naming       naming.Config
+	KeepNames    bool                                      // les épisodes ne sont pas renommés (réglage « Renommer les épisodes » décoché)
+	File         naming.File                               // qualité, groupe, formats ; Extension, SceneName et MediaInfo sont remplis par fichier
+	MediaInfo    func(path, scene string) naming.MediaInfo // nil : pas de relevé
+	Existing     map[[2]int][]string                       // fichiers actuels par (saison, épisode), chemins absolus
 	// Covers : épisodes rattachés à chaque fichier actuel (chemin absolu). Un fichier qui porte aussi un épisode que
 	// l'import ne fournit pas est gardé. Peut être nil.
 	Covers     map[string][][2]int
@@ -95,9 +98,19 @@ func Identify(in EpisodeInput, name string) (season int, numbers []int, err erro
 			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = se, []int{n}, nil, false
 		}
 	}
-	if info != nil && in.Renumber != nil && !info.FullSeason {
-		if s, eps, ok := in.Renumber(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
-			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false
+	if info != nil && !info.FullSeason {
+		rens := []func(int, []int, []int) (int, []int, bool){nil, in.Renumber}
+		if in.RenumberName != nil {
+			rens[0] = in.RenumberName(name)
+		}
+		for _, ren := range rens {
+			if ren == nil {
+				continue
+			}
+			if s, eps, ok := ren(info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers); ok {
+				info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers, info.IsAbsoluteNumbering = s, eps, nil, false
+				break
+			}
 		}
 	}
 	if info != nil {

@@ -169,8 +169,11 @@ func (l *Library) AddMovie(raw []byte) error {
 	for _, a := range in.AlternateTitles {
 		m.AltClean[parser.CleanMovieTitle(a.Title)] = true
 	}
-	if in.TitleFR != "" {
-		m.AltClean[parser.CleanMovieTitle(in.TitleFR)] = true
+	// le titre affiché : le titre nettoyé de la fiche peut être celui d'une autre langue
+	for _, t := range []string{in.Title, in.TitleFR} {
+		if c := parser.CleanMovieTitle(t); c != "" {
+			m.AltClean[c] = true
+		}
 	}
 	l.Movies = append(l.Movies, m)
 	return nil

@@ -64,6 +64,11 @@ func sortValue(m mediaRow, tri string) string {
 // triTitre : le titre sans ses accents, pour que « À la recherche… » se range avec les A et non après les Z.
 const triTitre = "plie(m.sort_title)"
 
+// titreContient : filtre SQL (média « m », un paramètre) sur tous les titres d'un média : le titre affiché, le titre
+// français, le titre d'origine et les titres alternatifs. « L'Attaque des Titans » trouve ainsi « Attack on Titan ».
+const titreContient = `instr(plie(m.title) || '|' || plie(COALESCE(json_extract(m.raw,'$.titleFR'),'')) || '|' || plie(COALESCE(json_extract(m.raw,'$.originalTitle'),''))
+	|| '|' || COALESCE((SELECT group_concat(plie(json_extract(a.value,'$.title')), '|') FROM json_each(m.raw,'$.alternateTitles') a),''), plie(?)) > 0`
+
 // colHead : en-tête de colonne triable (clic = tri, second clic = sens inverse).
 type colHead struct {
 	Label, URL, Dir string // Dir : "asc", "desc" ou "" si la colonne n'est pas le tri courant
@@ -279,7 +284,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		d.Cols = append(d.Cols, h)
 	}
 	if q != "" {
-		where += " AND instr(plie(m.title), plie(?)) > 0"
+		where += " AND " + titreContient
 		args = append(args, q)
 	}
 	// une seule lecture pour les trois compteurs des onglets (filtres en cours appliqués), puis le filtre de type

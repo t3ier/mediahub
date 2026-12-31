@@ -660,3 +660,26 @@ func TestRechercheApostrophe(t *testing.T) {
 		}
 	}
 }
+
+// La recherche trouve aussi un média par un autre de ses titres : titre français, titre d'origine, titre alternatif.
+func TestRechercheAutresTitres(t *testing.T) {
+	e := setup(t)
+	raw := `{"titleFR":"L'Assaut des géants","originalTitle":"Kyojin no Shingeki","alternateTitles":[{"title":"Ataque a los gigantes"},{"title":"Kyojin S2","sceneSeasonNumber":2}]}`
+	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,year,path,raw) VALUES (9,'series',90,'Giant Assault','giant assault',2013,'/x',?)`, raw); err != nil {
+		t.Fatal(err)
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	for _, p := range []string{"/recherche/suggestions?q=", "/bibliotheque?type=all&q="} {
+		for _, q := range []string{"giant", "l'assaut des geants", "shingeki", "ataque a los", "kyojin s2"} {
+			resp, _ := e.cli.Get(e.srv.URL + p + url.QueryEscape(q))
+			if b := e.body(t, resp); !strings.Contains(b, `href="/media/9"`) {
+				t.Errorf("%s%s : série introuvable", p, q)
+			}
+		}
+		// deux titres mis bout à bout ne forment pas une correspondance
+		resp, _ := e.cli.Get(e.srv.URL + p + url.QueryEscape("assault l'assaut"))
+		if b := e.body(t, resp); strings.Contains(b, `href="/media/9"`) {
+			t.Errorf("%s : correspondance à cheval sur deux titres", p)
+		}
+	}
+}

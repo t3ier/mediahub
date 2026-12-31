@@ -27,7 +27,9 @@ func TestAbsoluSousSaisonUn(t *testing.T) {
 		}
 	}
 	// saison 1 : épisodes 1 à 61 ; saison 23 : épisodes 1156 à 1180 (numéros absolus identiques)
-	known := func(season, n int) bool { return season == 1 && n >= 1 && n <= 61 || season == 23 && n >= 1156 && n <= 1180 }
+	known := func(season, n int) bool {
+		return season == 1 && n >= 1 && n <= 61 || season == 23 && n >= 1156 && n <= 1180
+	}
 	e := &Env{Lib: &lib, Sonarr: &App{Profiles: map[int]*decision.Profile{1: p}, Engine: eng,
 		QualityN: map[string]int{"WEBDL-1080p": 3}, QualityI: map[int]string{3: "WEBDL-1080p"}},
 		Episodes: func(_, season int, nums []int) (out []EpisodeRef) {

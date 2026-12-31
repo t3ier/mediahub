@@ -70,3 +70,21 @@ func TestSceneSeason(t *testing.T) {
 		}
 	}
 }
+
+// Le titre affiché d'un film sert au rattachement même quand le titre nettoyé de sa fiche est celui d'une autre langue
+// (« castleinsky » pour « Le Château dans le ciel ») et qu'aucun titre alternatif ne le reprend.
+func TestTitreAfficheDuFilm(t *testing.T) {
+	var lib Library
+	if err := lib.AddMovie([]byte(`{"id":1,"title":"Le Château dans le ciel","cleanTitle":"castleinsky","year":1986,
+		"alternateTitles":[{"title":"Laputa: Castle in the Sky"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Le Chateau dans le Ciel", "Castle in the Sky", "Laputa Castle in the Sky"} {
+		if m, _ := lib.MatchMovie([]string{title}, 1986, "", 0); m == nil || m.ID != 1 {
+			t.Errorf("%q : film non rattaché", title)
+		}
+	}
+	if m, _ := lib.MatchMovie([]string{"Le Chateau dans le Ciel"}, 2005, "", 0); m != nil {
+		t.Error("une autre année ne doit pas être rattachée")
+	}
+}

@@ -67,8 +67,8 @@ func TestTitreAlternatifDeSaison(t *testing.T) {
 		{"[Grp] Mon Anime Rising - 05 [1080p]", 3, 5},
 		{"Titre.Japonais.Rising.S01E05.1080p.WEB-DL.x264-GRP", 3, 5},
 		{"Titre.Japonais.Rising.2013.S03E05.1080p.WEB-DL.x264-GRP", 3, 5},
-		{"[Grp] Titre Japonais - 05 [1080p]", 1, 5},  // titre de toute la série : numéro absolu
-		{"[Grp] Titre Japonais - 30 [1080p]", 2, 5},  // absolu 30 : cinquième de la saison 2
+		{"[Grp] Titre Japonais - 05 [1080p]", 1, 5},        // titre de toute la série : numéro absolu
+		{"[Grp] Titre Japonais - 30 [1080p]", 2, 5},        // absolu 30 : cinquième de la saison 2
 		{"[Grp] Titre Japonais Rising - 45 [1080p]", 3, 8}, // vrai numéro absolu sous le nom de la saison
 	} {
 		r := e.DecideSeries(feed.Item{Title: c.title, Size: 300 << 20})

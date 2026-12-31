@@ -239,7 +239,7 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 				VideoDynamicRangeType: mi.VideoDynamicRangeType, AudioLanguages: mi.AudioLanguages, VideoBitDepth: mi.VideoBitDepth}
 		}
 	}
-	in.Renumber = num.Renumber
+	in.Renumber, in.RenumberName = num.Renumber, num.RenumberName
 	enCours.Store(id, 5)
 	res, err := importer.ImportEpisodes(in)
 	var q *importer.ErrQuarantine

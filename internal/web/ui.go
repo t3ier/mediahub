@@ -62,8 +62,8 @@ func (s *Server) suggestions(w http.ResponseWriter, r *http.Request, _ *store.Se
 	}
 	// au plus 4 résultats de la bibliothèque ; le lien « voir tous » porte le nombre total
 	var total int
-	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM media WHERE instr(plie(title), ?) > 0`, pq).Scan(&total)
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, title, year, kind, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(media.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media WHERE instr(plie(title), ?) > 0 ORDER BY title LIMIT 4`, pq)
+	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM media m WHERE `+titreContient, pq).Scan(&total)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, title, year, kind, COALESCE((SELECT json_extract(j.value,'$.remoteUrl') FROM json_each(m.raw,'$.images') j WHERE json_extract(j.value,'$.coverType')='poster' LIMIT 1),'') FROM media m WHERE `+titreContient+` ORDER BY title LIMIT 4`, pq)
 	if err != nil {
 		http.Error(w, "recherche indisponible", http.StatusInternalServerError)
 		return
