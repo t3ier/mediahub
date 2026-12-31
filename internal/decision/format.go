@@ -21,7 +21,8 @@ const (
 )
 
 // MatchTimeout borne chaque correspondance de regex (retour arrière catastrophique).
-const MatchTimeout = 250 * time.Millisecond
+// Large pour la même raison que parser.Timeout : sous charge, un délai court faisait perdre des points à tort.
+const MatchTimeout = 2 * time.Second
 
 // Release décrit ce qui est connu d'une release (ou d'un fichier existant) pour évaluer les formats.
 type Release struct {

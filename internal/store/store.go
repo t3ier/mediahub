@@ -55,15 +55,22 @@ type JobRun struct {
 
 var ErrNotFound = errors.New("introuvable")
 
+// maxConns : connexions ouvertes à la fois (lectures en parallèle ; les écritures passent une par une).
+const maxConns = 6
+
 func Open(path string) (*Store, error) {
-	dsn := path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)" +
+	// Plusieurs connexions : en WAL, les lectures ne se gênent pas et ne gênent pas l'écriture. Une seule écriture à la
+	// fois ; les autres attendent leur tour (busy_timeout) au lieu d'échouer, et une transaction prend le verrou
+	// d'écriture dès son début (_txlock=immediate) : sinon une lecture suivie d'une écriture échouait sans attendre.
+	dsn := path + "?_txlock=immediate&_pragma=busy_timeout(120000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)" +
 		// tris et tables temporaires en mémoire, 8 Mo de pages gardées (la base entière tient presque dedans)
 		"&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
+	db.SetMaxOpenConns(maxConns)
+	db.SetMaxIdleConns(maxConns)
 	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("ouverture de la base %s: %w", path, err)

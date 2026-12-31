@@ -3,14 +3,20 @@ package jobs
 import (
 	"fmt"
 	"regexp"
+	"sort"
+	"strings"
 	"time"
 
 	"mediahub/internal/fr"
 	"mediahub/internal/grab"
+	"mediahub/internal/observe"
 	"mediahub/internal/search"
 )
 
 var secretInURL = regexp.MustCompile(`(?i)(apikey|passkey|api_key|token)=[^&\s"]+`)
+
+// maxMotifs : motifs de refus cités dans un résumé, les plus fréquents d'abord.
+const maxMotifs = 4
 
 // summary dit en une phrase ce qu'a donné une recherche.
 func summary(results []search.Result, errs []error) string {
@@ -22,26 +28,40 @@ func summary(results []search.Result, errs []error) string {
 			continue
 		}
 		refused++
-		if len(x.Res.Rejections) > 0 {
-			r := x.Res.Rejections[0]
-			count[r.Code]++
-			sample[r.Code] = r.Message
+		seen := map[string]bool{}
+		for _, r := range x.Res.Rejections { // tous ses motifs : le premier seul cachait les autres
+			if !seen[r.Code] {
+				seen[r.Code] = true
+				count[r.Code]++
+				sample[r.Code] = r.Message
+			}
 		}
 	}
 	switch {
 	case approved > 0:
 		return fmt.Sprintf("Releases acceptables : %d", approved)
 	case refused > 0:
-		top := ""
-		for c, n := range count {
-			if top == "" || n > count[top] || n == count[top] && c < top {
-				top = c
-			}
+		codes := make([]string, 0, len(count))
+		for c := range count {
+			codes = append(codes, c)
 		}
-		if top == "" {
+		if len(codes) == 0 {
 			return fmt.Sprintf("Releases trouvées : %d, toutes refusées", refused)
 		}
-		return fmt.Sprintf("Releases refusées : %d. Motif principal : %s", refused, fr.Rejection(sample[top]))
+		sort.Slice(codes, func(i, j int) bool {
+			if count[codes[i]] != count[codes[j]] {
+				return count[codes[i]] > count[codes[j]]
+			}
+			return codes[i] < codes[j]
+		})
+		if len(codes) == 1 {
+			return fmt.Sprintf("Releases refusées : %d. Motif : %s", refused, fr.Rejection(sample[codes[0]]))
+		}
+		parts := make([]string, 0, maxMotifs)
+		for _, c := range codes[:min(len(codes), maxMotifs)] {
+			parts = append(parts, fmt.Sprintf("%s (%d)", fr.Rejection(sample[c]), count[c]))
+		}
+		return fmt.Sprintf("Releases refusées : %d. Motifs : %s", refused, strings.Join(parts, ", "))
 	case len(errs) > 0:
 		msg := []rune("Erreur : " + secretInURL.ReplaceAllString(errs[0].Error(), "$1=…"))
 		if len(msg) > 200 {
@@ -82,4 +102,30 @@ func (r *Runner) noteNone(t search.Target, found, grabbed int, skips *grab.Skips
 	if err != nil {
 		r.Log.Warn("résultat de recherche non enregistré", "err", err)
 	}
+}
+
+// Order rend les releases acceptées dans l'ordre où le téléchargement automatique les choisirait : la première est
+// celle qu'il prendrait. Sans service de téléchargement, le meilleur score d'abord.
+func (r *Runner) Order(results []search.Result) []string {
+	var ok []search.Result
+	for _, x := range results {
+		if x.Res != nil && x.Res.Approved() {
+			ok = append(ok, x)
+		}
+	}
+	svc := r.service()
+	cand := func(x search.Result) observe.Candidate {
+		return observe.Candidate{Item: x.Item, Result: x.Res, ReleaseID: x.ReleaseID}
+	}
+	sort.SliceStable(ok, func(i, j int) bool {
+		if svc != nil {
+			return svc.Better(cand(ok[i]), cand(ok[j]))
+		}
+		return ok[i].Res.Score+ok[i].Res.Bonus > ok[j].Res.Score+ok[j].Res.Bonus
+	})
+	ids := make([]string, len(ok))
+	for i, x := range ok {
+		ids[i] = x.ID
+	}
+	return ids
 }

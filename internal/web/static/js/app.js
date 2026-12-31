@@ -533,8 +533,8 @@
   }, 1000);
 
   // --- recherche interactive : popup alimentée au fil de l'eau ---------------------------------------------------------
-  // Le serveur envoie d'abord la coque du tableau, puis un lot de lignes (ou d'erreur) à chaque réponse d'indexeur,
-  // chacun terminé par <!--lot-->. Les lignes s'ajoutent et se trient à l'arrivée : on lit les premières sans attendre les autres.
+  // Le serveur envoie la coque du tableau, puis à chaque réponse d'indexeur un lot (lignes, ordre du moteur ou erreur)
+  // terminé par <!--lot-->. Les lignes se trient à l'arrivée.
   var rCtrl;
   function dernierMot(n) { return n === 0 ? "aucun résultat" : n + " résultat" + (n > 1 ? "s" : ""); }
   function recoitLot(corps, h, etat) {
@@ -550,17 +550,19 @@
     if (h.indexOf("<tr") === 0) {
       $("tbody", etat.table).insertAdjacentHTML("beforeend", h);
       ordonne(etat.table); majAttente(etat);
+    } else if (h[1] === "i") {
+      etat.table.setAttribute("data-ordre", h.split('"')[1]); ordonne(etat.table);
     } else if (etat.erreurs) {
       etat.erreurs.insertAdjacentHTML("beforeend", h);
     }
   }
   function majAttente(etat) {
-    if (etat.texte) etat.texte.textContent = "Interrogation des indexeurs… " + dernierMot($$("tbody tr", etat.table).length) + " pour l'instant, les autres lignes arrivent.";
+    if (etat.texte) etat.texte.textContent = "Interrogation des indexeurs… " + dernierMot($$("tbody tr", etat.table).length);
   }
   function finRecherche(corps, etat) {
     if (!etat.table) return;
     if (etat.attente) etat.attente.remove();
-    if (!$("tbody tr", etat.table)) $("tbody", etat.table).innerHTML = '<tr><td colspan="9">Aucune release trouvée pour cette recherche.</td></tr>';
+    if (!$("tbody tr", etat.table)) $("tbody", etat.table).innerHTML = '<tr><td colspan="9">Aucune release trouvée.</td></tr>';
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[data-recherche]");
@@ -597,14 +599,18 @@
   });
 
   // --- tableaux triables (clic sur l'intitulé d'une colonne) ---------------------------------------------------------
-  // ordonne remet les lignes dans l'ordre voulu : la colonne choisie par un clic, sinon le tri par défaut de la recherche
-  // (meilleur score, puis le plus de seeders). Les valeurs sont lues une fois, les lignes remises d'un bloc.
+  // ordonne : la colonne choisie par un clic, sinon l'ordre du moteur, puis score et seeders.
   function ordonne(table) {
     $$("th[data-tri]", table).forEach(function (th) { th.tabIndex = 0; });
     var body = $("tbody", table), rows = $$("tr", body), col = table.getAttribute("data-col"), items;
     if (col === null) {
-      items = rows.map(function (r) { return { r: r, k: [+r.getAttribute("data-score") || 0, +r.getAttribute("data-seed") || 0] }; });
-      items.sort(function (a, b) { for (var i = 0; i < 2; i++) if (a.k[i] !== b.k[i]) return b.k[i] - a.k[i]; return 0; });
+      var o = (table.getAttribute("data-ordre") || "").split(" ");
+      items = rows.map(function (r) {
+        var n = o.indexOf(r.getAttribute("data-id"));
+        r.toggleAttribute("data-choix", !n);
+        return { r: r, k: [n < 0 ? -1e9 : -n, +r.getAttribute("data-score") || 0, +r.getAttribute("data-seed") || 0] };
+      });
+      items.sort(function (a, b) { for (var i = 0; i < 3; i++) if (a.k[i] !== b.k[i]) return b.k[i] - a.k[i]; return 0; });
     } else {
       var num = table.getAttribute("data-num") === "1", sens = +table.getAttribute("data-sens");
       items = rows.map(function (r) {

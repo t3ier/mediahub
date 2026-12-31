@@ -35,6 +35,7 @@ import (
 type Searcher interface {
 	Search(ctx context.Context, t search.Target) ([]search.Result, []error)
 	SearchStream(ctx context.Context, t search.Target, emit func([]search.Result, error))
+	Order(results []search.Result) []string // les acceptées, dans l'ordre où le moteur les choisirait
 	Grab(ctx context.Context, r search.Result) error
 	AutoSearch(ctx context.Context, t search.Target) (found, grabbed int, errs []error)
 	SearchMissing(ctx context.Context, limit int, pause time.Duration) (searched, grabbed int, err error)
@@ -209,6 +210,7 @@ type resRow struct {
 	SizeB, AgeS                                     int64
 	InfoURL                                         string // page de la release chez l'indexeur
 	Approved                                        bool
+	Choice                                          bool // celle que le téléchargement automatique prendrait
 	Unwanted                                        bool // qualité non cochée dans le profil
 	Reasons                                         []string
 	Warning                                         string // motifs de rejet réunis (info-bulle)
@@ -220,6 +222,7 @@ type searchData struct {
 	Season   int
 	Episode  int
 	Rows     []resRow
+	Order    string // identifiants des acceptées dans l'ordre du moteur
 	Errors   []string
 	Disabled bool
 	Back     string
@@ -281,11 +284,23 @@ func (s *Server) interactive(w http.ResponseWriter, r *http.Request, sess *store
 	for _, x := range results {
 		d.Rows = append(d.Rows, resultRow(x, now))
 	}
-	// par défaut : les acceptées d'abord, puis le meilleur score, puis le plus de seeders
+	// par défaut : les acceptées d'abord, dans l'ordre où le moteur les choisirait ; puis le meilleur score, puis le plus de seeders
+	rang := map[string]int{}
+	ordre := s.Search.Order(results)
+	d.Order = strings.Join(ordre, " ")
+	for i, id := range ordre {
+		rang[id] = i + 1
+	}
+	for i := range d.Rows {
+		d.Rows[i].Choice = rang[d.Rows[i].ID] == 1
+	}
 	sort.SliceStable(d.Rows, func(i, j int) bool {
 		a, b := d.Rows[i], d.Rows[j]
 		if a.Approved != b.Approved {
 			return a.Approved
+		}
+		if ra, rb := rang[a.ID], rang[b.ID]; ra != rb {
+			return ra < rb
 		}
 		if a.Score != b.Score {
 			return a.Score > b.Score
@@ -340,6 +355,7 @@ func (s *Server) interactiveStream(w http.ResponseWriter, r *http.Request, v vie
 	send("coque", v)
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
+	var tout []search.Result
 	s.Search.SearchStream(ctx, t, func(results []search.Result, err error) {
 		if ctx.Err() != nil {
 			return
@@ -357,6 +373,9 @@ func (s *Server) interactiveStream(w http.ResponseWriter, r *http.Request, v vie
 			lot.Rows = append(lot.Rows, resultRow(x, now))
 		}
 		send("lignes", view{CSRF: v.CSRF, Data: lot})
+		// l'ordre du moteur porte sur tout ce qui est arrivé : il est renvoyé après chaque lot
+		tout = append(tout, results...)
+		send("ordre", strings.Join(s.Search.Order(tout), " "))
 	})
 }
 

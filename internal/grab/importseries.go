@@ -326,6 +326,13 @@ func (s *Service) recordSeriesImport(id int, mediaID int64, mpath string, res *i
 	ts := now.UTC().Format(time.RFC3339)
 	raw := fmt.Sprintf(`{"quality":{"quality":{"id":%d},"revision":{"version":1,"real":0}},"customFormats":%s}`, qid, customFormatsJSON(formats))
 	var olds []int64 // fichiers que portaient les épisodes importés
+	// un second import du même téléchargement (épisodes forcés depuis « Résoudre ») continue la numérotation du premier
+	var low int64
+	_ = tx.QueryRow(`SELECT COALESCE(MIN(src_id),0) FROM media_file WHERE media_id=? AND src_id<? AND src_id>?`, mediaID, -int64(id)*1000, -int64(id+1)*1000).Scan(&low)
+	first := 0
+	if low != 0 {
+		first = int(-low - int64(id)*1000)
+	}
 	for i, p := range res.Placed {
 		rel, err := filepath.Rel(mpath, p.Dest)
 		if err != nil {
@@ -339,7 +346,7 @@ func (s *Service) recordSeriesImport(id int, mediaID int64, mpath string, res *i
 		if info := infos[p.Src]; info != nil {
 			mi = infoJSON(info)
 		}
-		fileSrc := -int64(id)*1000 - int64(i+1)
+		fileSrc := -int64(id)*1000 - int64(first+i+1)
 		// note les anciens fichiers des épisodes couverts, puis insère le nouveau
 		for _, e := range p.Episodes {
 			var old int64

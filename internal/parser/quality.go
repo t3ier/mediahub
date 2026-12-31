@@ -11,8 +11,10 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-// Timeout appliqué à chaque correspondance de regex.
-const Timeout = 250 * time.Millisecond
+// Timeout appliqué à chaque correspondance de regex : un garde-fou contre un motif qui ne finirait pas, pas une
+// mesure. À 250 ms il expirait parfois quand le serveur était chargé, et la qualité était alors lue de travers sans
+// erreur (du 1080p pris pour du 480p).
+const Timeout = 3 * time.Second
 
 func mustRe(pattern string, opts regexp2.RegexOptions) *regexp2.Regexp {
 	re := regexp2.MustCompile(pattern, opts)

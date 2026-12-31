@@ -2,10 +2,10 @@
 {{if .Disabled}}<p class="err">La recherche n'est pas disponible.</p>{{else}}
 {{range .Errors}}<p class="err">{{icon "attention"}} Indexeur en erreur : {{.}}</p>{{end}}
 {{template "outils"}}
-<div class="card table-wrap table-triable"><table class="stack releases" data-masque>
+<div class="card table-wrap table-triable"><table class="stack releases" data-masque data-ordre="{{.Order}}">
   {{template "entete" $}}
   <tbody>
-  {{if .Rows}}{{template "lignes" $}}{{else}}<tr><td colspan="9">Aucune release trouvée pour cette recherche.</td></tr>{{end}}
+  {{if .Rows}}{{template "lignes" $}}{{else}}<tr><td colspan="9">Aucune release trouvée.</td></tr>{{end}}
   </tbody></table></div>
 {{end}}
 {{end}}{{end}}
@@ -19,7 +19,7 @@
 
 {{/* Les lignes d'un lot de résultats : les mêmes pour la page complète et pour chaque envoi du flux. */}}
 {{define "lignes"}}{{range .Data.Rows}}
-  <tr data-score="{{.Score}}" data-ok="{{if .Approved}}1{{else}}0{{end}}"{{if .Unwanted}} data-masquee{{end}} data-seed="{{.SeedN}}">
+  <tr data-id="{{.ID}}"{{if .Choice}} data-choix{{end}} data-score="{{.Score}}" data-ok="{{if .Approved}}1{{else}}0{{end}}"{{if .Unwanted}} data-masquee{{end}} data-seed="{{.SeedN}}">
     <td class="cellule-release" data-v="{{.Title}}">{{if .InfoURL}}<a class="mono release-nom" href="{{.InfoURL}}" target="_blank" rel="noopener noreferrer" title="Ouvrir la page de la release chez l'indexeur">{{.Title}}</a>{{else}}<span class="mono release-nom">{{.Title}}</span>{{end}}</td>
     <td class="nowrap muted cache-etroit" data-v="{{.Indexer}}">{{.Indexer}}</td>
     <td class="nowrap" data-v="{{.Quality}}"><span class="badge">{{.Quality}}</span></td>
@@ -36,6 +36,9 @@
 {{define "coque"}}{{with .Data}}<div data-erreurs class="pile"></div>
 {{template "outils"}}
 <div class="card table-wrap table-triable"><table class="stack releases" data-masque>{{template "entete" $}}<tbody></tbody></table></div>{{end}}{{end}}
+
+{{/* L'ordre du moteur (identifiants des acceptées, la première est son choix) : le navigateur range les lignes. */}}
+{{define "ordre"}}<i data-ordre="{{.}}"></i>{{end}}
 
 {{define "erreur"}}<p class="err">{{icon "attention"}} Indexeur en erreur : {{.}}</p>{{end}}
 

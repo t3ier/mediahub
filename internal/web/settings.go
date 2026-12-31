@@ -233,6 +233,9 @@ func reopen(list, app string, id int) string {
 
 func atoi(s string) int { n, _ := strconv.Atoi(strings.TrimSpace(s)); return n }
 
+// Ex : le score à atteindre dans l'exemple chiffré d'un seuil, pour un fichier en place à 2000 points.
+func (d profEdit) Ex(ecart int) int { return 2000 + ecart }
+
 func (s *Server) profileSave(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	app := r.PathValue("app")
 	id, _ := strconv.Atoi(r.PathValue("id"))

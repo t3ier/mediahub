@@ -54,6 +54,17 @@ func (f *fakeSearcher) SearchStream(ctx context.Context, t search.Target, emit f
 	emit(res, nil)
 }
 
+// Order : le faux moteur préfère r1 à tout le reste, quel que soit le score.
+func (f *fakeSearcher) Order(rs []search.Result) []string {
+	var out []string
+	for _, x := range rs {
+		if x.Res.Approved() {
+			out = append(out, x.ID)
+		}
+	}
+	return out
+}
+
 func (f *fakeSearcher) Grab(_ context.Context, r search.Result) error {
 	f.grabbed = append(f.grabbed, r.Item.Title)
 	return nil
@@ -134,6 +145,10 @@ func TestManageMedia(t *testing.T) {
 	lots := strings.Split(flux, lotFin)
 	if len(lots) < 4 || !strings.Contains(lots[0], "<tbody></tbody>") || strings.Contains(lots[0], "Mon.Film.2024.1080p.WEB-GRP") {
 		t.Errorf("flux : coque absente ou déjà remplie (%d envois)", len(lots))
+	}
+	// l'ordre du moteur suit les lignes : le navigateur l'applique, la première est son choix
+	if !strings.Contains(flux, `<i data-ordre="r1"></i>`) || !strings.Contains(flux, `data-id="r1"`) {
+		t.Errorf("flux sans l'ordre du moteur : %s", flux)
 	}
 	if !strings.Contains(flux, "Idx2: HTTP 500") || !strings.Contains(flux, `data-score="100"`) || !strings.Contains(flux, "Mon.Film.2024.1080p.WEB-GRP") {
 		t.Errorf("flux : erreur ou lignes absentes : %.300s", flux)
@@ -301,6 +316,11 @@ func TestSettingsEditFlow(t *testing.T) {
 	e.st.DB.QueryRow(`SELECT min_upgrade_format_score FROM quality_profile WHERE src_id=1`).Scan(&d)
 	if d != -200 {
 		t.Fatalf("score_diff non enregistré: %d", d)
+	}
+	// chaque seuil du profil est illustré par un exemple chiffré, calculé avec la valeur enregistrée
+	resp, _ = e.cli.Get(e.srv.URL + "/reglages/profils/sonarr/1")
+	if b := e.body(t, resp); !strings.Contains(b, "Avec -200 : un fichier à 2000 points est remplacé à partir de 1800") {
+		t.Error("formulaire de profil : exemple chiffré de l'écart minimal absent")
 	}
 	if v, _, _ := e.st.Setting("config.edited"); v == "" {
 		t.Fatal("marqueur d'édition manquant")

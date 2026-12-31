@@ -754,6 +754,7 @@ select.select-s { font-size: var(--texte-s); border-color: var(--bordure-forte);
 .cellule-media { min-width: var(--larg-colonne); }
 .cellule-release { min-width: var(--larg-colonne); width: 45%; }
 .release-nom { display: block; overflow-wrap: anywhere; }
+tr[data-choix] .cellule-release::before { content: "Choix du moteur"; display: table; padding: var(--marge-code) var(--e2); border-radius: var(--rayon-rond); background: var(--succes-doux); color: var(--succes); font-family: var(--police); font-size: var(--texte-xs); font-weight: 600; }
 .fenetre .cellule-release { min-width: var(--larg-release); }
 @media (max-width: 639px) { .fenetre .cellule-release, .cellule-release, .cellule-media { min-width: 0; width: 100%; } table.stack td.cellule-release, table.stack td.cellule-media { flex: 1 0 100%; } }
 

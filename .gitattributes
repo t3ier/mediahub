@@ -1,3 +1,5 @@
+# Tout le texte en LF, sous Windows aussi : gofmt et le contrôle « Formatage » refusent les fins de ligne CRLF.
+* text=auto eol=lf
 internal/web/static/css/components.css text eol=lf
 *.sh text eol=lf
 deploy/* text eol=lf

@@ -68,6 +68,7 @@ type stuckData struct {
 	Depart                         string // premier épisode proposé pour l’association dans l’ordre
 	Match                          bool   // tableau des correspondances (série en quarantaine)
 	Pick                           bool   // film en quarantaine : désigner la vidéo à importer
+	Partial                        bool   // pack déjà importé : seuls les épisodes laissés de côté restent à décider
 }
 
 // skippable : les raisons de quarantaine qui viennent d'un fichier en trop, pas du reste du téléchargement.
@@ -85,12 +86,17 @@ type stuck struct {
 	kind, title, indexer, hash string
 	state, detail, episodes    string
 	season                     int
+	partial                    bool // pack déjà importé, dont des épisodes ont été laissés de côté
 }
+
+// leftMark : ce que l'import écrit quand il garde le fichier en place d'un épisode (voir grab).
+const leftMark = "laissé(s)"
 
 func (s *Server) stuckDownload(id int) (x stuck, ok bool) {
 	err := s.Store.DB.QueryRow(`SELECT id, kind, media_src_id, title, indexer, info_hash, state, detail, COALESCE(season,0), episodes FROM download
-		WHERE id=? AND state IN ('quarantine','failed')`, id).
+		WHERE id=? AND (state IN ('quarantine','failed') OR state='imported' AND kind='series' AND instr(detail, ?)>0)`, id, leftMark).
 		Scan(&x.id, &x.kind, &x.media, &x.title, &x.indexer, &x.hash, &x.state, &x.detail, &x.season, &x.episodes)
+	x.partial = x.state == "imported"
 	return x, err == nil
 }
 
@@ -232,7 +238,12 @@ func (s *Server) resolvePage(w http.ResponseWriter, r *http.Request, sess *store
 	d := stuckData{ID: x.id, Release: x.title, Reason: x.detail, State: x.state, CanSkip: x.state == "quarantine" && x.kind == "series" && skippable(x.detail)}
 	_ = s.Store.DB.QueryRow(`SELECT title FROM media WHERE kind=? AND src_id=?`, x.kind, x.media).Scan(&d.Target)
 	d.Files, d.More = s.downloadFiles(r.Context(), x.hash)
-	if x.state == "quarantine" && x.kind == "series" {
+	d.Partial = x.partial
+	if x.partial && len(d.Files) == 0 {
+		backToQueue(w, r, "Le torrent n'est plus dans qBittorrent : relance une recherche pour ces épisodes")
+		return
+	}
+	if (x.state == "quarantine" || x.partial) && x.kind == "series" {
 		s.matchFiles(&d)
 		if d.Match {
 			score, better, ok := s.Auto().Judge(x.id)
@@ -275,7 +286,7 @@ func (s *Server) resolveRun(w http.ResponseWriter, r *http.Request, sess *store.
 		}
 		_, _ = s.Store.DB.Exec(`UPDATE download SET state='completed', detail='' WHERE id=?`, x.id)
 		backToQueue(w, r, "Import lancé avec ce fichier, il se fait dans la minute")
-	case action == "associer" && x.state == "quarantine" && x.kind == "series":
+	case action == "associer" && (x.state == "quarantine" || x.partial) && x.kind == "series":
 		codes := map[string]string{}
 		for i, name := range r.PostForm["fichier"] {
 			if r.PostFormValue("importer_"+strconv.Itoa(i)) == "" {
@@ -304,6 +315,8 @@ func (s *Server) resolveRun(w http.ResponseWriter, r *http.Request, sess *store.
 		}
 		_, _ = s.Store.DB.Exec(`UPDATE download SET state='completed', detail='' WHERE id=?`, x.id)
 		backToQueue(w, r, "Import lancé avec vos choix, il se fait dans la minute")
+	case x.partial:
+		backToQueue(w, r, "Coche les fichiers à importer")
 	case action == "importer" && x.state == "quarantine":
 		_ = s.Store.SetSetting("skip-unknown:"+strconv.Itoa(x.id), "1")
 		fallthrough

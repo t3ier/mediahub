@@ -41,6 +41,7 @@ type histRow struct {
 	MediaID                                            int64
 	Media, Poster                                      string
 	Times                                              int // échecs identiques regroupés
+	Resolve                                            int // import partiel : téléchargement dont les épisodes laissés peuvent être forcés
 }
 
 type evOpt struct{ Key, Label string }
@@ -224,6 +225,12 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, sess *store.Se
 			d.History = append(d.History, h)
 		}
 		rows.Close()
+		for i, h := range d.History {
+			if strings.Contains(h.Detail, leftMark) {
+				_ = db.QueryRow(`SELECT id FROM download WHERE kind=? AND media_src_id=? AND title=? AND state='imported' AND instr(detail, ?)>0 ORDER BY id DESC LIMIT 1`,
+					h.Kind, srcs[i], h.Title, leftMark).Scan(&d.History[i].Resolve)
+			}
+		}
 		for i := range d.History {
 			if m, ok := ref(d.History[i].Kind, srcs[i]); ok {
 				d.History[i].MediaID, d.History[i].Media, d.History[i].Poster = m.ID, m.Title, m.Poster

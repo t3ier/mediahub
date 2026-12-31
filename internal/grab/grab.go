@@ -346,6 +346,9 @@ func withBonus(c observe.Candidate) observe.Candidate {
 
 // better : meilleure qualité du profil d'abord, puis meilleur score de formats, bonus d'indexeur compris ; à score égal l'indexeur prioritaire, puis
 // le plus de seeders.
+// Better : a serait choisie avant b par le téléchargement automatique (la recherche interactive suit le même ordre).
+func (s *Service) Better(a, b observe.Candidate) bool { return s.better(a, b) }
+
 func (s *Service) better(a, b observe.Candidate) bool {
 	a, b = withBonus(a), withBonus(b)
 	if use, yes := s.prefer(a, b); use {

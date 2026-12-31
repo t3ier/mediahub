@@ -85,6 +85,31 @@ func TestImportEpisodeParEpisode(t *testing.T) {
 	}
 }
 
+// Pack importé en partie : l'épisode laissé de côté (fichier en place mieux noté) se force ensuite depuis « Résoudre ».
+func TestImportPartielPuisForce(t *testing.T) {
+	e, file := keepEnv(t, 500, 100, 0)
+	if err := e.svc.ManualGrab(context.Background(), scored(e.seriesCand("/a.torrent", packTitle, 1, nil), 300), e.now); err != nil {
+		t.Fatal(err)
+	}
+	if state, detail := e.arrive(packTitle, names("E01", "E02", "E03")...); state != "imported" || !strings.Contains(detail, "1 épisode(s) laissé(s)") || !there(file(1)) {
+		t.Fatalf("%s (%s)", state, detail)
+	}
+	var id int
+	_ = e.st.DB.QueryRow(`SELECT id FROM download`).Scan(&id)
+	if err := e.svc.SetManual(id, map[string]string{names("E01")[0]: "S01E01"}); err != nil {
+		t.Fatal(err)
+	}
+	e.st.DB.Exec(`UPDATE download SET state='completed', detail=''`)
+	state, detail := e.arrive(packTitle)
+	if state != "imported" || there(file(1)) {
+		t.Fatalf("épisode forcé : %s (%s), ancien fichier encore là : %v", state, detail, there(file(1)))
+	}
+	// les deux épisodes importés au premier passage sont toujours rattachés à un fichier
+	if n := e.count(`SELECT COUNT(*) FROM episode WHERE media_id=2 AND season=1 AND number IN (1,2,3) AND file_src_id<>0`); n != 3 {
+		t.Fatalf("épisodes avec fichier : %d sur 3", n)
+	}
+}
+
 // Rien de meilleur : un choix manuel attend une décision, puis « Résoudre » l'impose ; un pack automatique sort seul.
 func TestImportScorePlusBas(t *testing.T) {
 	e, file := keepEnv(t, 500, 500, 500)

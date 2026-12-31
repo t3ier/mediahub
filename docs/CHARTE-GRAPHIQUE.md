@@ -89,7 +89,7 @@ Trois couches : **palette** (`--p-…`, jamais utilisée par un composant) → *
 - **Cases à cocher** : angles de 4 px ; un rond se lit comme un bouton radio.
 - **Fenêtres** : `.fenetre-tete / -corps / -pied` ; sur téléphone, une feuille qui monte du bas et se referme vers le bas, 80 % de l'écran au plus ; elle ne suit jamais le glissement de la page. Un formulaire long est découpé en trois ou quatre étapes. Une confirmation reprend le verbe de l'action.
 - **Fichiers** : le chemin du dossier, puis le renommage, chaque fichier dans une vignette « Avant » puis « Après » et le bouton « Renommer » juste dessous ; la liste des fichiers, avec qualité, score et taille en pastilles. Le changement de dossier se fait dans « Réglages ».
-- **Recherche interactive** : acceptées d'abord, puis meilleur score. Sur téléphone, une vignette par release : le nom sur deux lignes au plus et le bouton rond à droite, puis des pastilles jamais coupées (qualité, taille, seeders, indexeur, score, motifs), sans l'âge.
+- **Recherche interactive** : acceptées d'abord, dans l'ordre où le téléchargement automatique les choisirait (définition, écart de score du profil, score, source, priorité) ; la première porte la pastille « Choix du moteur ». Puis les rejetées, au meilleur score. Sur téléphone, une vignette par release : le nom sur deux lignes au plus et le bouton rond à droite, puis des pastilles jamais coupées (qualité, taille, seeders, indexeur, score, motifs), sans l'âge.
 - **Dossiers racines** : communs à tous les types de média.
 
 ## 7. Mise en page et navigation
