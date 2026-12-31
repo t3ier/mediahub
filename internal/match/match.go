@@ -103,6 +103,36 @@ func (l *Library) AddSeries(raw []byte) error {
 			s.Arcs = append(s.Arcs, Arc{phrase, season})
 		}
 	}
+	// Nom de saison (« Rising ») : ce qu'un titre alternatif propre à une saison ajoute à un titre de la série. Un
+	// tracker l'accole aussi aux autres titres (« Fighting Spirit Rising ») : chaque combinaison devient un alias.
+	bases := []string{words(in.Title)}
+	for _, a := range in.AlternateTitles {
+		if a.SceneSeason == nil || *a.SceneSeason < 0 {
+			bases = append(bases, words(a.Title))
+		}
+	}
+	names := map[string]int{}
+	for _, a := range in.AlternateTitles {
+		if a.SceneSeason == nil || *a.SceneSeason <= 0 {
+			continue
+		}
+		for _, b := range bases {
+			rest := strings.TrimPrefix(words(a.Title), b)
+			if w := words(a.Title); len(b) > 2 && rest != w && strings.TrimSpace(rest) != "" && !strings.ContainsAny(rest, "0123456789") &&
+				!strings.Contains(" "+rest, " season ") && !strings.Contains(" "+rest, " saison ") {
+				names[rest] = *a.SceneSeason
+			}
+		}
+	}
+	for rest, season := range names {
+		for _, b := range bases {
+			if key := parser.CleanSeriesTitle(b + rest); len(b) > 2 {
+				if _, ok := s.Alias[key]; !ok {
+					s.Alias[key] = season
+				}
+			}
+		}
+	}
 	l.Series = append(l.Series, s)
 	return nil
 }
@@ -144,6 +174,20 @@ func (l *Library) AddMovie(raw []byte) error {
 	}
 	l.Movies = append(l.Movies, m)
 	return nil
+}
+
+// SceneSeason : saison que désigne le titre lu dans une release, quand c'est un titre alternatif propre à une saison
+// (« Titre S2 », « Titre Rising », avec ou sans année) ; 0 pour un titre de toute la série.
+func (s *Series) SceneSeason(seriesTitle string) int {
+	for _, t := range []string{seriesTitle, trailingYear.ReplaceAllString(seriesTitle, "$1")} {
+		// « Tokyo Ghoul A », une fois nettoyé, n'est plus que le titre de la série : il ne désigne alors aucune saison
+		if c := parser.CleanSeriesTitle(t); !strings.EqualFold(c, s.Clean) {
+			if n := s.Alias[c]; n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
 }
 
 var trailingYear = regexp.MustCompile(`^(.+?)[\s._(\[-]+((?:19|20)\d{2})[)\]]?$`)
@@ -200,6 +244,19 @@ func (l *Library) MatchSeries(seriesTitle string, titleWithoutYear string, year 
 		}
 		if len(found) == 1 {
 			return found[0], ByTitle
+		}
+		// « Titre.Alternatif.2013 » : l'année se retire aussi devant un titre alternatif. Celui d'une saison précise
+		// porte l'année de cette saison, pas celle de la série.
+		if len(found) == 0 {
+			bare := parser.CleanSeriesTitle(titleWithoutYear)
+			for _, s := range l.Series {
+				if season, ok := s.Alias[bare]; ok && (s.Year == year || season > 0) {
+					found = append(found, s)
+				}
+			}
+			if len(found) == 1 {
+				return found[0], ByAlias
+			}
 		}
 	}
 	// titre français, avec ou sans l'année (« L Attaque des Titans 2013 »)

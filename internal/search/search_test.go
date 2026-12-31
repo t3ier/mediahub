@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"mediahub/internal/decide"
 	"mediahub/internal/feed"
+	"mediahub/internal/store"
 )
 
 func TestTerms(t *testing.T) {
@@ -100,7 +102,92 @@ func TestTermsPlain(t *testing.T) {
 		t.Errorf("épisode : %q", got)
 	}
 	got := Target{Kind: "movie", Title: "Cyberpunk: Edge", Alt: []string{"Cyberpunk Edge"}, Year: 2020}.Terms()
-	if strings.Join(got, "|") != "Cyberpunk Edge 2020|Cyberpunk: Edge 2020" {
+	if strings.Join(got, "|") != "Cyberpunk Edge 2020" {
 		t.Errorf("termes : %q", got)
+	}
+}
+
+// Le titre exact n'est redemandé que s'il porte un accent ou une apostrophe : mesuré sur les indexeurs, une simple
+// ponctuation (deux-points, tiret, virgule) rend les mêmes résultats que le titre nu, alors qu'un accent ou une
+// apostrophe en rend d'autres.
+func TestTermsExact(t *testing.T) {
+	for _, c := range []struct {
+		t    Target
+		want string
+	}{
+		{Target{Kind: "movie", Title: "John Wick: Chapter 3 - Parabellum", Year: 2019}, "John Wick Chapter 3 Parabellum 2019"},
+		{Target{Kind: "movie", Title: "Alien, le passager", Year: 1979}, "Alien le passager 1979"},
+		{Target{Kind: "movie", Title: "Le Château ambulant", Year: 2004}, "Le Chateau ambulant 2004|Le Château ambulant 2004"},
+		{Target{Kind: "series", Title: "Attack on Titan", Alt: []string{"L'Attaque des Titans"}, Season: 2}, "Attack on Titan S02|L Attaque des Titans S02|L'Attaque des Titans S02"},
+		{Target{Kind: "movie", Title: "劇場版ハイキュー!! ゴミ捨て場の決戦", Year: 2024}, "劇場版ハイキュー ゴミ捨て場の決戦 2024|劇場版ハイキュー!! ゴミ捨て場の決戦 2024"},
+	} {
+		if got := strings.Join(c.t.Terms(), "|"); got != c.want {
+			t.Errorf("%q, attendu %q", got, c.want)
+		}
+	}
+}
+
+// Anime : le titre d'origine en lettres latines (« Shingeki no Kyojin ») est aussi demandé, beaucoup de releases ne portant
+// que lui. C'est le premier titre de toute la série que reprennent les titres propres à une saison ; un titre étranger
+// sans lien, ou déjà contenu dans le titre principal, n'ajoute aucune requête.
+func TestTargetForAnimeAlias(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for i, m := range []struct{ title, stype, alts string }{
+		{"Attack on Titan", "anime", `[{"title":"Ataque a los Titanes","sceneSeasonNumber":-1},{"title":"Shingeki no Kyojin","sceneSeasonNumber":-1},{"title":"Shingeki no Kyojin S2","sceneSeasonNumber":2}]`},
+		{"Demon Slayer: Kimetsu no Yaiba", "anime", `[{"title":"Kimetsu no Yaiba","sceneSeasonNumber":-1},{"title":"Kimetsu no Yaiba S2","sceneSeasonNumber":2},{"title":"Guardianes De La Noche"}]`},
+		{"Malcolm in the Middle", "standard", `[{"title":"Malcolm","sceneSeasonNumber":-1},{"title":"Malcolm S2","sceneSeasonNumber":2}]`},
+	} {
+		raw := `{"alternateTitles":` + m.alts + `}`
+		if _, err := st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,path,series_type,raw) VALUES(?,'series',?,?,'x','/data/x',?,?)`, i+1, i+1, m.title, m.stype, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[int64]string{1: "Shingeki no Kyojin", 2: "", 3: ""} {
+		tg, ok := TargetFor(st.DB, id, 0, nil)
+		if got := strings.Join(tg.Alt, "|"); !ok || got != want {
+			t.Errorf("média %d : %q, attendu %q", id, got, want)
+		}
+	}
+}
+
+// Recherche d'une série entière : le titre seul est demandé pour chaque saison. Avec une mémoire de recherche, la même
+// requête ne part qu'une fois par indexeur ; une erreur n'est pas retenue.
+func TestMemoEviteLesRequetesRepetees(t *testing.T) {
+	hits := map[string]int{}
+	fail := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		hits[q]++
+		if q == "Panne" && fail {
+			fail = false
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		fmt.Fprint(w, `<?xml version="1.0"?><rss><channel><item><title>Ma.Serie.S01.1080p</title><guid>g1</guid></item></channel></rss>`)
+	}))
+	defer srv.Close()
+	src := feed.Source{Name: "T", Kind: "torznab", BaseURL: srv.URL, APIPath: "/api", APIKey: "k", Categories: []int{5000}}
+	ctx := WithMemo(context.Background())
+	for i := range 3 {
+		items, err, cached := memoSearch(ctx, srv.Client(), src, "Ma Serie", "series")
+		if err != nil || len(items) != 1 || cached != (i > 0) {
+			t.Fatalf("passage %d : %v, %d release(s), mémoire=%v", i, err, len(items), cached)
+		}
+	}
+	if _, err, _ := memoSearch(ctx, srv.Client(), src, "Panne", "series"); err == nil {
+		t.Fatal("erreur attendue")
+	}
+	if _, err, cached := memoSearch(ctx, srv.Client(), src, "Panne", "series"); err != nil || cached {
+		t.Fatalf("une erreur ne doit pas être retenue : %v, mémoire=%v", err, cached)
+	}
+	if _, _, cached := memoSearch(context.Background(), srv.Client(), src, "Ma Serie", "series"); cached {
+		t.Fatal("sans mémoire, la requête repart")
+	}
+	if hits["Ma Serie"] != 2 || hits["Panne"] != 2 {
+		t.Fatalf("requêtes envoyées : %v", hits)
 	}
 }

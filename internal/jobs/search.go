@@ -45,14 +45,28 @@ func qualitySource(env *decide.Env, r *decide.Result) int {
 	return 0
 }
 
-// withFrench complète la cible avec le titre français du média, lu une seule fois sur TMDB puis gardé dans sa fiche.
-// Une panne de TMDB n'empêche pas la recherche : le titre sera redemandé à la suivante.
+// frenchEvery : délai avant de relire le titre français d'un média récent ou à venir.
+const frenchEvery = 7 * 24 * time.Hour
+
+// withFrench complète la cible avec le titre français du média, lu sur TMDB puis gardé dans sa fiche. Un média récent ou
+// à venir (année inconnue, en cours ou précédente) est relu une fois par semaine : il a pu être ajouté avant que TMDB
+// publie son titre français. Une panne de TMDB n'empêche pas la recherche : le titre sera redemandé à la suivante.
 func (r *Runner) withFrench(ctx context.Context, t search.Target) search.Target {
 	var id int64
-	var tmdbID int
-	if r.Store.DB.QueryRow(`SELECT id, tmdb_id FROM media WHERE kind=? AND src_id=? AND COALESCE(tmdb_id,0)>0
-		AND json_extract(raw,'$.titleFR') IS NULL`, t.Kind, t.SrcID).Scan(&id, &tmdbID) != nil {
-		return t // déjà connu (TargetFor l'a mis dans la cible) ou média sans fiche TMDB
+	var tmdbID, year int
+	var known bool
+	var old, at string
+	if r.Store.DB.QueryRow(`SELECT id, tmdb_id, COALESCE(year,0), json_extract(raw,'$.titleFR') IS NOT NULL,
+		COALESCE(json_extract(raw,'$.titleFR'),''), COALESCE(json_extract(raw,'$.titleFRAt'),'')
+		FROM media WHERE kind=? AND src_id=? AND COALESCE(tmdb_id,0)>0`, t.Kind, t.SrcID).Scan(&id, &tmdbID, &year, &known, &old, &at) != nil {
+		return t // média sans fiche TMDB
+	}
+	now := r.now()
+	if known {
+		read, err := time.Parse(time.RFC3339, at)
+		if year != 0 && year < now.Year()-1 || err == nil && now.Sub(read) < frenchEvery {
+			return t // déjà connu : TargetFor l'a mis dans la cible
+		}
 	}
 	c := r.TMDB
 	if c == nil {
@@ -69,9 +83,12 @@ func (r *Runner) withFrench(ctx context.Context, t search.Target) search.Target 
 		r.Log.Debug("titre français indisponible", "titre", t.Title, "err", err)
 		return t
 	}
-	_, _ = r.Store.DB.Exec(`UPDATE media SET raw=json_set(raw,'$.titleFR',?) WHERE id=?`, title, id)
-	if title != "" {
-		t.Alt = append(slices.Clone(t.Alt), title)
+	_, _ = r.Store.DB.Exec(`UPDATE media SET raw=json_set(raw,'$.titleFR',?,'$.titleFRAt',?) WHERE id=?`, title, now.UTC().Format(time.RFC3339), id)
+	if title != old {
+		t.Alt = slices.DeleteFunc(slices.Clone(t.Alt), func(a string) bool { return a == old && old != "" })
+		if title != "" {
+			t.Alt = append(t.Alt, title)
+		}
 	}
 	return t
 }
@@ -395,6 +412,7 @@ func (r *Runner) autoSeries(ctx context.Context, t search.Target) (found, grabbe
 	}
 	seen := map[string]bool{}
 	var all []search.Result
+	ctx = search.WithMemo(ctx) // le titre seul, redemandé pour chaque saison, ne part qu'une fois par indexeur
 	collect := func(tt search.Target) bool {
 		if !pause() {
 			return false

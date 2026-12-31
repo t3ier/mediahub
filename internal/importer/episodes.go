@@ -101,7 +101,8 @@ func Identify(in EpisodeInput, name string) (season int, numbers []int, err erro
 		}
 	}
 	if info != nil {
-		absoluteAsFirstSeason(in, info)
+		compactAbsolute(in, name, info)
+		absoluteAsFirstSeason(in, name, info)
 	}
 	switch {
 	case info == nil:
@@ -146,8 +147,9 @@ func Identify(in EpisodeInput, name string) (season int, numbers []int, err erro
 
 // absoluteAsFirstSeason : des animes longs numérotent « S01E1156 » un numéro absolu, rangé dans une saison bien plus
 // loin. Quand la saison 1 n'a aucun de ces numéros et qu'ils existent tous en absolu, ils sont lus ainsi.
-func absoluteAsFirstSeason(in EpisodeInput, info *parser.EpisodeInfo) {
-	if !in.Series.Anime || in.KnownAbs == nil || info.SeasonNumber != 1 || len(info.EpisodeNumbers) == 0 {
+func absoluteAsFirstSeason(in EpisodeInput, name string, info *parser.EpisodeInfo) {
+	// seulement si le nom écrit bien « S01 » : « Titre.175 », lu saison 1 épisode 75, n'est pas l'absolu 75
+	if !in.Series.Anime || in.KnownAbs == nil || info.SeasonNumber != 1 || len(info.EpisodeNumbers) == 0 || !parser.ExplicitSeason(name) {
 		return
 	}
 	for _, n := range info.EpisodeNumbers {
@@ -159,6 +161,18 @@ func absoluteAsFirstSeason(in EpisodeInput, info *parser.EpisodeInfo) {
 		}
 	}
 	info.AbsoluteEpisodeNumbers, info.EpisodeNumbers, info.IsAbsoluteNumbering = info.EpisodeNumbers, nil, true
+}
+
+// compactAbsolute : « Titre.175.mkv » d'un anime, lu saison 1 épisode 75, est le numéro absolu 175 quand il existe.
+func compactAbsolute(in EpisodeInput, name string, info *parser.EpisodeInfo) {
+	if !in.Series.Anime || in.KnownAbs == nil {
+		return
+	}
+	if n := parser.CompactAbsolute(name, info); n > 0 {
+		if _, ok := in.KnownAbs(n); ok {
+			info.AbsoluteEpisodeNumbers, info.EpisodeNumbers, info.IsAbsoluteNumbering = []int{n}, nil, true
+		}
+	}
 }
 
 // planEpisodes identifie chaque vidéo et calcule sa destination. Toute ambiguïté renvoie *ErrQuarantine

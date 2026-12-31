@@ -183,7 +183,14 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 			info.SeasonNumber, info.EpisodeNumbers, info.AbsoluteEpisodeNumbers = 0, nil, nil
 		}
 	}
-	if arc := match.ArcSeason(series.Arcs, it.Title); arc > 0 && e.Seasons != nil {
+	// Saison désignée par le nom lui-même : un arc nommé, ou un titre alternatif propre à une saison (« Titre S2 - 05 »
+	// est le cinquième épisode de la saison 2, pas le numéro absolu 5). Une release qui annonce elle-même une saison
+	// au-delà de la première garde la sienne.
+	arc := match.ArcSeason(series.Arcs, it.Title)
+	if arc == 0 && info.SeasonNumber <= 1 && !isMulti {
+		arc = series.SceneSeason(info.SeriesTitle)
+	}
+	if arc > 0 && e.Seasons != nil {
 		var air []string
 		for _, ep := range e.Seasons(series.ID)[arc] {
 			air = append(air, ep.AirDate)
@@ -215,6 +222,20 @@ func (e *Env) DecideSeries(it feed.Item) *Result {
 	if e.Alias != nil {
 		if season, nums, ok := e.Alias(series.ID, info.SeasonNumber, info.EpisodeNumbers); ok {
 			info.SeasonNumber, info.EpisodeNumbers = season, nums
+		}
+	}
+	// Anime, mêmes règles qu'à l'import. « Titre.175 », lu saison 1 épisode 75, est le numéro absolu 175 quand il existe.
+	// « S01E1173 » est un numéro absolu écrit sous la saison 1, quand elle n'a aucun de ces numéros et qu'ils existent
+	// tous en absolu.
+	if series.Anime && len(multi) == 0 && len(info.EpisodeNumbers) > 0 && e.Absolute != nil {
+		if n := parser.CompactAbsolute(it.Title, info); n > 0 {
+			if season, nums, ok := e.Absolute(series.ID, []int{n}); ok {
+				info.SeasonNumber, info.EpisodeNumbers = season, nums
+			}
+		} else if info.SeasonNumber == 1 && parser.ExplicitSeason(it.Title) && len(e.Episodes(series.ID, 1, info.EpisodeNumbers)) == 0 {
+			if season, nums, ok := e.Absolute(series.ID, info.EpisodeNumbers); ok {
+				info.SeasonNumber, info.EpisodeNumbers = season, nums
+			}
 		}
 	}
 	res := &Result{Kind: "series", MediaID: series.ID, Season: info.SeasonNumber, Seasons: multi, Episodes: info.EpisodeNumbers}

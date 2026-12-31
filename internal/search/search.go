@@ -75,13 +75,28 @@ func plain(title string) string {
 	return norm.NFC.String(strings.Join(strings.Fields(b.String()), " "))
 }
 
+// exact : le titre porte un accent ou une apostrophe, et vaut d'être aussi demandé tel quel. Mesuré sur les indexeurs :
+// une simple ponctuation (deux-points, tiret, virgule) rend les mêmes résultats que le titre nu, alors qu'un accent ou
+// une apostrophe en rend d'autres (« Le Garçon et le Héron » : six releases, aucune sans les accents).
+func exact(title string) bool {
+	for _, r := range norm.NFD.String(title) {
+		if unicode.Is(unicode.Mn, r) || strings.ContainsRune("'’ʼ`œŒæÆ", r) {
+			return true
+		}
+	}
+	return false
+}
+
 // Terms : requêtes envoyées aux indexeurs (une par titre connu, sans doublon).
 func (t Target) Terms() []string {
 	var out []string
 	seen := map[string]bool{}
 	var titles []string
 	for _, title := range append([]string{t.Title}, t.Alt...) {
-		titles = append(titles, plain(title), strings.TrimSpace(title))
+		titles = append(titles, plain(title))
+		if exact(title) {
+			titles = append(titles, strings.TrimSpace(title))
+		}
 	}
 	for _, title := range titles {
 		if title == "" {
@@ -122,6 +137,42 @@ func (t Target) Terms() []string {
 	return out
 }
 
+// Mémoire de recherche : la recherche d'une série entière redemande le titre seul pour chaque saison (packs d'anime,
+// intégrales). Tant que le contexte la porte, une requête identique au même indexeur ne part qu'une fois.
+type memoKey struct{}
+
+type memo struct {
+	mu sync.Mutex
+	m  map[string][]feed.Item
+}
+
+// WithMemo rend un contexte qui retient les réponses des indexeurs, pour la durée d'une recherche en plusieurs étapes.
+func WithMemo(ctx context.Context) context.Context {
+	return context.WithValue(ctx, memoKey{}, &memo{m: map[string][]feed.Item{}})
+}
+
+// memoSearch interroge l'indexeur, ou rend la réponse déjà reçue pour la même requête (cached : aucune requête n'est
+// partie). Une erreur n'est jamais retenue.
+func memoSearch(ctx context.Context, client *http.Client, src feed.Source, term, kind string) (items []feed.Item, err error, cached bool) {
+	m, _ := ctx.Value(memoKey{}).(*memo)
+	key := src.Name + "|" + src.BaseURL + src.APIPath + "|" + kind + "|" + strings.ToLower(term)
+	if m != nil {
+		m.mu.Lock()
+		items, cached = m.m[key]
+		m.mu.Unlock()
+		if cached {
+			return items, nil, true
+		}
+	}
+	items, err = feed.Search(ctx, client, src, term, kind)
+	if m != nil && err == nil {
+		m.mu.Lock()
+		m.m[key] = items
+		m.mu.Unlock()
+	}
+	return items, err, false
+}
+
 // processor transforme les releases d'un indexeur en résultats : enregistrement, décision, filtre sur la cible.
 type processor struct {
 	db   *sql.DB
@@ -133,8 +184,8 @@ type processor struct {
 
 // handle traite une réponse d'indexeur (items ou erreur). Une erreur est renvoyée telle quelle ; l'appelant cesse alors
 // d'interroger cet indexeur.
-func (p *processor) handle(src string, items []feed.Item, ferr error) ([]Result, error) {
-	if !errors.Is(ferr, feed.ErrPause) { // au repos : aucune requête n'est partie
+func (p *processor) handle(src string, items []feed.Item, ferr error, cached bool) ([]Result, error) {
+	if !cached && !errors.Is(ferr, feed.ErrPause) { // au repos ou réponse gardée en mémoire : aucune requête n'est partie
 		_ = feed.Record(p.db, src, p.now, len(items), ferr)
 	}
 	if ferr != nil {
@@ -174,8 +225,9 @@ func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source
 	// Les indexeurs sont interrogés en même temps (le réseau est le seul coût) ; le traitement (base, décision)
 	// reste séquentiel et dans l'ordre des indexeurs pour que le résultat soit reproductible.
 	type fetched struct {
-		items []feed.Item
-		err   error
+		items  []feed.Item
+		err    error
+		cached bool
 	}
 	terms := t.Terms()
 	got := make([][]fetched, len(sources))
@@ -187,8 +239,8 @@ func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source
 		go func() {
 			defer wg.Done()
 			for _, term := range terms {
-				items, err := feed.Search(ctx, client, src, term, t.Kind)
-				got[i] = append(got[i], fetched{items, err})
+				items, err, cached := memoSearch(ctx, client, src, term, t.Kind)
+				got[i] = append(got[i], fetched{items, err, cached})
 				if err != nil {
 					return
 				}
@@ -198,7 +250,7 @@ func Run(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.Source
 	wg.Wait()
 	for si, src := range sources {
 		for _, f := range got[si] {
-			res, err := p.handle(src.Name, f.items, f.err)
+			res, err := p.handle(src.Name, f.items, f.err, f.cached)
 			if err != nil {
 				errs = append(errs, err)
 				if f.err != nil {
@@ -248,7 +300,7 @@ func RunStream(ctx context.Context, db *sql.DB, env *decide.Env, sources []feed.
 			for _, term := range terms {
 				items, ferr := feed.Search(ctx, client, src, term, t.Kind)
 				mu.Lock()
-				res, err := p.handle(src.Name, items, ferr)
+				res, err := p.handle(src.Name, items, ferr, false)
 				emit(res, err)
 				mu.Unlock()
 				if ferr != nil {
@@ -375,10 +427,32 @@ func TargetFor(db *sql.DB, mediaID int64, season int, episodes []int) (Target, b
 		t.Year = *year
 	}
 	var o struct {
-		OriginalTitle string `json:"originalTitle"`
-		TitleFR       string `json:"titleFR"`
+		OriginalTitle   string `json:"originalTitle"`
+		TitleFR         string `json:"titleFR"`
+		AlternateTitles []struct {
+			Title       string `json:"title"`
+			SceneSeason *int   `json:"sceneSeasonNumber"`
+		} `json:"alternateTitles"`
 	}
 	_ = json.Unmarshal([]byte(raw), &o)
+	if t.Anime {
+		// Titre d'origine en lettres latines (« Shingeki no Kyojin ») : le premier titre de toute la série que reprennent
+		// des titres propres à une saison (« Shingeki no Kyojin S2 »). Un seul, et rien s'il est déjà dans le titre.
+		own := " " + strings.ToLower(plain(title)) + " "
+	alias:
+		for _, a := range o.AlternateTitles {
+			base := " " + strings.ToLower(plain(a.Title)) + " "
+			if a.SceneSeason != nil && *a.SceneSeason >= 0 || len(base) < 5 || strings.Contains(own, base) {
+				continue
+			}
+			for _, b := range o.AlternateTitles {
+				if b.SceneSeason != nil && *b.SceneSeason > 0 && strings.HasPrefix(" "+strings.ToLower(plain(b.Title))+" ", base) {
+					t.Alt = append(t.Alt, a.Title)
+					break alias
+				}
+			}
+		}
+	}
 	if o.OriginalTitle != "" {
 		t.Alt = append(t.Alt, o.OriginalTitle)
 	}

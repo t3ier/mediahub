@@ -73,10 +73,18 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	s.Analyze()
 	return s, nil
 }
 
 func (s *Store) Close() error { return s.DB.Close() }
+
+// Analyze refait les statistiques du planificateur de requêtes (un dixième de seconde pour une base de 30 Mo).
+// « PRAGMA optimize » ne suffisait pas : il laissait des statistiques prises sur une table presque vide, et la lecture
+// des épisodes d'une saison parcourait alors toute la table des fichiers pour chacun.
+func (s *Store) Analyze() {
+	_, _ = s.DB.Exec(`ANALYZE`)
+}
 
 func (s *Store) migrate() error {
 	if _, err := s.DB.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (

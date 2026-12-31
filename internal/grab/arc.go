@@ -3,10 +3,11 @@ package grab
 import (
 	"mediahub/internal/importer"
 	"mediahub/internal/match"
+	"mediahub/internal/parser"
 )
 
-// arcNumbering : pour un téléchargement d'arc rangé dans la bonne saison, les fichiers numérotent souvent à partir de
-// l'arc (« Sennen Kessen-hen - 48 », « Thousand-Year Blood War S02E01 ») : ces numéros sont traduits dans la saison.
+// arcNumbering : pour un téléchargement d'arc (ou nommé par le titre d'une saison) rangé dans la bonne saison, les
+// fichiers numérotent souvent à partir de l'arc (« Sennen Kessen-hen - 48 », « Thousand-Year Blood War S02E01 ») : ces numéros sont traduits dans la saison.
 func (s *Service) arcNumbering(in *importer.EpisodeInput, mediaID int64, title string, season int) {
 	var raw []byte
 	var lib match.Library
@@ -14,6 +15,10 @@ func (s *Service) arcNumbering(in *importer.EpisodeInput, mediaID int64, title s
 		return
 	}
 	arc := match.ArcSeason(lib.Series[0].Arcs, title)
+	// de même pour un titre alternatif propre à une saison (« Titre Rising - 05 »), comme la décision l'a lu
+	if info := parser.ParseEpisode(title); arc == 0 && info != nil && info.SeasonNumber <= 1 {
+		arc = lib.Series[0].SceneSeason(info.SeriesTitle)
+	}
 	if arc == 0 || arc != season {
 		return
 	}

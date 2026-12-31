@@ -160,7 +160,7 @@ func (r *Runner) dailyBackup(now time.Time) {
 	if _, err := r.Store.DB.Exec(`DELETE FROM release WHERE last_seen < ?`, now.AddDate(0, 0, -30).UTC().Format(time.RFC3339)); err != nil {
 		r.Log.Warn("purge des releases anciennes", "err", err)
 	}
-	_, _ = r.Store.DB.Exec(`PRAGMA optimize`) // statistiques du planificateur de requêtes, une fois par jour
+	r.Store.Analyze() // statistiques du planificateur de requêtes, une fois par jour
 }
 
 // observe lit les flux RSS à l'intervalle configuré et enregistre les décisions (mode observation, rien n'est téléchargé).
