@@ -10,11 +10,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -43,8 +45,20 @@ type call struct {
 
 const cacheTTL = 60 * time.Second
 
+// BaseURL : adresse de l'API (remplacée dans les tests).
+var BaseURL = "https://api.themoviedb.org/3"
+
 func New(key string) *Client {
-	return &Client{Base: "https://api.themoviedb.org/3", Key: key, HTTP: &http.Client{Timeout: 15 * time.Second}}
+	return &Client{Base: BaseURL, Key: key, HTTP: &http.Client{Timeout: 15 * time.Second}}
+}
+
+// Check vérifie la clé auprès de TMDB.
+func (c *Client) Check(ctx context.Context) error {
+	err := c.get(ctx, "/configuration", &struct{}{})
+	if err != nil && strings.HasSuffix(err.Error(), "HTTP 401") {
+		return errors.New("TMDB refuse cette clé")
+	}
+	return err
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {

@@ -293,6 +293,7 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 			continue
 		}
 		if len(c.Result.Seasons) > 0 { // pack de plusieurs saisons : seulement par la recherche d'une série entière (ProcessSeries)
+			noteSkip(ctx, "pack de plusieurs saisons, pris seulement par la recherche de la série entière")
 			continue
 		}
 		if why := s.eligibleFor(c, isManual(ctx)); why != "" {
@@ -321,8 +322,13 @@ func (s *Service) Process(ctx context.Context, cands []observe.Candidate, now ti
 		if err != nil {
 			errs = append(errs, err)
 		}
-		if ok {
+		switch {
+		case ok:
 			grabbed++
+		case err != nil: // le détail est dans le journal : il peut contenir l'adresse privée de l'indexeur
+			noteSkip(ctx, "torrent non récupéré, ou refusé par qBittorrent")
+		default:
+			noteSkip(ctx, "déjà téléchargée ou en cours")
 		}
 	}
 	return grabbed, errs

@@ -229,6 +229,9 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 /* Pulsation d'opacité et non reflet qui glisse : le processeur graphique s'en charge seul, sans repeindre à chaque image. */
 .squelette { display: block; background: var(--squelette-b); animation: respire var(--duree-boucle) var(--entree-sortie) infinite alternate; border-radius: var(--rayon-m); }
 .squelette-ligne { height: var(--e4); }
+.squelette-mot { display: inline-block; width: var(--e7); height: var(--e3); } /* valeur attendue au milieu d'un texte */
+/* Changement d'onglet qui tarde : le squelette prend la place du contenu. Requête abandonnée (aria-busy retiré) : il s'efface. */
+[data-partiel][aria-busy]:has(> .squelette-pile) > :not(.tabs, .squelette-pile, dialog), [data-partiel]:not([aria-busy]) > .squelette-pile { display: none; }
 /* Squelette d'une page entière : il apparaît d'un trait, sans décalage entre ses lignes, à la place exacte du contenu attendu. */
 .squelette-page { display: flex; flex-direction: column; gap: var(--e4); min-width: 0; pointer-events: none; }
 .squelette-page ul { overflow: hidden; }

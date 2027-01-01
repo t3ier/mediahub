@@ -11,7 +11,7 @@
 {{template "fiche-reperes" .}}{{end}}
   <div class="fiche-actions" role="toolbar" aria-label="Actions sur {{.M.Title}}">
     {{if .CanSearch}}
-    <form id="fiche-auto" method="post" action="/media/{{.M.ID}}/recherche/auto" hidden><input type="hidden" name="csrf" value="{{$.CSRF}}"></form>
+    <form id="fiche-auto" method="post" action="/media/{{.M.ID}}/recherche/auto" data-fond hidden><input type="hidden" name="csrf" value="{{$.CSRF}}"></form>
     <details class="menu-tri"><summary class="btn btn-s">{{icon "recherche"}}<span>Rechercher</span></summary>
       <div class="menu-tri-liste"><button type="submit" form="fiche-auto"{{if eq .M.Kind "series"}} title="Rechercher les épisodes manquants et de meilleures versions"{{end}}>{{icon "recherche"}}Automatique</button><a href="/media/{{.M.ID}}/recherche" data-recherche data-titre="{{.M.Title}}{{if eq .M.Kind "series"}}, série entière{{end}}">{{icon "cible"}}Interactive</a></div></details>
     {{end}}
@@ -39,7 +39,7 @@
 <details class="card">
   <summary><span>{{if eq .Number 0}}Spéciaux{{else}}Saison {{.Number}}{{end}}</span><span class="badge {{if .Complet}}ok{{else if .Have}}warn{{else if .Manque}}err{{end}}" title="Épisodes présents sur épisodes connus" data-suivi-compte data-total="{{.Total}}" data-mon="{{.Mon}}" data-have="{{.Have}}" data-sans="{{.Sans}}" data-manque="{{.Manque}}">{{.Have}} / {{.Total}}</span>
   <span class="bloc-actions">
-  {{if $.Data.CanSearch}}<form method="post" action="/media/{{$.Data.M.ID}}/recherche/auto" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="saison" value="{{.Number}}"><button type="submit" class="btn-icone btn-secondaire" title="Rechercher la saison : packs puis épisodes, au meilleur score" aria-label="Rechercher la saison">{{icon "recherche"}}</button></form>
+  {{if $.Data.CanSearch}}<form method="post" action="/media/{{$.Data.M.ID}}/recherche/auto" data-fond class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="saison" value="{{.Number}}"><button type="submit" class="btn-icone btn-secondaire" title="Rechercher la saison : packs puis épisodes, au meilleur score" aria-label="Rechercher la saison">{{icon "recherche"}}</button></form>
   <a class="btn btn-icone btn-secondaire" href="/media/{{$.Data.M.ID}}/recherche?saison={{.Number}}" data-recherche data-titre="{{$.Data.M.Title}}, saison {{.Number}}" title="Recherche interactive de la saison" aria-label="Recherche interactive de la saison">{{icon "cible"}}</a>{{end}}
   <form method="post" action="/media/{{$.Data.M.ID}}/suivi" class="inline" data-suivi><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="saison" value="{{.Number}}"><button name="suivi" data-saison-bascule value="{{if and .Total (eq .Mon .Total)}}0{{else}}1{{end}}" class="btn-icone btn-secondaire{{if and .Total (eq .Mon .Total)}} actif{{end}}" title="{{if and .Total (eq .Mon .Total)}}Tous les épisodes sont surveillés : ne plus rien surveiller{{else}}Surveiller tous les épisodes de la saison{{end}}" aria-label="{{if and .Total (eq .Mon .Total)}}Ne plus rien surveiller{{else}}Tout surveiller{{end}}">{{if and .Total (eq .Mon .Total)}}{{icon "oeil"}}{{else}}{{icon "oeil-barre"}}{{end}}</button></form>
   </span></summary>

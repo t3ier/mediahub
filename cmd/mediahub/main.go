@@ -78,7 +78,11 @@ func openStore(cfg *config.Config) (*store.Store, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return nil, err
 	}
-	return store.Open(filepath.Join(cfg.DataDir, "mediahub.db"))
+	st, err := store.Open(filepath.Join(cfg.DataDir, "mediahub.db"))
+	if err == nil {
+		cfg.TMDBSaved = func() string { k, _, _ := st.Setting(web.TMDBKeySetting); return k }
+	}
+	return st, err
 }
 
 func loadFlags(name string, args []string, extra func(*flag.FlagSet)) (*config.Config, *flag.FlagSet, error) {
@@ -141,7 +145,7 @@ func cmdServe(args []string) error {
 	defer stop()
 	restart := false
 	srv, err := web.New(web.Deps{Cfg: cfg, Store: st, Log: logger, Notify: dc, Disp: disp, Version: Version, Auto: runner.Automation, Search: runner,
-		TMDBEpisodes: tmdbEpisodes(cfg), Tasks: runner.RunTask, Logs: logs, Restart: func() { restart = true; stop() }})
+		Tasks: runner.RunTask, Logs: logs, Restart: func() { restart = true; stop() }})
 	if err != nil {
 		return err
 	}
@@ -200,16 +204,6 @@ func cmdServe(args []string) error {
 		}
 		return nil
 	}
-}
-
-// tmdbEpisodes renvoie la lecture des épisodes TMDB, ou nil si aucune clé n'est configurée.
-func tmdbEpisodes(cfg *config.Config) func(context.Context, int) ([]tmdb.Episode, error) {
-	key, err := cfg.TMDBKey()
-	if err != nil || key == "" {
-		return nil
-	}
-	c := tmdb.New(key)
-	return c.Episodes
 }
 
 func cmdBackup(args []string) error {

@@ -1,0 +1,14 @@
+{{define "content"}}
+<h1 class="sr-only">Clé TMDB</h1>
+<section class="bloc">
+<div class="bloc-tete"><span class="puce accent">{{icon "film"}}</span><div><h2>Clé TMDB</h2><p class="muted">TMDB fournit les fiches, les affiches et la liste des épisodes.</p></div></div>
+<form method="post" action="/reglages/tmdb" class="card"><input type="hidden" name="csrf" value="{{.CSRF}}">
+ <div class="champ"><span class="muted">État</span><p>{{if .Data.Saved}}<span class="badge ok">{{icon "ok"}}Enregistrée ici</span>{{else if .Data.File}}<span class="badge ok">{{icon "ok"}}Lue dans le fichier du serveur</span>{{else}}<span class="badge err">{{icon "erreur"}}Absente</span>{{end}}</p></div>
+ <div class="champ"><label>Nouvelle clé API (v3) <input type="password" name="cle" required maxlength="64" autocomplete="off" spellcheck="false"></label>
+ <p class="aide">Gratuite, sur themoviedb.org : Paramètres, puis API. Elle est vérifiée, gardée sur ce serveur et jamais réaffichée.</p>
+ <p class="aide">TheTVDB ne demande pas de clé : ses saisons sont lues par TMDB.</p></div>
+ <div class="barre-envoi">{{if .Data.Saved}}<button type="submit" form="tmdb-retire" class="btn-danger">{{icon "corbeille"}}Retirer</button>{{end}}<button type="submit">{{icon "valide"}}Enregistrer</button></div>
+</form>
+<form id="tmdb-retire" method="post" action="/reglages/tmdb" data-confirme="Retirer la clé TMDB enregistrée ici ? La clé du fichier du serveur, s'il y en a une, reprend." hidden><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retirer" value="1"></form>
+</section>
+{{end}}

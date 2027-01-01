@@ -55,8 +55,12 @@
     zone.appendChild(t);
     setTimeout(function () { t.classList.add("sortie"); setTimeout(function () { t.remove(); }, 250); }, erreur ? 8000 : 4500);
   }
-  function annonce(f) { var t = f.textContent.trim(); toast(t, /échec|erreur|impossible|indisponible|introuvable|inconnu|illisible|refusé|expiré|annulée|pas répondu|inchangé|^(non|aucun|attention) /i.test(t)); f.remove(); }
+  function dit(t) { toast(t, /échec|erreur|impossible|indisponible|introuvable|inconnu|illisible|refusé|expiré|annulée|pas répondu|inchangé|^(non|aucun|attention) /i.test(t)); }
+  function annonce(f) { dit(f.textContent.trim()); f.remove(); }
   function calme() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+
+  // réponse d'une requête en arrière-plan ; session expirée : la page se recharge sur la connexion
+  function texte(r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); }
 
   // --- envoi de formulaire : pas de double envoi, indicateur de chargement ------------------------------
   document.addEventListener("submit", function (e) {
@@ -67,6 +71,13 @@
     f.dataset.envoye = "1";
     var b = e.submitter || $("button[type=submit], button:not([type])", f);
     if (b) b.classList.add("est-charge");
+    if (f.dataset.fond !== undefined) { // recherche automatique : envoyée sans quitter la page, plusieurs peuvent se suivre
+      e.preventDefault();
+      fetch(f.action, { method: "POST", body: new URLSearchParams(new FormData(f)), headers: { "X-Requested-With": "fetch" } })
+        .then(texte).then(dit, function () { toast("Pas de réponse. Le résultat sera dans Activité, onglet Historique.", true); })
+        .then(function () { delete f.dataset.envoye; if (b) b.classList.remove("est-charge"); });
+      return;
+    }
     demarre();
     setTimeout(function () { delete f.dataset.envoye; }, 15000);
   });
@@ -152,7 +163,7 @@
     var corps = new URLSearchParams(new FormData(f)); corps.set("suivi", b.value);
     function applique(etats, mon) { yeux.forEach(function (y, i) { oeil(y, etats[i]); }); compteSuivi(saison, mon); }
     applique(yeux.map(function () { return suivi; }), suivi && p ? +p.dataset.total : 0);
-    fetch(f.action, { method: "POST", body: corps, headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+    fetch(f.action, { method: "POST", body: corps, headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); })
       .catch(function () { applique(avant, monAvant); toast("Échec de l'enregistrement. Rien n'a été modifié.", true); });
   });
@@ -166,8 +177,8 @@
     zone.innerHTML = "";
     var attente = setTimeout(function () { zone.innerHTML = squelettes(6, true); }, 150);
     var url = zone.getAttribute("data-saison-url") + "?fragment=1";
-    fetch(url, { credentials: "same-origin" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+    fetch(url)
+      .then(texte)
       .then(function (h) {
         clearTimeout(attente); zone.innerHTML = zone.servi = h; saison.dataset.charge = "1"; delete saison.dataset.encours;
         compteSuivi(saison);
@@ -182,7 +193,7 @@
     $$("details.card[data-charge]").forEach(function (saison) {
       var zone = $("[data-saison-url]", saison);
       if (!saison.open || !zone) { delete saison.dataset.charge; return; }
-      fetch(zone.getAttribute("data-saison-url") + "?fragment=1", { credentials: "same-origin" })
+      fetch(zone.getAttribute("data-saison-url") + "?fragment=1")
         .then(function (r) { return r.ok && !r.redirected ? r.text() : zone.servi; })
         .then(function (h) { if (h !== zone.servi && !enUsage()) { zone.innerHTML = zone.servi = h; compteSuivi(saison); } })
         .catch(function () {});
@@ -217,8 +228,8 @@
       ctrl = new AbortController();
       boite.hidden = false;
       boite.innerHTML = squelettes(3);
-      fetch("/recherche/suggestions?q=" + encodeURIComponent(q), { signal: ctrl.signal, credentials: "same-origin" })
-        .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+      fetch("/recherche/suggestions?q=" + encodeURIComponent(q), { signal: ctrl.signal })
+        .then(texte)
         .then(function (h) { boite.innerHTML = h; })
         .catch(function (err) { if (err.name !== "AbortError") boite.innerHTML = '<p class="muted">Recherche indisponible.</p>'; });
     }, 250);
@@ -309,8 +320,8 @@
     parcCtrl = new AbortController();
     ok.disabled = true;
     corps.innerHTML = squelettes(5, false);
-    fetch("/dossiers/parcourir?chemin=" + encodeURIComponent(chemin), { signal: parcCtrl.signal, credentials: "same-origin" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+    fetch("/dossiers/parcourir?chemin=" + encodeURIComponent(chemin), { signal: parcCtrl.signal })
+      .then(texte)
       .then(function (h) {
         corps.innerHTML = h;
         var c = $("[data-courant]", corps);
@@ -346,8 +357,8 @@
       var dlgA = $("#aide-ecriture"), corpsA = $("[data-aide-corps]", dlgA);
       corpsA.innerHTML = squelettes(3, false);
       ouvreFen(dlgA);
-      fetch("/dossiers/aide-ecriture?chemin=" + encodeURIComponent(h.closest(".champ").querySelector("input[name=chemin]").value), { credentials: "same-origin" })
-        .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+      fetch("/dossiers/aide-ecriture?chemin=" + encodeURIComponent(h.closest(".champ").querySelector("input[name=chemin]").value))
+        .then(texte)
         .then(function (x) { corpsA.innerHTML = x; })
         .catch(function () { corpsA.innerHTML = '<p class="muted">Aide indisponible.</p>'; });
     }
@@ -443,7 +454,7 @@
       pts = pts.filter(function (p) { return p.t > fin - M_FENETRE; });
     }
     var r = { every: j.every, memTotal: j.memTotal || (c && c.memTotal) || 0, points: pts };
-    try { localStorage.setItem(M_CLE, JSON.stringify(r)); } catch (err) { /* stockage plein ou refusé : sans cache */ }
+    try { localStorage.setItem(M_CLE, JSON.stringify(r)); } catch (err) {}
     return r;
   }
   function mVal(box, cle, texte) { $('[data-val="' + cle + '"]', box).textContent = texte; }
@@ -526,7 +537,7 @@
     mAt = now; box.setAttribute("data-pret", "1");
     if (mCtrl) mCtrl.abort();
     mCtrl = new AbortController();
-    fetch("/activite/metriques", { signal: mCtrl.signal, credentials: "same-origin" })
+    fetch("/activite/metriques", { signal: mCtrl.signal })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) { mMaj(box, mFusion(j)); })
       .catch(function (err) { if (err.name !== "AbortError") M_SERIES.forEach(function (k) { mVal(box, k, "indisponible"); }); });
@@ -578,7 +589,7 @@
     var ctrl = rCtrl, etat = {};
     var url = a.getAttribute("href"); url += (url.indexOf("?") < 0 ? "?" : "&") + "fragment=1";
     function echec(err) { if (err.name !== "AbortError" && ctrl === rCtrl) corps.innerHTML = '<p class="err">La recherche a échoué. Réessaie dans un instant.</p>'; }
-    fetch(url, { signal: ctrl.signal, credentials: "same-origin" })
+    fetch(url, { signal: ctrl.signal })
       .then(function (r) {
         if (!r.ok) throw new Error(r.status);
         if (!r.body || !window.TextDecoder) return r.text().then(function (h) { corps.innerHTML = h.split("<!--lot-->").join(""); });
@@ -817,14 +828,15 @@
   // --- bloc partiel (data-partiel) : tri et pagination sans recharger la page ----------------------------------------
   // Le lien reste un vrai lien : on charge la même page en arrière-plan et on ne remplace que le bloc.
   var pCtrl, rang = (history.state || {}).n || 0; // rang : place dans l'historique, pour savoir si l'on recule
-  function partiel(url, pousse) {
+  function partiel(url, pousse, onglet) { // onglet : tout le contenu change, un squelette le remplace si la réponse tarde
     var bloc = $("[data-partiel]");
     if (!bloc || !bloc.id) { location.href = url; return; }
     if (pCtrl) pCtrl.abort();
-    pCtrl = new AbortController();
+    var ctrlP = pCtrl = new AbortController();
     demarre(); bloc.setAttribute("aria-busy", "true");
-    fetch(url, { signal: pCtrl.signal, credentials: "same-origin" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+    if (onglet) setTimeout(function () { if (ctrlP === pCtrl && onglet.isConnected && bloc.hasAttribute("aria-busy") && !$(".squelette-pile", bloc)) onglet.insertAdjacentHTML("afterend", squelettes(7)); }, 150);
+    fetch(url, { signal: pCtrl.signal })
+      .then(texte)
       .then(function (h) {
         if (!bloc.isConnected) return; // on a changé de page entre-temps
         var doc = new DOMParser().parseFromString(h, "text/html"), neuf = doc.getElementById(bloc.id);
@@ -850,7 +862,7 @@
     var memePage = u.origin === location.origin && u.pathname === location.pathname;
     if (!(a.matches("a.tri, nav.tabs a, p.tabs a") || (bloc.getAttribute("data-partiel") === "liens" && memePage))) return;
     e.preventDefault();
-    partiel(u.pathname + u.search, true);
+    partiel(u.pathname + u.search, true, a.closest("nav.tabs"));
   });
   // Formulaire de filtre (méthode GET) dans le bloc : on envoie les mêmes paramètres, mais on ne remplace que le bloc.
   document.addEventListener("submit", function (e) {
@@ -872,7 +884,7 @@
     if (b && b.name) corps.set(b.name, b.value);
     if (/retirer$/.test(f.action) && f.closest("tr")) f.closest("tr").classList.add("retire");
     bloc.setAttribute("aria-busy", "true");
-    fetch(b && b.getAttribute("formaction") || f.getAttribute("action"), { method: "POST", body: corps, credentials: "same-origin" })
+    fetch(b && b.getAttribute("formaction") || f.getAttribute("action"), { method: "POST", body: corps })
       .then(function (r) {
         var u = new URL(r.url);
         if (!bloc.isConnected) return; // on a changé de page entre-temps
@@ -1010,7 +1022,7 @@
   setInterval(function () {
     var bloc = $("#taches-table");
     if (!bloc || document.hidden || $("dialog[open]")) return;
-    fetch(location.pathname, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
+    fetch(location.pathname, { signal: AbortSignal.timeout(20000), cache: "no-store" })
       .then(function (r) { return r.text(); })
       .then(function (h) {
         var neuf = $$("#taches-table td", new DOMParser().parseFromString(h, "text/html"));
@@ -1028,8 +1040,8 @@
     function occupe() { return !bloc.isConnected || document.hidden || bloc.getAttribute("aria-busy") === "true" || $("dialog[open]") || location.pathname + location.search !== adresse; }
     if (!bloc || occupe() || qEnCours || (!$(".table-wrap .badge.import", bloc) && Date.now() - qDernier < 4500)) return;
     qEnCours = true; qDernier = Date.now();
-    fetch(adresse, { signal: AbortSignal.timeout(20000), credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+    fetch(adresse, { signal: AbortSignal.timeout(20000), cache: "no-store" })
+      .then(texte)
       .then(function (h) {
         var neuf = $("#activite", new DOMParser().parseFromString(h, "text/html"));
         if (!neuf || occupe()) return;
@@ -1040,7 +1052,7 @@
         });
         majFile(bloc, neuf);
       })
-      .catch(function () { /* au prochain tour */ })
+      .catch(function () {})
       .then(function () { qEnCours = false; });
   }, 2500);
   // Seul le tableau de la file est touché : ni pendant une confirmation (focus), ni pendant qu'on élargit une colonne, ni
@@ -1147,8 +1159,8 @@
     if (fCtrl) fCtrl.abort();
     fCtrl = new AbortController();
     dF.dataset.url = url;
-    fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "fragment=1", { signal: fCtrl.signal, credentials: "same-origin" })
-      .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+    fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "fragment=1", { signal: fCtrl.signal })
+      .then(texte)
       .then(function (h) { fCorps.innerHTML = h; etapes(fCorps); fCorps.scrollTop = 0; })
       .catch(function (err) { if (err.name !== "AbortError") fCorps.innerHTML = '<p class="err">Chargement impossible. Réessaie dans un instant.</p>'; });
   }
@@ -1216,8 +1228,8 @@
       bloc.attendu = false;
       if (!bloc.isConnected) return; // on a changé de page : la relecture reprend quand elle revient à l'écran
       if (document.hidden) { relit(); return; }
-      fetch(location.pathname + location.search, { credentials: "same-origin" })
-        .then(function (r) { if (r.redirected && r.url.indexOf("/login") >= 0) location.reload(); if (!r.ok) throw new Error(r.status); return r.text(); })
+      fetch(location.pathname + location.search)
+        .then(texte)
         .then(function (h) {
           var neuf = new DOMParser().parseFromString(h, "text/html").getElementById(bloc.id);
           if (neuf && bloc.isConnected) bloc.replaceWith(neuf);
@@ -1334,7 +1346,7 @@
   }
 
   function demande(url, signal) {
-    return fetch(url, { signal: signal, credentials: "same-origin" }).then(function (r) {
+    return fetch(url, { signal: signal }).then(function (r) {
       return (/text\/html/.test(r.headers.get("Content-Type")) ? r.text() : Promise.resolve("")).then(function (h) {
         var doc = analyse(h), u = new URL(r.url);
         // introuvable (404) garde l'habillage ; tout le reste d'inattendu repasse par le navigateur

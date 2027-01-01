@@ -66,7 +66,7 @@ func (s *Server) revalue() {
 
 func (s *Server) settingsIndex(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	s.render(w, "reglages", http.StatusOK, view{Title: "Réglages", User: sess.UserName, CSRF: sess.CSRF, Flash: r.URL.Query().Get("m"),
-		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState(),
+		Data: map[string]any{"Auto": jobs.AutoSearchOn(s.Store), "Maj": s.majState(), "TMDB": s.tmdbClient() != nil,
 			"Reserve": jobs.DiskReservePct(s.Store), "ReserveGo": s.reserveGo()}})
 }
 

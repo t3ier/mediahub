@@ -12,7 +12,6 @@ import (
 	"html/template"
 	"log/slog"
 	"mediahub/internal/logbuf"
-	"mediahub/internal/tmdb"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -41,18 +40,17 @@ const (
 )
 
 type Deps struct {
-	Cfg          *config.Config
-	Store        *store.Store
-	Log          *slog.Logger
-	Notify       *notify.Discord
-	Disp         *notify.Dispatcher                          // notifications détaillées
-	Auto         func() *grab.Service                        // service de téléchargement (peut renvoyer nil)
-	Search       Searcher                                    // recherche et téléchargement manuels (peut être nil)
-	Tasks        func(ctx context.Context, key string) error // lancement manuel d'une tâche planifiée
-	Restart      func()                                      // redémarre le service (restauration)
-	Logs         *logbuf.Buffer
-	TMDBEpisodes func(ctx context.Context, tvID int) ([]tmdb.Episode, error) // épisodes TMDB (nil : pas de clé)
-	Version      string
+	Cfg     *config.Config
+	Store   *store.Store
+	Log     *slog.Logger
+	Notify  *notify.Discord
+	Disp    *notify.Dispatcher                          // notifications détaillées
+	Auto    func() *grab.Service                        // service de téléchargement (peut renvoyer nil)
+	Search  Searcher                                    // recherche et téléchargement manuels (peut être nil)
+	Tasks   func(ctx context.Context, key string) error // lancement manuel d'une tâche planifiée
+	Restart func()                                      // redémarre le service (restauration)
+	Logs    *logbuf.Buffer
+	Version string
 }
 
 type Server struct {
@@ -71,6 +69,7 @@ type Server struct {
 	reco      recoCache
 	caps      capsCache
 	bgSearch  sync.Mutex // recherches en arrière-plan : un lot à la fois
+	oneSearch sync.Mutex // recherches d'un film ou d'un épisode : l'une après l'autre
 	metr      metricsRing
 }
 
@@ -98,7 +97,7 @@ func New(d Deps) (*Server, error) {
 	if s.assets, err = newAssets(); err != nil {
 		return nil, err
 	}
-	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "nommage", "introuvable", "comptes", "stockage"} {
+	for _, p := range []string{"login", "dashboard", "library", "media", "saison", "notifications", "activite", "ajouter", "recherche", "importer", "dossiers", "calendrier", "taches", "sauvegardes", "fichiers", "resoudre", "indexeurs", "reglages", "profils", "profil", "formats", "format", "nommage", "introuvable", "comptes", "stockage", "tmdb"} {
 		t, err := template.New("base.html").Funcs(s.funcs()).ParseFS(assets, "templates/base.html", "templates/"+p+".html")
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
@@ -211,6 +210,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /reglages/mise-a-jour", s.authed(s.majInstall))
 	mux.HandleFunc("POST /reglages/verifier-maj", s.authed(s.majCheck))
+	mux.HandleFunc("GET /reglages/tmdb", s.authed(s.tmdbForm))
+	mux.HandleFunc("POST /reglages/tmdb", s.authed(s.tmdbSave))
 	mux.HandleFunc("GET /reglages/comptes", s.authed(s.accounts))
 	mux.HandleFunc("POST /reglages/comptes", s.authed(s.accountSave))
 	mux.HandleFunc("GET /reglages/taches", s.authed(s.system("taches", "Tâches planifiées")))

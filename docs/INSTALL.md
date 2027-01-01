@@ -27,7 +27,7 @@ install -m 644 deploy/mediahub.service /etc/systemd/system/mediahub.service
 ```
 
 Les secrets vont chacun dans un fichier à part (mode 600, root), transmis par `LoadCredential=` dans l'unité systemd :
-mot de passe de qBittorrent, clé TMDB, clé Prowlarr, adresse du webhook Discord. Dans l'unité, adapter aussi
+mot de passe de qBittorrent, clé TMDB (ou plus tard dans Réglages → Clé TMDB), clé Prowlarr, adresse du webhook Discord. Dans l'unité, adapter aussi
 `User=`, `Group=` et `ReadWritePaths=` (le point de montage de la bibliothèque).
 
 ## 3. Premier démarrage

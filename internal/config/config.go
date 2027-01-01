@@ -84,6 +84,8 @@ type Config struct {
 	TMDB struct {
 		APIKeyFile string `yaml:"api_key_file"`
 	} `yaml:"tmdb"`
+	// TMDBSaved lit la clé enregistrée depuis l'interface (base du serveur) ; elle passe avant celle du fichier.
+	TMDBSaved func() string `yaml:"-"`
 
 	// Telemetry : traces OpenTelemetry, désactivées si otlp_endpoint est vide (ex. http://collecteur:4318).
 	Telemetry struct {
@@ -216,8 +218,13 @@ func (c *Config) UpdateToken() (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
-// TMDBKey renvoie la clé API TMDB ("" si non configurée).
+// TMDBKey renvoie la clé API TMDB ("" si non configurée) : celle enregistrée depuis l'interface, sinon celle du fichier.
 func (c *Config) TMDBKey() (string, error) {
+	if c.TMDBSaved != nil {
+		if k := c.TMDBSaved(); k != "" {
+			return k, nil
+		}
+	}
 	if c.TMDB.APIKeyFile == "" {
 		return "", nil
 	}

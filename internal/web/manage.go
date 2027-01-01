@@ -403,28 +403,60 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 	season, eps := scope(r)
 	back := fmt.Sprintf("/media/%d", id)
 	t, ok := s.target(id, season, eps)
+	dit := func(msg string) {
+		if r.Header.Get("X-Requested-With") == "fetch" { // bouton data-fond : la page reste en place et affiche ce texte
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			fmt.Fprint(w, msg)
+			return
+		}
+		redirectMsg(w, r, back, msg)
+	}
 	if !ok || s.Search == nil {
-		redirectMsg(w, r, back, "Recherche indisponible.")
+		dit("Recherche indisponible.")
 		return
 	}
 	if t.Kind == "series" && len(eps) == 0 {
 		// saison ou série entière : packs de saison, puis épisode par épisode, puis comparaison. Trop long pour une requête.
 		s.searchLater([]search.Target{t}, true)
-		redirectMsg(w, r, back, searchStarted)
+		dit(searchStarted)
 		return
 	}
-	ctx, cancel := context.WithTimeout(grab.WithManual(r.Context()), 3*time.Minute)
-	defer cancel()
+	// La recherche va au bout même si la page est quittée : interrompue, elle perdrait la release trouvée. Deux recherches
+	// demandées d'affilée passent l'une après l'autre.
+	fini := make(chan string, 1)
+	ctx := grab.WithManual(context.WithoutCancel(r.Context()))
+	go func() {
+		s.oneSearch.Lock()
+		defer s.oneSearch.Unlock()
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+		defer cancel()
+		fini <- s.searchOne(ctx, id, t)
+	}()
+	select {
+	case msg := <-fini:
+		dit(msg)
+	case <-time.After(searchReply):
+		dit("Recherche en cours : le résultat sera dans Activité, onglet Historique.")
+	}
+}
+
+// searchReply : attente maximale du résultat avant de répondre, sous la limite d'un proxy (souvent 60 secondes).
+var searchReply = 40 * time.Second
+
+// searchOne cherche un film ou un épisode et rend le résultat en une phrase.
+func (s *Server) searchOne(ctx context.Context, id int64, t search.Target) string {
 	start := time.Now().UTC().Format(time.RFC3339)
 	found, grabbed, errs := s.Search.AutoSearch(ctx, t)
 	msg := fmt.Sprintf("%d release(s) approuvée(s), %d téléchargement(s) lancé(s).", found, grabbed)
 	if found == 0 {
 		msg = "Aucune release approuvée trouvée."
+	}
+	if grabbed == 0 {
 		// la raison enregistrée par la recherche : la même que « Dernier résultat » dans les manquants
 		var why string
 		n := 0
-		if len(eps) == 1 {
-			n = eps[0]
+		if len(t.Episodes) == 1 {
+			n = t.Episodes[0]
 		}
 		if s.Store.DB.QueryRow(`SELECT message FROM search_result WHERE media_id=? AND season=? AND episode=? AND at>=?`, id, t.Season, n, start).Scan(&why) == nil && why != "" {
 			msg = why + "."
@@ -434,7 +466,10 @@ func (s *Server) autoSearch(w http.ResponseWriter, r *http.Request, sess *store.
 		msg += fmt.Sprintf(" %d indexeur(s) en erreur.", len(errs))
 	}
 	s.traceSearch(t, start, found, grabbed, errs)
-	redirectMsg(w, r, back, msg)
+	if len(t.Episodes) == 1 { // plusieurs recherches peuvent se suivre : de quel épisode s'agit-il ?
+		msg = fmt.Sprintf("S%02dE%02d : %s", t.Season, t.Episodes[0], msg)
+	}
+	return msg
 }
 
 // traceSearch écrit dans l'historique ce qu'a donné une recherche lancée à la main : une recherche de série tourne en

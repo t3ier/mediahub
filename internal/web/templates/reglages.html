@@ -22,6 +22,7 @@
 <div class="card reglages">
   <a class="reglage" href="/dossiers">{{icon "dossiers"}}<span>Dossiers racines</span>{{icon "deplier"}}</a>
   <a class="reglage" href="/reglages/nommage">{{iconc "texte" "ok"}}<span>Nommage des fichiers</span>{{icon "deplier"}}</a>
+  <a class="reglage" href="/reglages/tmdb">{{iconc "film" "info"}}<span>Clé TMDB</span>{{if not .Data.TMDB}}<span class="badge err">Absente</span>{{end}}{{icon "deplier"}}</a>
 </div>
 </section>
 <section class="section-reglages">

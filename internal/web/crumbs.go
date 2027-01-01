@@ -44,7 +44,7 @@ func defaultCrumbs(page, title string) []crumb {
 		return []crumb{crumbSettings, {"Formats personnalisés", ""}}
 	case "format":
 		return []crumb{crumbSettings, {"Formats personnalisés", "/reglages/formats"}, {title, ""}}
-	case "nommage", "indexeurs", "notifications", "dossiers", "taches", "sauvegardes", "comptes":
+	case "nommage", "indexeurs", "notifications", "dossiers", "taches", "sauvegardes", "comptes", "tmdb":
 		return []crumb{crumbSettings, {title, ""}}
 	}
 	return nil

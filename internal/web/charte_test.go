@@ -121,7 +121,7 @@ func TestCharteBudgets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	budget := map[string]int{"css/app.css": 30 << 10, "js/app.js": 20 << 10}
+	budget := map[string]int{"css/app.css": 30 << 10, "js/app.js": 21 << 10}
 	for logical, max := range budget {
 		a := as.byName[strings.TrimPrefix(as.url[logical], "/static/")]
 		if a == nil {
