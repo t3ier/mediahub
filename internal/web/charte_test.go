@@ -116,6 +116,19 @@ func TestCharteImages(t *testing.T) {
 	}
 }
 
+// La roue d'attente occupe le ::after du bouton : une règle plus précise (tableaux sur téléphone) ne doit pas l'effacer.
+func TestRoueDAttenteVisible(t *testing.T) {
+	b, err := assets.ReadFile("static/css/components.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range regexp.MustCompile(`[^{},]*\.btn-icone[^{},]*::after[^{]*\{`).FindAllString(string(b), -1) {
+		if !strings.Contains(r, ":not(.est-charge)") {
+			t.Errorf("règle qui efface la roue d'attente : %s", strings.TrimSpace(r))
+		}
+	}
+}
+
 func TestCharteBudgets(t *testing.T) {
 	as, err := newAssets()
 	if err != nil {
@@ -475,7 +488,7 @@ func TestCharteAidePleineLargeurEtCartesTelephone(t *testing.T) {
 	}
 	for _, want := range []string{
 		"table.stack td.col-actions { width: auto; flex: 1 0 100%; display: flex; flex-wrap: nowrap; justify-content: flex-start;",
-		"table.stack td.col-actions .btn-icone[title]::after { content: attr(title);",
+		"table.stack td.col-actions .btn-icone[title]:not(.est-charge)::after { content: attr(title);",
 		".fenetre-corps.fondu-haut.fondu-bas { mask-image:",
 		"@media (max-width: 639px) { dialog, dialog.fenetre { max-height: var(--haut-dialogue-tel); } }",
 		"background: var(--img-chevron) center / contain no-repeat;",
