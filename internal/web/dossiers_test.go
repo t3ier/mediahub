@@ -55,3 +55,25 @@ func TestFormatDossierRacine(t *testing.T) {
 		t.Error("retour à TMDB")
 	}
 }
+
+func TestNumerotationDUneSerie(t *testing.T) {
+	ran := 0
+	e := setup(t, func(d *Deps) { d.Tasks = func(context.Context, string) error { ran++; return nil } })
+	e.st.DB.Exec(`INSERT INTO quality_profile(app,src_id,name,raw) VALUES('sonarr',7,'VF','{}')`)
+	if _, err := e.st.DB.Exec(`INSERT INTO media(id,kind,src_id,title,sort_title,path,raw,series_type,monitored,quality_profile_id) VALUES(1,'series',1,'S','s','/d/S','{}','anime',1,7)`); err != nil {
+		t.Fatal(err)
+	}
+	e.body(t, e.login(t, "admin", "motdepasse-test"))
+	resp, _ := e.cli.Get(e.srv.URL + "/media/1")
+	csrf := csrfRe.FindStringSubmatch(e.body(t, resp))[1]
+	for _, c := range []struct {
+		envoi, garde string
+		taches       int
+	}{{"", "", 0}, {"tmdb", "tmdb", 1}, {"tmdb", "tmdb", 1}, {"autre", "tmdb", 1}, {"", "", 2}} {
+		resp, _ := e.cli.PostForm(e.srv.URL+"/media/1/reglages", url.Values{"csrf": {csrf}, "profil": {"7"}, "numerotation": {c.envoi}})
+		e.body(t, resp)
+		if got := renumber.Choice(e.st.DB, 1); got != c.garde || ran != c.taches {
+			t.Errorf("envoi %q : choix %q, tâches %d (%s)", c.envoi, got, ran, resp.Header.Get("Location"))
+		}
+	}
+}

@@ -168,3 +168,34 @@ func TestDecoupageBouleverse(t *testing.T) {
 		t.Error("format inconnu accepté")
 	}
 }
+
+// Le choix fait pour une série passe avant celui de son dossier, dans les deux sens, sans laisser de numéro « douteux ».
+func TestChoixParSerie(t *testing.T) {
+	ctx := context.Background()
+	st, f := soloEnv(t)
+	avant := etat(st, 1)
+	SetMode(st.DB, "/data/Animes", TVDB)
+	AlignAll(ctx, st.DB, f)
+	if etat(st, 1) == avant {
+		t.Fatal("dossier non suivi")
+	}
+	if err := SetChoice(st.DB, 1, TMDB); err != nil {
+		t.Fatal(err)
+	}
+	if AlignAll(ctx, st.DB, f); !strings.HasPrefix(etat(st, 1), "0:1=0/") || !strings.Contains(etat(st, 1), "1:4=504/1/4 1:5=505/1/5") || Ambiguous(st.DB, 1, 1, []int{1, 2, 3, 4, 5}) {
+		t.Errorf("choix TMDB : %s", etat(st, 1))
+	}
+	if r, _ := AlignAll(ctx, st.DB, f); len(r.Done) != 0 {
+		t.Error("second passage : rien à faire")
+	}
+	SetChoice(st.DB, 2, TVDB) // dossier resté à TMDB
+	if AlignAll(ctx, st.DB, f); !strings.Contains(etat(st, 2), "2:1=504") {
+		t.Errorf("choix TheTVDB : %s", etat(st, 2))
+	}
+	if SetChoice(st.DB, 1, "autre") == nil {
+		t.Error("format inconnu accepté")
+	}
+	if Forget(st.DB, 1); Choice(st.DB, 1) != "" || Choice(st.DB, 2) != TVDB {
+		t.Error("oubli d'une série supprimée")
+	}
+}

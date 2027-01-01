@@ -86,6 +86,7 @@ type addData struct {
 
 	// réglages d'un média suivi : mêmes champs, avec ses valeurs
 	Edit              bool
+	Numerotation      string // série : choix propre, avant celui du dossier (renumber.Choice)
 	ProfileID         int
 	Root, Type, Dispo string
 }
@@ -570,8 +571,20 @@ func (s *Server) mediaSettings(w http.ResponseWriter, r *http.Request, sess *sto
 		}
 	}
 	msg := ""
+	if mode, sent := r.PostForm["numerotation"]; kind == "series" && sent && mode[0] != renumber.Choice(db, id) {
+		if err := renumber.SetChoice(db, id, mode[0]); err != nil {
+			redirectMsg(w, r, back, "Numérotation non enregistrée : "+err.Error())
+			return
+		}
+		msg = "Numérotation enregistrée, appliquée à la prochaine actualisation des épisodes."
+		if s.Tasks != nil && s.Tasks(r.Context(), "episodes") == nil {
+			msg = "Numérotation enregistrée. Les fichiers sont renommés dans les minutes qui viennent."
+		}
+	}
 	if root := filepath.Clean(r.PostFormValue("racine")); r.PostFormValue("racine") != "" && root != filepath.Dir(filepath.Clean(dir)) {
-		msg = s.moveMedia(id, root)
+		if m := s.moveMedia(id, root); m != "" {
+			msg = m
+		}
 	}
 	redirectMsg(w, r, back, msg)
 }
@@ -639,6 +652,7 @@ func (s *Server) deleteMedia(id int64, files bool) (msg string, ok bool) {
 		}
 	}
 	_, _ = s.Store.DB.Exec(`DELETE FROM media WHERE id=?`, id)
+	renumber.Forget(s.Store.DB, id)
 	// l'affiche du média supprimé quitte le cache tout de suite
 	go func() { _, _ = s.Imgs.Purge(s.Store.DB, 0) }()
 	s.logHistory(kind, src, "media_deleted", title, msg)

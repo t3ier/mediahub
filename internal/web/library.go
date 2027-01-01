@@ -9,6 +9,7 @@ import (
 	"mediahub/internal/fr"
 	"mediahub/internal/langue"
 	"mediahub/internal/observe"
+	"mediahub/internal/renumber"
 	"net/http"
 	"net/url"
 	"path"
@@ -444,7 +445,7 @@ func (s *Server) mediaPage(w http.ResponseWriter, r *http.Request, sess *store.S
 	if len(d.Seasons) > 0 {
 		d.FirstSeason = d.Seasons[0].Number
 	}
-	d.Reglages = addData{Kind: d.M.Kind, Edit: true, Profiles: addmedia.Profiles(s.Store.DB, d.M.Kind), Root: filepath.Dir(filepath.Clean(d.Path))}
+	d.Reglages = addData{Kind: d.M.Kind, Edit: true, Profiles: addmedia.Profiles(s.Store.DB, d.M.Kind), Root: filepath.Dir(filepath.Clean(d.Path)), Numerotation: renumber.Choice(s.Store.DB, d.M.ID)}
 	for _, p := range addmedia.RootsFor(s.Store.DB, d.M.Kind) {
 		d.Reglages.Roots = append(d.Reglages.Roots, filepath.Clean(p))
 	}

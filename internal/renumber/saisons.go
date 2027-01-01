@@ -1,7 +1,7 @@
 package renumber
 
 // Numérotation par dossier racine : celle de TMDB (par défaut), ou les saisons comme à la diffusion (TheTVDB), pour les animes que
-// TMDB réunit en une seule saison. Une série suit le dossier où elle est rangée.
+// TMDB réunit en une seule saison. Une série suit le dossier où elle est rangée, sauf choix propre à la série (voir SetChoice).
 
 import (
 	"context"
@@ -99,6 +99,31 @@ func modeOf(m map[string]string, path string) string {
 	return mode
 }
 
+// Choice : la numérotation choisie pour cette série ; vide : celle de son dossier.
+func Choice(db *sql.DB, mediaID int64) (mode string) {
+	_ = db.QueryRow(`SELECT value FROM setting WHERE key=?`, choiceKey(mediaID)).Scan(&mode)
+	return
+}
+
+// SetChoice choisit la numérotation d'une série, avant celle de son dossier (vide : suivre le dossier). Le découpage de TMDB dit
+// « Seasons » n'est pas toujours celui de TheTVDB : il fond par exemple deux saisons de Demon Slayer en une.
+func SetChoice(db *sql.DB, mediaID int64, mode string) error {
+	switch mode {
+	case "":
+		_, err := db.Exec(`DELETE FROM setting WHERE key=?`, choiceKey(mediaID))
+		return err
+	case TMDB, TVDB:
+		return put(db, choiceKey(mediaID), mode)
+	}
+	return errors.New("format de numérotation inconnu")
+}
+
+// Forget oublie tout ce qui concerne la numérotation d'une série supprimée : son identifiant peut resservir.
+func Forget(db *sql.DB, mediaID int64) {
+	_, _ = db.Exec(`DELETE FROM setting WHERE key LIKE 'numbering.%.'||?`, mediaID)
+}
+
+func choiceKey(id int64) string { return fmt.Sprintf("numbering.choix.%d", id) }
 func orderKey(id int64) string  { return fmt.Sprintf("numbering.ordre.%d", id) }   // groupe TMDB appliqué à la série
 func originKey(id int64) string { return fmt.Sprintf("numbering.origine.%d", id) } // numéros TMDB absents de la bibliothèque
 func renameKey(id int64) string { return fmt.Sprintf("numbering.renommer.%d", id) }
@@ -121,7 +146,10 @@ func align(ctx context.Context, db *sql.DB, src Source, mediaID int64, m map[str
 		return false, errors.New("série introuvable")
 	}
 	_ = db.QueryRow(`SELECT value FROM setting WHERE key=?`, orderKey(mediaID)).Scan(&applied)
-	mode := modeOf(m, path)
+	mode, choice := modeOf(m, path), Choice(db, mediaID)
+	if choice != "" {
+		mode = choice
+	}
 	if tv <= 0 || mode == TMDB && applied == "" {
 		return false, nil // suivie par l'actualisation ordinaire
 	}
@@ -171,8 +199,10 @@ func align(ctx context.Context, db *sql.DB, src Source, mediaID int64, m map[str
 			}
 		}
 		if mode == TMDB {
-			if err := SaveAmbiguous(tx, mediaID, p, nu); err != nil {
-				return err
+			if choice == "" { // choisie pour cette série : ses numéros sont les bons, aucun n'est douteux
+				if err := SaveAmbiguous(tx, mediaID, p, nu); err != nil {
+					return err
+				}
 			}
 			return saveAliases(tx, mediaID, p, nu)
 		}

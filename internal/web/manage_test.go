@@ -630,7 +630,7 @@ func TestChampsAjout(t *testing.T) {
 	}
 	d.Edit, d.ProfileID, d.Root, d.Type = true, 7, "/data/Series", "anime"
 	b := rendu()
-	for _, w := range []string{`value="7" selected`, `value="/data/Series" selected`, `value="anime" selected`, "Garder la sélection actuelle"} {
+	for _, w := range []string{`value="7" selected`, `value="/data/Series" selected`, `value="anime" selected`, "Garder la sélection actuelle", `name="numerotation"`} {
 		if !strings.Contains(b, w) {
 			t.Errorf("réglages sans %q : %s", w, b)
 		}
