@@ -405,9 +405,9 @@
     })();
   }
 
-  // --- graphiques de charge du serveur (Activité) : relevé toutes les 5 secondes, 5 minutes affichées ---------------------
+  // --- graphiques de charge du serveur (Activité) : relevé toutes les 5 secondes, 15 minutes affichées --------------------
   // Survol à la souris, toucher ou glisser au doigt : un curseur vertical et une infobulle donnent les valeurs exactes.
-  var mAt = 0, mCtrl, mDonnees = null, mCurseur = null, M_FENETRE = 300000;
+  var mAt = 0, mCtrl, mDonnees = null, mCurseur = null, M_FENETRE = 900000;
   function mTaux(o) {
     if (o < 1024) return Math.round(o) + " o/s";
     if (o < 1048576) return (o / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Ko/s";
@@ -424,11 +424,11 @@
     }
     return d;
   }
-  // Une seule échelle en pourcentage : le réseau est rapporté à son plus haut débit des 5 minutes.
+  // Une seule échelle en pourcentage : le réseau est rapporté à son plus haut débit des 15 minutes.
   var M_SERIES = ["cpu", "mem", "rx", "tx"];
-  // Cache des 5 dernières minutes (localStorage) : l'ouverture de la page, ou de l'application sur téléphone, affiche tout de suite
+  // Cache des 15 dernières minutes (localStorage) : l'ouverture de la page, ou de l'application sur téléphone, affiche tout de suite
   // la courbe au lieu de repartir de zéro ; le serveur reste la référence et complète ce qui manque (après un redémarrage, par exemple).
-  var M_CLE = "mh.charge", M_DUREE = 300000;
+  var M_CLE = "mh.charge";
   function mCacheLit() {
     try { var c = JSON.parse(localStorage.getItem(M_CLE) || "null"); return c && c.points ? c : null; } catch (err) { return null; }
   }
@@ -440,7 +440,7 @@
     }
     if (pts.length) {
       var fin = pts[pts.length - 1].t;
-      pts = pts.filter(function (p) { return p.t > fin - M_DUREE; });
+      pts = pts.filter(function (p) { return p.t > fin - M_FENETRE; });
     }
     var r = { every: j.every, memTotal: j.memTotal || (c && c.memTotal) || 0, points: pts };
     try { localStorage.setItem(M_CLE, JSON.stringify(r)); } catch (err) { /* stockage plein ou refusé : sans cache */ }
@@ -471,7 +471,7 @@
     return e;
   }
   function mCache(box) { $("[data-info]", box).hidden = true; $("[data-curseur]", box).hidden = true; $$("[data-point]", box).forEach(function (p) { p.hidden = true; }); mCurseur = null; }
-  function mInfo(box, f) { // f : position du doigt ou de la souris dans la zone, de 0 (il y a 5 min) à 1 (maintenant)
+  function mInfo(box, f) { // f : position du doigt ou de la souris dans la zone, de 0 (il y a 15 min) à 1 (maintenant)
     if (!mDonnees) return;
     var t = mDonnees.fin - (1 - f) * M_FENETRE, best = null, i;
     for (i = 0; i < mDonnees.pts.length; i++) if (!best || Math.abs(mDonnees.pts[i].t - t) < Math.abs(best.t - t)) best = mDonnees.pts[i];
@@ -514,9 +514,9 @@
     var zone = e.target.closest && e.target.closest("[data-zone]");
     if (zone && e.pointerType === "mouse" && !zone.contains(e.relatedTarget)) mCache(zone.closest("[data-metriques]"));
   });
-  function mReprend() { // dernier état connu, tout de suite (s'il date de moins de 5 minutes)
+  function mReprend() { // dernier état connu, tout de suite (s'il date de moins de 15 minutes)
     var box = $("[data-metriques]"), c = mCacheLit();
-    if (box && c && c.points.length && Date.now() - c.points[c.points.length - 1].t < M_DUREE) mMaj(box, c);
+    if (box && c && c.points.length && Date.now() - c.points[c.points.length - 1].t < M_FENETRE) mMaj(box, c);
   }
   setInterval(function () {
     var box = $("[data-metriques]");

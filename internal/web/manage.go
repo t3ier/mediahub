@@ -26,6 +26,7 @@ import (
 	"mediahub/internal/grab"
 	"mediahub/internal/jobs"
 	"mediahub/internal/rename"
+	"mediahub/internal/renumber"
 	"mediahub/internal/search"
 	"mediahub/internal/store"
 	"mediahub/internal/tmdb"
@@ -939,6 +940,7 @@ type rootRow struct {
 	Used    int
 	Missing bool
 	Slug    string
+	TVDB    bool // saisons comme à la diffusion ; sinon numérotation de TMDB
 }
 type rootsData struct {
 	Storage []storageGroup
@@ -948,7 +950,7 @@ type rootsData struct {
 func (s *Server) roots(w http.ResponseWriter, r *http.Request, sess *store.Session) {
 	d := rootsData{Storage: s.storageGroups(r.Context())}
 	for i, p := range addmedia.Roots(s.Store.DB) {
-		row := rootRow{Path: p, Used: cfgedit.RootUsage(s.Store.DB, p), Slug: strconv.Itoa(i)}
+		row := rootRow{Path: p, Used: cfgedit.RootUsage(s.Store.DB, p), Slug: strconv.Itoa(i), TVDB: renumber.Mode(s.Store.DB, p) == renumber.TVDB}
 		if _, err := os.Stat(p); err != nil {
 			row.Missing = true
 		}
@@ -975,7 +977,14 @@ func (s *Server) rootAdd(w http.ResponseWriter, r *http.Request, sess *store.Ses
 		redirectMsg(w, r, "/dossiers", "Non ajouté : "+err.Error())
 		return
 	}
-	if err := s.mutate("dossier racine ajouté : "+p, func() (e error) { _, e = cfgedit.AddRoot(s.Store.DB, p); return }); err != nil {
+	err := s.mutate("dossier racine ajouté : "+p, func() error {
+		clean, e := cfgedit.AddRoot(s.Store.DB, p)
+		if format := r.PostFormValue("numerotation"); e == nil && format != "" {
+			e = renumber.SetMode(s.Store.DB, clean, format)
+		}
+		return e
+	})
+	if err != nil {
 		redirectMsg(w, r, "/dossiers", "Non ajouté : "+err.Error())
 		return
 	}
@@ -988,8 +997,35 @@ func (s *Server) rootUpdate(w http.ResponseWriter, r *http.Request, sess *store.
 		redirectMsg(w, r, "/dossiers", "Non modifié : "+err.Error())
 		return
 	}
+	if format := r.PostFormValue("numerotation"); format != "" && slices.Contains(addmedia.Roots(s.Store.DB), old) {
+		change := format != renumber.Mode(s.Store.DB, old)
+		if err := s.mutate("numérotation du dossier "+old+" : "+format, func() error { return renumber.SetMode(s.Store.DB, old, format) }); err != nil {
+			redirectMsg(w, r, "/dossiers", "Non modifié : "+err.Error())
+			return
+		}
+		if p == old && !change && format == renumber.TMDB {
+			redirectMsg(w, r, "/dossiers", "")
+			return
+		}
+		if p == old {
+			msg := "Format enregistré. Les séries du dossier sont vérifiées et leurs fichiers renommés dans les minutes qui viennent."
+			if s.Tasks == nil {
+				msg = "Format enregistré. Les séries seront converties à la prochaine actualisation des épisodes."
+			} else if err := s.Tasks(r.Context(), "episodes"); err != nil {
+				msg = "Format enregistré, mais la conversion n'a pas démarré : " + err.Error()
+			}
+			redirectMsg(w, r, "/dossiers", msg)
+			return
+		}
+	}
 	var n int
-	err := s.mutate("dossier racine modifié : "+old+" → "+p, func() (e error) { _, n, e = cfgedit.UpdateRoot(s.Store.DB, old, p); return })
+	err := s.mutate("dossier racine modifié : "+old+" → "+p, func() (e error) {
+		var clean string
+		if clean, n, e = cfgedit.UpdateRoot(s.Store.DB, old, p); e == nil {
+			e = renumber.MoveMode(s.Store.DB, old, clean)
+		}
+		return
+	})
 	if err != nil {
 		redirectMsg(w, r, "/dossiers", "Non modifié : "+err.Error())
 		return

@@ -60,6 +60,9 @@ func TestActivityShowsLoadCharts(t *testing.T) {
 		if i, j := strings.Index(b, "data-metriques"), strings.Index(b, `<nav class="tabs`); i < 0 || j < 0 || i > j {
 			t.Fatalf("onglet %q : les graphiques doivent précéder les onglets", tab)
 		}
+		if !strings.Contains(b, "−15 min") || metricsKeep*metricsEvery < 15*time.Minute {
+			t.Error("le graphique couvre 15 minutes, gardées par le serveur")
+		}
 		if !strings.Contains(b, `class="card metrique"`) {
 			t.Fatalf("onglet %q : ligne défilante (téléphone) attendue", tab)
 		}

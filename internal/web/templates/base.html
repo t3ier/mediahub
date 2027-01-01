@@ -58,17 +58,12 @@
 {{define "stockage"}}{{$calcul := false}}{{range .}}{{if .Pending}}{{$calcul = true}}{{end}}{{end}}<div class="stockage" id="stockage"{{if $calcul}} data-actualise="4"{{end}}>
 {{range .}}{{$pb := .Problem}}<div class="stockage-groupe">
   <div class="stockage-tete"><strong>{{.Parent}}</strong>{{if .Problem}}<span class="badge err">{{icon "erreur"}}{{maj .Problem}}</span>{{else}}{{if .Pending}}<span class="muted">calcul de l'espace occupé en cours…</span>{{else}}<span class="pastilles"><span class="badge">{{.ParentUsed}} utilisés</span>{{if .HasVolume}}<span class="badge">{{.Free}} libres</span>{{end}}</span>{{end}}{{end}}</div>
-  {{if .HasVolume}}<div class="usage">{{if .Prevu}}<progress value="{{printf "%.2f" .Prevu}}" max="100" class="prevu {{.Niveau}}" aria-label="Occupation une fois les téléchargements en cours terminés"></progress>{{end}}<progress value="{{printf "%.2f" .Occupe}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}" title="{{.Pct}} % occupés"></progress></div>{{end}}
-  <div class="camembert">
-  <ul class="stockage-dossiers">{{range .Folders}}<li><a class="stockage-ligne" href="{{.Lien}}" title="{{.Path}}"><span class="part-puce part-{{.Couleur}}" aria-hidden="true"></span><span class="tronque">{{.Nom}}</span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<span class="badge">{{.Used}}</span>{{if .Pourcent}}<span class="badge part-pct">{{.Pourcent}}</span>{{end}}{{else if not $pb}}<strong>…</strong>{{end}}{{icon "deplier"}}</a></li>{{end}}</ul>
-  {{/* Les tranches mènent aux mêmes pages que la liste au-dessus : cachées aux lecteurs d'écran et au clavier. Des liens HTML, un
-       dessin chacun : un lien placé dans un SVG recharge toute la page au lieu de passer par la navigation de l'application. */}}
-  {{if .Trace}}<div class="camembert-dessin" aria-hidden="true">
-    <svg class="camembert-halo" viewBox="0 0 100 100">{{range .Folders}}{{if .Trace}}<path class="part-{{.Couleur}}" d="{{.Trace}}"/>{{end}}{{end}}</svg>
-    {{range .Folders}}{{if .Trace}}<a href="{{.Lien}}" tabindex="-1"><svg viewBox="0 0 100 100"><path class="part-{{.Couleur}}" d="{{.Trace}}"><title>{{.Nom}} : {{.Used}}, {{.Pourcent}}</title></path></svg></a>{{end}}{{end}}
-    <p class="camembert-total"><strong>{{.ParentUsed}}</strong><span class="muted">utilisés</span></p>
-  </div>{{end}}
-  </div>
+  {{/* La barre répète la liste : cachée aux lecteurs d'écran, et la liste seule se touche (un petit dossier y serait trop étroit pour le doigt). */}}
+  {{if .Segments}}<svg class="stockage-barre {{.Niveau}}" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">{{range .Segments}}<rect class="{{.Classe}}" x="{{.X}}" width="{{.Largeur}}" height="1"><title>{{.Titre}}</title></rect>{{end}}</svg>
+  {{else if .HasVolume}}<div class="usage"><progress value="{{printf "%.2f" .Occupe}}" max="100" class="{{.Niveau}}" aria-label="Occupation du volume de {{.Parent}}" title="{{.Pct}} % occupés"></progress></div>{{end}}
+  <ul class="stockage-dossiers {{.Niveau}}">{{range .Folders}}<li><a class="stockage-ligne" href="{{.Lien}}" title="{{.Path}}">{{if .Teinte}}<span class="part-puce part-{{.Teinte}}" aria-hidden="true"></span>{{end}}<span class="tronque">{{.Nom}}</span>{{if .Missing}}<span class="badge err">{{icon "erreur"}}Dossier introuvable</span>{{else if .Used}}<span class="stockage-taille">{{.Used}}</span>{{else if not $pb}}<span class="stockage-taille">…</span>{{end}}{{icon "deplier"}}</a></li>{{end}}
+  {{if .Autres}}<li class="stockage-ligne stockage-info"><span class="part-puce part-autres" aria-hidden="true"></span><span class="tronque" title="Espace occupé hors de ces dossiers : téléchargements, autres dossiers du disque">Autres fichiers</span><span class="stockage-taille">{{.Autres}}</span></li>{{end}}
+  {{if .EnCours}}<li class="stockage-ligne stockage-info"><span class="part-puce part-prevue" aria-hidden="true"></span><span class="tronque" title="Place que ces téléchargements prendront encore">Téléchargements en cours</span><span class="stockage-taille">{{.EnCours}}</span></li>{{end}}</ul>
 </div>
 {{else}}<p class="muted">Aucun dossier racine configuré.</p>{{end}}
 </div>{{end}}

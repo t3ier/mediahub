@@ -142,6 +142,36 @@ func TestImportScorePlusBas(t *testing.T) {
 	}
 }
 
+// Saison plus longue chez TMDB que dans la release (Solo Leveling : 25 épisodes, pack « S01 » de 12) : les épisodes du pack
+// sont déjà en place, ceux qui manquent n'y sont pas. Il n'y a rien à résoudre, donc ni quarantaine ni notification.
+func TestPackSaisonPlusCourteDejaEnPlace(t *testing.T) {
+	e, file := keepEnv(t, 500, 500, 0)
+	var recus []notify.Message
+	e.svc.Emit = func(m notify.Message) { recus = append(recus, m) }
+	e.st.DB.Exec(`UPDATE episode SET air_date='2020-01-01'`)
+	if n, errs := e.svc.Process(context.Background(), []observe.Candidate{scored(e.seriesCand("/a.torrent", packTitle, 1, nil), 300)}, e.now); n != 1 {
+		t.Fatal(n, errs)
+	}
+	recus = nil
+	state, detail := e.arrive(packTitle, names("E01", "E02")...)
+	if state != "imported" || !strings.Contains(detail, "déjà en place") || !there(file(1)) || !there(file(2)) {
+		t.Fatalf("%s (%s)", state, detail)
+	}
+	for _, m := range recus {
+		if m.Event == "manual_interaction" {
+			t.Errorf("intervention demandée pour rien : %+v", m)
+		}
+	}
+
+	// un pack qui ne contient vraiment aucun épisode visé attend toujours une décision
+	e, _ = keepEnv(t, 500, 500, 0)
+	e.st.DB.Exec(`UPDATE episode SET air_date='2020-01-01'`)
+	e.svc.Process(context.Background(), []observe.Candidate{scored(e.seriesCand("/a.torrent", packTitle, 1, nil), 300)}, e.now)
+	if state, detail := e.arrive(packTitle, "Ma.Serie.S04E01.1080p.WEB-DL-PACK.mkv"); state != "quarantine" {
+		t.Errorf("pack étranger : %s (%s)", state, detail)
+	}
+}
+
 // Un fichier double ne prend pas la place d'un épisode mieux noté.
 func TestImportFichierDouble(t *testing.T) {
 	e, file := keepEnv(t, 100, 500, 0)

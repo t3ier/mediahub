@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -92,9 +91,7 @@ type folderRow struct {
 	Count      int
 	Missing    bool
 	Octets     int64
-	// camembert : couleur (0 : gris), part du total et tracé de la tranche (vide : dossier vide)
-	Couleur         int
-	Pourcent, Trace string
+	Teinte     int // teinte du dossier dans la barre, de 1 (le plus gros) à teintesParts
 }
 
 // storageGroup : un dossier parent (ex. /data), son volume, et les dossiers racines qu'il contient.
@@ -107,11 +104,9 @@ type storageGroup struct {
 	Pending, HasVolume bool
 	Problem            string // disque non monté, hors ligne ou en lecture seule : aucun chiffre n'est affiché
 	Folders            []folderRow
-}
-
-// Trace : au moins un dossier a une taille connue, il y a un camembert à dessiner.
-func (g storageGroup) Trace() bool {
-	return slices.ContainsFunc(g.Folders, func(f folderRow) bool { return f.Trace != "" })
+	Segments           []segment
+	Autres             string // espace occupé hors des dossiers racines (vide : rien de notable)
+	EnCours            string // place que prendront encore les téléchargements en cours (vide : aucun)
 }
 
 // niveauDisque : couleur de la barre selon la part libre du disque (%). Rouge sous 10 %, la réserve par défaut.
@@ -202,6 +197,7 @@ func (s *Server) storageGroups(ctx context.Context) []storageGroup {
 	var out []storageGroup
 	for _, par := range parents {
 		g := storageGroup{Parent: par}
+		var disque int64 // taille du disque
 		// Aucun dossier racine présent : le disque n'est pas monté. Le dossier parent existe quand même (point de montage
 		// vide) et la mesure donnerait l'espace du disque système : on n'affiche rien plutôt qu'un chiffre faux.
 		present := 0
@@ -222,7 +218,7 @@ func (s *Server) storageGroups(ctx context.Context) []storageGroup {
 		}
 		if _, err := os.Stat(par); err == nil && (g.Problem == "" || g.Problem == "disque en lecture seule") {
 			if free, total, ok := importer.Space(par); ok && total > 0 {
-				g.HasVolume, g.Free = true, humanSize(int64(free))
+				g.HasVolume, g.Free, disque = true, humanSize(int64(free)), int64(total)
 				g.Occupe = 100 * float64(total-free) / float64(total)
 				g.Pct = int(g.Occupe)
 				if n := attendu(par); n > 0 {
@@ -253,7 +249,9 @@ func (s *Server) storageGroups(ctx context.Context) []storageGroup {
 			}
 			g.Folders = append(g.Folders, f)
 		}
-		camembert(g.Folders)
+		if ready {
+			g.barre(disque)
+		}
 		out = append(out, g)
 	}
 	return out

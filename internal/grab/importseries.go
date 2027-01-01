@@ -130,6 +130,10 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		}
 	}
 	aimed := len(wanted)
+	settled := map[[2]int]bool{} // épisodes visés au départ ; ceux qui restent à importer en sont retirés plus bas
+	for _, w := range wanted {
+		settled[[2]int{w.Season, w.Number}] = true
+	}
 	wanted = slices.DeleteFunc(wanted, func(w importer.EpisodeRef) bool {
 		src := known[[2]int{w.Season, w.Number}].fileSrc
 		return manual == nil && src < 0 && s.superseded(id, int(-src/1000), kind, media)
@@ -160,6 +164,9 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		if aimed > 0 && len(wanted) == 0 {
 			return s.dropWorse(id, next, differs, kind, media, title, now)
 		}
+	}
+	for _, w := range wanted {
+		delete(settled, [2]int{w.Season, w.Number})
 	}
 	// fichiers actuels des épisodes visés
 	existing := map[[2]int][]string{}
@@ -196,6 +203,8 @@ func (s *Service) importSeries(id int, media int, title, quality, formats, langs
 		Series: naming.Series{Title: mtitle, Year: int(year.Int64), Anime: anime}, Naming: cfg, KeepNames: keepNames(s.DB), File: file, Existing: existing, Covers: covers,
 		StagingDir: s.StagingDir, MinBytes: 100 << 20, DryRun: s.ImportMode == ModeDryRun, SkipUnknown: s.skipUnknown(id),
 	}
+	// pack plus court que la saison, dont tous les épisodes sont déjà en place : rien à importer, et rien à résoudre
+	in.Settled = func(season, number int) bool { return settled[[2]int{season, number}] }
 	if s.MinVideoBytes > 0 {
 		in.MinBytes = s.MinVideoBytes
 	}

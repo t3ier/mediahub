@@ -151,7 +151,8 @@ type Summary struct {
 // la date (et le titre) d'un épisode annoncé sans date.
 func RefreshEpisodes(ctx context.Context, db *sql.DB, c *Client, progress ...func(done, total int)) (Summary, error) {
 	var sum Summary
-	rows, err := db.Query(`SELECT id, title, tmdb_id, monitored, status='ended' FROM media WHERE kind='series' AND tmdb_id IS NOT NULL AND tmdb_id>0 ORDER BY id`)
+	rows, err := db.Query(`SELECT id, title, tmdb_id, monitored, status='ended' FROM media WHERE kind='series' AND tmdb_id IS NOT NULL AND tmdb_id>0
+		AND NOT EXISTS (SELECT 1 FROM setting s WHERE s.key='numbering.ordre.'||media.id) ORDER BY id`) // celles-là : renumber.AlignAll
 	if err != nil {
 		return sum, err
 	}

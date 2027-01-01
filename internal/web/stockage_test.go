@@ -94,19 +94,40 @@ func TestAssistantStockage(t *testing.T) {
 	}
 }
 
-// Les tranches se suivent, un dossier seul fait un tour complet, un dossier vide n'a pas de tranche.
-func TestCamembert(t *testing.T) {
-	fs := []folderRow{{Octets: 3}, {Octets: 0}, {Octets: 1}}
-	camembert(fs)
-	if !strings.HasPrefix(fs[0].Trace, "M50.369 1.001A49 49 0 1 1 1.001 50.369L") || fs[1].Trace != "" || !strings.HasPrefix(fs[2].Trace, "M1.001 49.631A49 49 0 0 1 49.631 1.001L") {
-		t.Errorf("tracés : %+v", fs)
+// La barre : dossiers du plus gros au plus petit, puis le reste occupé, puis les téléchargements en cours ; le libre n'a
+// pas de morceau.
+func TestBarreStockage(t *testing.T) {
+	classes := func(g storageGroup) (out string) {
+		for _, x := range g.Segments {
+			out += x.Classe + "@" + x.X + " "
+		}
+		return out
 	}
-	if fs[0].Pourcent != "75,0 %" || fs[2].Couleur != 3 {
-		t.Errorf("part ou couleur : %+v", fs)
+	g := storageGroup{HasVolume: true, Occupe: 50, Prevu: 60, Folders: []folderRow{{Path: "/d/A", Octets: 10}, {Path: "/d/Vide"}, {Path: "/d/B", Octets: 30}}}
+	g.barre(100)
+	if got := classes(g); got != "part-1@0.000 part-2@30.000 part-autres@40.000 part-prevue@50.000 " {
+		t.Errorf("morceaux : %s", got)
 	}
-	seul := []folderRow{{Octets: 5}}
-	if camembert(seul); !strings.HasPrefix(seul[0].Trace, "M50.000 1.000A49 49 0 1 1 49.9") {
-		t.Errorf("tour complet : %s", seul[0].Trace)
+	if g.Folders[0].Nom() != "B" || g.Folders[2].Nom() != "Vide" || g.Autres == "" || g.EnCours == "" {
+		t.Errorf("ordre : %+v, autres %q", g.Folders, g.Autres)
+	}
+	// taille du disque inconnue : répartition entre les dossiers, qui remplit la barre
+	g = storageGroup{Folders: []folderRow{{Path: "/d/A", Octets: 1}, {Path: "/d/B", Octets: 3}}}
+	if g.barre(0); classes(g) != "part-1@0.000 part-2@75.000 " || g.Autres != "" {
+		t.Errorf("sans volume : %s %q", classes(g), g.Autres)
+	}
+	// rien de mesuré : pas de barre
+	g = storageGroup{Folders: []folderRow{{Path: "/d/A"}}}
+	if g.barre(0); len(g.Segments) != 0 {
+		t.Errorf("dossiers vides : %+v", g.Segments)
+	}
+	// plus de dossiers que de teintes : la dernière sert aux suivants
+	g = storageGroup{Folders: make([]folderRow, 7)}
+	for i := range g.Folders {
+		g.Folders[i].Octets = 1
+	}
+	if g.barre(0); g.Folders[6].Teinte != teintesParts {
+		t.Errorf("teinte : %d", g.Folders[6].Teinte)
 	}
 }
 

@@ -13,11 +13,11 @@ import (
 )
 
 // Charge du serveur (graphiques de la page Activité) : un échantillon toutes les 5 secondes (processeur, mémoire, réseau),
-// gardé 10 minutes. La mesure démarre à la première ouverture de la page ; elle lit /proc (Linux) et reste vide ailleurs.
+// gardé un peu plus que les 15 minutes affichées. La mesure démarre à la première ouverture de la page ; elle lit /proc (Linux) et reste vide ailleurs.
 
 const (
 	metricsEvery = 5 * time.Second
-	metricsKeep  = 120 // 10 minutes
+	metricsKeep  = 192 // 16 minutes : les 15 affichées, et une marge
 )
 
 type metricPoint struct {

@@ -424,18 +424,13 @@ details.card > :not(summary) { margin-top: var(--e3); /* exception : un <details
 /* Barres d'occupation */
 .usage { display: flex; flex-direction: column; gap: var(--e1); min-width: var(--larg-minimale); }
 /* Stockage : noir ou blanc tant que la place ne manque pas, puis jaune, orange et rouge (niveauDisque, dans usage.go). */
-.usage progress { --teinte: var(--texte); --plein: var(--teinte); }
-.usage progress.jaunit { --teinte: var(--stockage-jaunit); }
-.usage progress.jaune { --teinte: var(--stockage-jaune); }
-.usage progress.orange { --teinte: var(--stockage-orange); }
-.usage progress.rouge { --teinte: var(--stockage-rouge); }
-.usage progress::-webkit-progress-value { background: var(--plein); }
-.usage progress::-moz-progress-bar { background: var(--plein); }
-/* Deux barres l'une sur l'autre : derrière, plus pâle, la place prise une fois les téléchargements en cours terminés. */
-.usage:has(.prevu) { display: grid; }
-.usage:has(.prevu) progress { grid-area: 1 / 1; }
-.usage .prevu { --plein: color-mix(in srgb, var(--teinte) 40%, var(--surface-2)); }
-.usage .prevu + progress, .usage .prevu + progress::-webkit-progress-bar { background: transparent; }
+:is(.usage progress, .stockage-barre, .stockage-dossiers) { --teinte: var(--texte); }
+:is(.usage progress, .stockage-barre, .stockage-dossiers).jaunit { --teinte: var(--stockage-jaunit); }
+:is(.usage progress, .stockage-barre, .stockage-dossiers).jaune { --teinte: var(--stockage-jaune); }
+:is(.usage progress, .stockage-barre, .stockage-dossiers).orange { --teinte: var(--stockage-orange); }
+:is(.usage progress, .stockage-barre, .stockage-dossiers).rouge { --teinte: var(--stockage-rouge); }
+.usage progress::-webkit-progress-value { background: var(--teinte); }
+.usage progress::-moz-progress-bar { background: var(--teinte); }
 
 /* Fil d'activité */
 .fil { list-style: none; padding: var(--e0); display: flex; flex-direction: column; }
@@ -602,25 +597,24 @@ label.option-active.option-active { flex-direction: row; align-items: center; ju
 .stockage-groupe { display: flex; flex-direction: column; gap: var(--e2); }
 .stockage-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e1) var(--e3); }
 .stockage-tete strong { font-family: var(--police-mono); font-size: var(--texte-s); overflow-wrap: anywhere; }
-/* Camembert des dossiers : un dossier par ligne avec sa couleur, puis le dessin ; les deux mènent aux médias du dossier.
-   Le dessin est un anneau, le total au centre ; un halo flou de ses couleurs l'éclaire et un reflet léger le met en relief. */
-.camembert { display: flex; flex-direction: column; gap: var(--e6); }
-.camembert-dessin { position: relative; isolation: isolate; align-self: center; width: var(--taille-camembert); aspect-ratio: 1; max-width: 100%; }
-.camembert-dessin svg { display: block; width: 100%; height: 100%; }
-.camembert-dessin > a, .camembert-halo { position: absolute; inset: 0; pointer-events: none; }
-.camembert-dessin > a path { pointer-events: auto; cursor: pointer; transition: opacity var(--duree-rapide) var(--sortie); }
-.camembert-halo { z-index: -1; filter: blur(var(--flou)); opacity: calc(var(--force-ambiance) * 0.4); }
-.eco .camembert-halo { display: none; }
-.camembert-dessin::after { content: ""; position: absolute; inset: 1%; border-radius: var(--rayon-rond); background: var(--reflet); mask-image: var(--anneau); -webkit-mask-image: var(--anneau); pointer-events: none; }
-.camembert-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.camembert-total > strong { font-size: var(--texte-l); font-variant-numeric: tabular-nums; }
-.camembert-total > .muted { font-size: var(--texte-xs); }
-@media (hover: hover) { .camembert-dessin:has(a:hover) > a:not(:hover) path { opacity: 0.45; } .stockage-dossiers a:hover { background: var(--surface-survol); text-decoration: none; } }
-.part-0 { --part: var(--texte-discret); } .part-1 { --part: var(--serie-1); } .part-2 { --part: var(--serie-2); } .part-3 { --part: var(--serie-3); } .part-4 { --part: var(--serie-4); } .part-5 { --part: var(--serie-5); } .part-6 { --part: var(--serie-6); } .part-7 { --part: var(--serie-7); } .part-8 { --part: var(--serie-8); }
-path[class^="part-"] { fill: var(--part); }
-.part-puce { flex: none; width: var(--taille-point); height: var(--taille-point); border-radius: var(--rayon-rond); background: var(--part); }
+/* Barre du disque, découpée par dossier : des teintes de l'encre (ou de la couleur d'alerte, voir plus haut), de la plus forte
+   à la plus pâle. Le fond nu est l'espace libre. Les lignes dessous portent la même teinte et se touchent. */
+.stockage-barre { display: block; width: 100%; height: var(--haut-barre-stockage); border-radius: var(--rayon-m); background: var(--surface-2); }
+.part-1 { --part: var(--teinte); }
+.part-2 { --part: color-mix(in srgb, var(--teinte) 74%, var(--surface-2)); }
+.part-3 { --part: color-mix(in srgb, var(--teinte) 54%, var(--surface-2)); }
+.part-4 { --part: color-mix(in srgb, var(--teinte) 38%, var(--surface-2)); }
+.part-5 { --part: color-mix(in srgb, var(--teinte) 26%, var(--surface-2)); }
+.part-autres { --part: color-mix(in srgb, var(--teinte) 16%, var(--surface-2)); }
+.part-prevue { --part: color-mix(in srgb, var(--teinte) 9%, var(--surface-2)); }
+.stockage-barre rect { fill: var(--part); }
+.part-puce { flex: none; width: var(--taille-point); height: var(--taille-point); border-radius: var(--rayon-s); background: var(--part); }
+.stockage-taille { flex: none; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .stockage-dossiers a:hover { background: var(--surface-survol); text-decoration: none; } }
 .stockage-dossiers { display: flex; flex-direction: column; padding: var(--e0); list-style: none; }
 .stockage-ligne { display: flex; align-items: center; gap: var(--e3); min-height: var(--haut-tactile); padding: var(--e1) var(--e2); border-radius: var(--rayon-m); color: var(--texte); }
+/* Ligne sans lien : la place du chevron reste, pour que les tailles s'alignent. */
+.stockage-info { color: var(--texte-discret); padding-inline-end: calc(var(--e2) + var(--e3) + var(--taille-icone)); }
 .stockage-ligne > .tronque { flex: 1; min-width: 0; }
 .stockage-ligne > :is(strong, .badge) { flex: none; font-variant-numeric: tabular-nums; }
 .stockage-ligne > .icone { flex: none; color: var(--texte-discret); }
@@ -637,7 +631,6 @@ path[class^="part-"] { fill: var(--part); }
 .poids-saisons li::before, .poids-saisons li:not(:last-child)::after { content: ""; position: absolute; left: var(--e2); top: calc(var(--e1) * -1); border-left: var(--trait-fort) solid var(--bordure-forte); }
 .poids-saisons li::before { width: var(--e4); height: calc(50% + var(--e1)); border-bottom: var(--trait-fort) solid var(--bordure-forte); border-bottom-left-radius: var(--rayon-xl); }
 .poids-saisons li:not(:last-child)::after { bottom: 0; }
-@media (max-width: 359px) { .stockage-ligne > .part-pct { display: none; } } /* la place va au nom du dossier ; le camembert donne la part */
 @media (max-width: 639px) { .poids-media { grid-template-columns: minmax(0, 1fr) max-content; } .poids-media > .poids-taille { grid-row: 2; grid-column: 1; justify-self: start; } .poids-media > form { grid-row: 1 / 3; grid-column: 2; } .poids-media .btn-icone { width: var(--haut-tactile); height: var(--haut-tactile); } }
 /* Pastilles d'état du stockage : toutes calées sur le bord droit, y compris quand elles passent à la ligne (téléphone). */
 .stockage-tete > .badge, .stockage-ligne > .badge { margin-inline-start: auto; /* exception : cale la pastille à droite même seule sur sa ligne */ }

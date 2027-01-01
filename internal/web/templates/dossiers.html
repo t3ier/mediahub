@@ -3,15 +3,16 @@
 <div class="entete">
 <button type="button" data-ouvre="racine-ajout">{{icon "ajouter"}}Ajouter un dossier</button></div>
 <div class="card table-wrap"><table class="stack table-alignee table-statut">
-  <thead><tr><th>Dossier</th><th class="l-moyen">Utilisé par</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+  <thead><tr><th>Dossier</th><th class="l-moyen">Utilisé par</th><th class="l-moyen">Numérotation</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
   <tbody>{{range .Roots}}<tr>
     <td class="cellule-nom"><span class="mono tronque" title="{{.Path}}">{{.Path}}</span>{{if .Missing}}<span class="detail"><span class="badge err">{{icon "erreur"}}Introuvable sur le serveur</span></span>{{end}}</td>
     <td class="nowrap">{{if .Used}}<span class="badge info">{{.Used}} média{{if gt .Used 1}}s{{end}}</span>{{else}}<span class="muted">aucun média</span>{{end}}</td>
+    <td class="nowrap" data-libelle="Numérotation"><span class="badge">{{if .TVDB}}TheTVDB{{else}}TMDB{{end}}</span></td>
     <td class="col-actions"><div class="actions-ligne">
       <button type="button" class="btn-icone btn-discret" data-ouvre="racine-{{.Slug}}" title="Modifier" aria-label="Modifier {{.Path}}">{{icon "crayon"}}</button>
       {{if not .Used}}<form method="post" action="/dossiers/supprimer" class="inline" data-confirme="Retirer {{.Path}} des dossiers racines ? Rien n'est supprimé sur le disque."><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="chemin" value="{{.Path}}"><button class="btn-icone btn-discret danger" title="Retirer" aria-label="Retirer {{.Path}}">{{icon "corbeille"}}</button></form>{{end}}
     </div></td>
-  </tr>{{else}}<tr><td colspan="3">Aucun dossier racine.</td></tr>{{end}}</tbody>
+  </tr>{{else}}<tr><td colspan="4">Aucun dossier racine.</td></tr>{{end}}</tbody>
 </table></div>
 <p class="aide">Un dossier utilisé par des médias ne peut pas être retiré : déplace d'abord ces médias (fiche du média, « Fichiers et dossier »), ou modifie le chemin du dossier.</p>
 {{range .Roots}}
@@ -19,6 +20,8 @@
 <form method="post" action="/dossiers/modifier"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ancien" value="{{.Path}}">
   <div class="fenetre-tete"><span class="puce accent">{{icon "dossier"}}</span><div><h2 id="racine-{{.Slug}}-t">Modifier le dossier</h2><p class="muted mono">{{.Path}}</p></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
   <div class="fenetre-corps">
+    <label>Numérotation des séries <select name="numerotation" autocomplete="off"><option value="tmdb">TMDB : conseillé pour les séries</option><option value="tvdb"{{if .TVDB}} selected{{end}}>TheTVDB : conseillé pour les animes</option></select></label>
+    <p class="aide">TMDB réunit parfois toutes les saisons d'un anime en une seule ; TheTVDB les sépare comme à la diffusion. Sans effet sur les films. Dans Plex, choisis le même ordre des épisodes pour la bibliothèque.</p>
     <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" value="{{.Path}}" required autocomplete="off"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p>
     <p class="aide">Le nouveau dossier doit déjà exister. {{if .Used}}Les {{.Used}} média(s) rangés ici suivront le nouveau chemin dans mediahub, mais <strong>aucun fichier n'est déplacé</strong> : fais-le toi-même sur le serveur (dossier renommé ou remonté ailleurs).{{else}}Aucun média n'utilise ce dossier.{{end}}</p></div>
   </div>
@@ -31,6 +34,8 @@
   <div class="fenetre-tete"><span class="puce accent">{{icon "ajouter"}}</span><div><h2 id="racine-ajout-t">Ajouter un dossier racine</h2></div><button type="button" class="btn-icone btn-discret" data-ferme aria-label="Fermer" title="Fermer">{{icon "fermer"}}</button></div>
   <div class="fenetre-corps">
     <div class="champ"><label>Chemin sur le serveur <span class="champ-parcours"><input name="chemin" required autocomplete="off" placeholder="/data/media/series"><button type="button" class="btn-discret" data-parcourir>{{icon "dossier"}}Parcourir</button></span></label><p class="aide" data-alerte-ecriture hidden>{{icon "alerte"}} mediahub ne peut pas écrire dans ce dossier. <button type="button" class="btn-discret btn-s" data-aide-ecriture>{{icon "info"}}Que faire ?</button></p><p class="aide">Le dossier doit déjà exister sur le serveur : mediahub ne le crée pas.</p></div>
+    <label>Numérotation des séries <select name="numerotation" autocomplete="off"><option value="tmdb">TMDB : conseillé pour les séries</option><option value="tvdb">TheTVDB : conseillé pour les animes</option></select></label>
+    <p class="aide">TMDB réunit parfois toutes les saisons d'un anime en une seule ; TheTVDB les sépare comme à la diffusion. Sans effet sur les films. Dans Plex, choisis le même ordre des épisodes pour la bibliothèque.</p>
   </div>
   <div class="fenetre-pied"><button type="button" class="btn-secondaire" data-ferme>Annuler</button><button type="submit">{{icon "ajouter"}}Ajouter</button></div>
 </form>

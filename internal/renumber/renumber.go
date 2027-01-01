@@ -17,6 +17,7 @@ import (
 
 type Old struct {
 	ID             int64
+	Src            int64 // identifiant TMDB, négatif ; positif : venu de Sonarr
 	Season, Number int
 	Title, AirDate string
 	Monitored      bool
@@ -113,10 +114,22 @@ func Build(old []Old, nu []tmdb.Episode) *Plan {
 		e := nu[ni]
 		res[oi].New, res[oi].Method = &e, method
 	}
+	// passe 0 : même identifiant TMDB (changement de découpage) ; un spécial peut alors devenir un épisode normal
+	ids := make(map[int64]int, len(nu))
+	for j, e := range nu {
+		if e.ID > 0 {
+			ids[-int64(e.ID)] = j
+		}
+	}
+	for i, o := range old {
+		if j, ok := ids[o.Src]; ok && o.Src < 0 && !used[j] {
+			assign(i, j, "identifiant")
+		}
+	}
 	// passe 1 : date exacte
 	groups := map[string][]int{}
 	for i, o := range old {
-		if len(o.AirDate) >= 10 {
+		if res[i].New == nil && len(o.AirDate) >= 10 {
 			k := regular(o.Season) + o.AirDate[:10]
 			groups[k] = append(groups[k], i)
 		}
@@ -265,7 +278,7 @@ func Build(old []Old, nu []tmdb.Episode) *Plan {
 }
 
 func loadOld(db *sql.DB, mediaID int64) ([]Old, error) {
-	rows, err := db.Query(`SELECT id, season, number, title, air_date, monitored, file_src_id, absolute FROM episode WHERE media_id=? ORDER BY season, number`, mediaID)
+	rows, err := db.Query(`SELECT id, src_id, season, number, title, air_date, monitored, file_src_id, absolute FROM episode WHERE media_id=? ORDER BY season, number`, mediaID)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +287,7 @@ func loadOld(db *sql.DB, mediaID int64) ([]Old, error) {
 	for rows.Next() {
 		var o Old
 		var mon int
-		if rows.Scan(&o.ID, &o.Season, &o.Number, &o.Title, &o.AirDate, &mon, &o.FileSrc, &o.Absolute) == nil {
+		if rows.Scan(&o.ID, &o.Src, &o.Season, &o.Number, &o.Title, &o.AirDate, &mon, &o.FileSrc, &o.Absolute) == nil {
 			o.Monitored = mon != 0
 			out = append(out, o)
 		}
@@ -293,6 +306,16 @@ func Preview(db *sql.DB, mediaID int64, nu []tmdb.Episode) (*Plan, error) {
 
 // Apply remplace les épisodes de la série par ceux de TMDB, en gardant les fichiers rattachés. Tout ou rien.
 func Apply(db *sql.DB, mediaID int64, nu []tmdb.Episode) (*Plan, error) {
+	return apply(db, mediaID, nu, func(tx *sql.Tx, p *Plan) error {
+		if err := SaveAmbiguous(tx, mediaID, p, nu); err != nil {
+			return err
+		}
+		return saveAliases(tx, mediaID, p, nu)
+	})
+}
+
+// apply : Apply, puis finish dans la même transaction.
+func apply(db *sql.DB, mediaID int64, nu []tmdb.Episode, finish func(*sql.Tx, *Plan) error) (*Plan, error) {
 	var kind, stype string
 	var monitored int
 	if err := db.QueryRow(`SELECT kind, series_type, monitored FROM media WHERE id=?`, mediaID).Scan(&kind, &stype, &monitored); err != nil || kind != "series" {
@@ -337,9 +360,11 @@ func Apply(db *sql.DB, mediaID int64, nu []tmdb.Episode) (*Plan, error) {
 			continue
 		}
 		j := idx[[2]int{m.New.Season, m.New.Number}]
-		newMon[j] = m.Old.Monitored
-		seasonSeen[m.New.Season] = true
-		seasonMon[m.New.Season] = seasonMon[m.New.Season] || m.Old.Monitored
+		if m.Old.Season > 0 || m.New.Season == 0 { // un spécial devenu épisode normal est suivi comme le reste de sa saison
+			newMon[j] = m.Old.Monitored
+			seasonSeen[m.New.Season] = true
+			seasonMon[m.New.Season] = seasonMon[m.New.Season] || m.Old.Monitored
+		}
 		if m.Old.Absolute > 0 && m.New.Season > 0 {
 			newAbs[j], takenAbs[m.Old.Absolute] = m.Old.Absolute, true
 		}
@@ -377,10 +402,7 @@ func Apply(db *sql.DB, mediaID int64, nu []tmdb.Episode) (*Plan, error) {
 		fmt.Sprintf("numbering.tmdb.%d", mediaID), time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return nil, err
 	}
-	if err := SaveAmbiguous(tx, mediaID, plan, nu); err != nil {
-		return nil, err
-	}
-	if err := saveAliases(tx, mediaID, plan, nu); err != nil {
+	if err := finish(tx, plan); err != nil {
 		return nil, err
 	}
 	return plan, tx.Commit()

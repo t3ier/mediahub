@@ -15,10 +15,12 @@ import (
 	"mediahub/internal/store"
 )
 
-// Assistant de stockage : le camembert des dossiers racines (accueil), puis les médias d'un dossier, du plus gros au plus petit.
+// Assistant de stockage : la barre du disque, découpée par dossier racine (accueil, réglages), puis les médias d'un
+// dossier, du plus gros au plus petit.
 
-// couleursParts : nombre de couleurs du camembert (--serie-1 à --serie-8) ; au-delà, un dossier est gris.
-const couleursParts = 8
+// teintesParts : nombre de teintes de la barre (.part-1 à .part-5, de la plus forte à la plus pâle) ; les dossiers
+// suivants gardent la dernière. L'ordre de la barre est celui de la liste : la teinte n'est jamais seule à désigner.
+const teintesParts = 5
 
 // Nom : le dernier élément du chemin (le chemin entier reste au survol).
 func (f folderRow) Nom() string { return path.Base(f.Path) }
@@ -26,44 +28,51 @@ func (f folderRow) Nom() string { return path.Base(f.Path) }
 // Lien : la page des médias du dossier.
 func (f folderRow) Lien() string { return "/stockage?dossier=" + url.QueryEscape(f.Path) }
 
-// camembert calcule la couleur, le pourcentage et le tracé de chaque dossier. La couleur suit le dossier, pas sa taille.
-func camembert(fs []folderRow) {
-	var total float64
-	for _, f := range fs {
-		total += float64(f.Octets)
-	}
-	debut := 0.0
-	for i := range fs {
-		f := &fs[i]
-		if i < couleursParts {
-			f.Couleur = i + 1
-		}
-		if total == 0 || f.Octets <= 0 {
-			continue
-		}
-		part := float64(f.Octets) / total
-		f.Pourcent = virgule(fmt.Sprintf("%.1f %%", 100*part))
-		jour := min(0.0012, part/4) // fin espace entre deux parts, sans trait autour
-		f.Trace = trancheSVG(debut+jour, debut+part-jour)
-		debut += part
-	}
+// segment : un morceau de la barre, en centièmes du disque.
+type segment struct {
+	Classe, Titre string
+	X, Largeur    string
 }
 
-// trancheSVG : tracé d'une part d'anneau (fractions de tour, depuis midi) dans un dessin de 100 sur 100.
-func trancheSVG(a, b float64) string {
-	const c, ext, inter = 50.0, 49.0, 29.0
-	if b-a > 0.997 { // dossier seul : pas d'espace ; un arc ne sait pas faire un tour complet, il s'arrête un cheveu avant
-		a, b = 0, 0.9999
+// barre classe les dossiers du plus gros au plus petit et découpe la barre : un morceau par dossier, le reste de
+// l'espace occupé, puis la place que prendront les téléchargements en cours. Ce qui n'est pas couvert est libre.
+// total : taille du disque ; 0 si elle est inconnue, la barre montre alors la répartition entre les dossiers.
+func (g *storageGroup) barre(total int64) {
+	fs := g.Folders
+	sort.SliceStable(fs, func(i, j int) bool { return fs[i].Octets > fs[j].Octets })
+	var somme int64
+	for _, f := range fs {
+		somme += f.Octets
 	}
-	point := func(r, t float64) string {
-		x, y := math.Sincos(2 * math.Pi * t)
-		return fmt.Sprintf("%.3f %.3f", c+r*x, c-r*y)
+	ref := float64(max(total, somme))
+	if ref == 0 {
+		return
 	}
-	grand := 0
-	if b-a > 0.5 {
-		grand = 1
+	x := 0.0
+	pose := func(classe, titre string, part float64) {
+		if part = min(part, 100-x); part <= 0 {
+			return
+		}
+		jour := min(0.15, part/4) // fin espace entre deux morceaux
+		g.Segments = append(g.Segments, segment{classe, titre, fmt.Sprintf("%.3f", x), fmt.Sprintf("%.3f", part-jour)})
+		x += part
 	}
-	return fmt.Sprintf("M%sA%g %g 0 %d 1 %sL%sA%g %g 0 %d 0 %sZ", point(ext, a), ext, ext, grand, point(ext, b), point(inter, b), inter, inter, grand, point(inter, a))
+	for i := range fs {
+		f := &fs[i]
+		f.Teinte = min(i+1, teintesParts)
+		pose(fmt.Sprintf("part-%d", f.Teinte), f.Nom()+" : "+f.Used, 100*float64(f.Octets)/ref)
+	}
+	if !g.HasVolume {
+		return
+	}
+	if reste := g.Occupe - x; reste >= 0.1 {
+		g.Autres = humanSize(int64(reste / 100 * ref))
+		pose("part-autres", "Autres fichiers : "+g.Autres, reste)
+	}
+	if g.Prevu > x {
+		g.EnCours = humanSize(int64((g.Prevu - x) / 100 * ref))
+		pose("part-prevue", "Téléchargements en cours : "+g.EnCours, g.Prevu-x)
+	}
 }
 
 // goSize : une taille toujours en Go, pour que toutes les lignes se comparent.

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mediahub/internal/parser"
+	"mediahub/internal/renumber"
 	"mediahub/internal/tmdb"
 )
 
@@ -207,7 +208,13 @@ func Add(ctx context.Context, db *sql.DB, lk Lookup, kind string, tmdbID int, o 
 			return 0, err
 		}
 	}
-	return id, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if src, ok := lk.(renumber.Source); ok && kind == "series" {
+		_, _ = renumber.Align(ctx, db, src, id) // numérotation du dossier ; un échec est repris par l'actualisation quotidienne
+	}
+	return id, nil
 }
 
 // Roots : les dossiers racines, communs à tous les types de média. Ils restent enregistrés dans les deux listes

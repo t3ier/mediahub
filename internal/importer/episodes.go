@@ -55,6 +55,8 @@ type EpisodeInput struct {
 	SameName func(old string) bool
 	// Keep dit si cette vidéo doit être laissée : un des épisodes qu'elle porte a déjà un meilleur fichier. Peut être nil.
 	Keep func(path string, eps []EpisodeRef) bool
+	// Settled dit si cet épisode, visé au départ, a été retiré de Wanted parce que son fichier en place reste. Peut être nil.
+	Settled func(season, number int) bool
 }
 
 // Placement : un fichier vidéo importé (ou à importer) et les épisodes qu'il couvre.
@@ -246,6 +248,9 @@ func planEpisodes(in EpisodeInput, files []file) (*EpisodeResult, error) {
 		}
 		if !any { // ne concerne aucun épisode visé (y compris un épisode inconnu d'un pack) : ignoré
 			res.Skipped = append(res.Skipped, name)
+			if in.Settled != nil && slices.ContainsFunc(eps, func(e EpisodeRef) bool { return in.Settled(e.Season, e.Number) }) {
+				kept++
+			}
 			continue
 		}
 		if len(unknown) > 0 {

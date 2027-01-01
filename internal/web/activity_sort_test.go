@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -53,5 +54,33 @@ func TestSortQueue(t *testing.T) {
 	}
 	if label != "Avancement" || h.Dir != "desc" || h.URL != "/activite?tri=avancement&sens=asc" {
 		t.Errorf("lien de tri : %+v (%s)", h, label)
+	}
+}
+
+// Manquants : par défaut par état décroissant (flèche vers le bas), les manquants d'abord, les plus récents en tête.
+func TestSortMissing(t *testing.T) {
+	for _, c := range []struct{ q, want, dir string }{
+		{"", "bdac", "desc"},
+		{"&tri=inconnu", "bdac", "desc"},
+		{"&tri=etat&sens=desc", "bdac", "desc"},
+		{"&tri=etat&sens=asc", "acbd", "asc"},
+		{"&tri=titre&sens=asc", "abcd", ""},
+		{"&etat=manquant", "bd", "desc"},
+	} {
+		d := activityData{Missing: []wantRow{{Title: "a", Queued: true}, {Title: "b"}, {Title: "c", Queued: true}, {Title: "d"}}}
+		sortMissing(&d, httptest.NewRequest("GET", "/activite?onglet=manquants"+c.q, nil))
+		got := ""
+		for _, x := range d.Missing {
+			got += x.Title
+		}
+		if got != c.want || d.Sorts[1].Dir != c.dir {
+			t.Errorf("%q : ordre %s, flèche %q ; attendu %s, %q", c.q, got, d.Sorts[1].Dir, c.want, c.dir)
+		}
+	}
+	// filtrer garde le tri par défaut, et un clic sur « État » inverse
+	d := activityData{}
+	sortMissing(&d, httptest.NewRequest("GET", "/activite?onglet=manquants", nil))
+	if d.Chips[1].URL != "/activite?etat=file&onglet=manquants&sens=desc&tri=etat" || d.Sorts[1].URL != "/activite?onglet=manquants&sens=asc&tri=etat" {
+		t.Errorf("liens : %s, %s", d.Chips[1].URL, d.Sorts[1].URL)
 	}
 }

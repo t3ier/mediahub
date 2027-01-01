@@ -172,6 +172,9 @@ func saveAliases(tx *sql.Tx, mediaID int64, p *Plan, nu []tmdb.Episode) error {
 // Translate lit un numéro à l'ancienne. Il ne répond que pour une saison absente de la bibliothèque (aucune
 // ambiguïté possible) et si tous les épisodes demandés tombent dans une même saison.
 func Translate(db *sql.DB, mediaID int64, season int, eps []int) (int, []int, bool) {
+	if to, out, ok := fromTMDB(db, mediaID, season, eps); ok {
+		return to, out, true
+	}
 	var n int
 	var raw string
 	al := map[string][2]int{}
@@ -180,6 +183,20 @@ func Translate(db *sql.DB, mediaID int64, season int, eps []int) (int, []int, bo
 		db.QueryRow(`SELECT value FROM setting WHERE key=?`, aliasKey(mediaID)).Scan(&raw) != nil || json.Unmarshal([]byte(raw), &al) != nil {
 		return 0, nil, false
 	}
+	return lookup(al, season, eps)
+}
+
+// fromTMDB : série rangée par saisons de diffusion, et numéro de TMDB qu'elle n'a pas (S01E13 quand la saison 1 s'arrête à 12).
+func fromTMDB(db *sql.DB, mediaID int64, season int, eps []int) (int, []int, bool) {
+	var raw string
+	al := map[string][2]int{}
+	if season <= 0 || len(eps) == 0 || db.QueryRow(`SELECT value FROM setting WHERE key=?`, originKey(mediaID)).Scan(&raw) != nil || json.Unmarshal([]byte(raw), &al) != nil {
+		return 0, nil, false
+	}
+	return lookup(al, season, eps) // ces numéros n'existent pas dans la bibliothèque : aucune ambiguïté
+}
+
+func lookup(al map[string][2]int, season int, eps []int) (int, []int, bool) {
 	to, out := 0, make([]int, 0, len(eps))
 	for i, e := range eps {
 		v, ok := al[fmt.Sprintf("%d:%d", season, e)]

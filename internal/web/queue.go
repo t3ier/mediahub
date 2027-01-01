@@ -113,11 +113,15 @@ func scopeText(season int, eps []int) string {
 	return strings.Join(out, " ")
 }
 
-// sortMissing applique ?etat= (en file, manquant) et ?tri= (titre, état) à l'onglet « Manquants ». Sans tri demandé, les
-// plus récents restent en tête.
+// sortMissing applique ?etat= (en file, manquant) et ?tri= (titre, état) à l'onglet « Manquants ». Par défaut :
+// par état décroissant, les manquants avant ceux en file, les plus récents en tête de chaque groupe.
 func sortMissing(d *activityData, r *http.Request) {
 	qs := r.URL.Query()
-	etat, tri, desc := qs.Get("etat"), qs.Get("tri"), qs.Get("sens") == "desc"
+	etat, tri, ordre := qs.Get("etat"), qs.Get("tri"), qs.Get("sens")
+	if tri != "titre" && tri != "etat" {
+		tri, ordre = "etat", "desc"
+	}
+	desc := ordre == "desc"
 	link := func(etat, tri, sens string) string {
 		v := url.Values{"onglet": {"manquants"}}
 		for k, x := range map[string]string{"etat": etat, "tri": tri, "sens": sens} {
@@ -140,7 +144,7 @@ func sortMissing(d *activityData, r *http.Request) {
 		}
 	}
 	for _, g := range []struct{ Key, Label string }{{"", "Tout"}, {"file", "En file"}, {"manquant", "Manquant"}} {
-		d.Chips = append(d.Chips, chip{g.Label, link(g.Key, tri, qs.Get("sens")), n[g.Key], etat == g.Key})
+		d.Chips = append(d.Chips, chip{g.Label, link(g.Key, tri, ordre), n[g.Key], etat == g.Key})
 	}
 	less := map[string]func(a, b wantRow) bool{
 		"titre": func(a, b wantRow) bool { return strings.ToLower(a.Title) < strings.ToLower(b.Title) },
